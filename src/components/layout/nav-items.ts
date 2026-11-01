@@ -53,6 +53,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'archive', href: '/worklist?tab=archive', label: 'Archive & Logbook', icon: ClipboardList, category: 'imaging', shortcut: '9' },
 
   // Hospital System
+  { id: 'hmis', href: '/hmis', label: 'HMIS Bridge', icon: Send, category: 'system', shortcut: 'h' },
   { id: 'audit', href: '/audit', label: 'Audit Trail', icon: ShieldCheck, category: 'system', shortcut: '0', roles: ['admin'] },
   { id: 'users', href: '/users', label: 'Users & RBAC', icon: Users, category: 'system', shortcut: 'u', roles: ['admin'] },
   { id: 'settings', href: '/settings', label: 'Settings', icon: Settings, category: 'system' },
@@ -62,6 +63,7 @@ export function isRouteActive(pathname: string, href: string): boolean {
   if (href === '/dashboard' && (pathname === '/dashboard' || pathname === '/')) return true;
   if (href === '/my-cases' && (pathname === '/my-cases' || pathname.startsWith('/my-cases/'))) return true;
   if (href === '/worklist' && pathname === '/worklist') return true;
+  if (href === '/hmis' && (pathname === '/hmis' || pathname.startsWith('/hmis/'))) return true;
   if (href === '/pacs' && (pathname === '/pacs' || pathname.startsWith('/pacs/'))) return true;
   if ((href.startsWith('/workspace') || href.startsWith('/workstation')) && (pathname.startsWith('/workspace') || pathname.startsWith('/workstation'))) return true;
   if (href === '/atlas' && (pathname === '/atlas' || pathname.startsWith('/atlas/'))) return true;
