@@ -33,7 +33,7 @@ export interface ZenReportCanvasProps {
   reportingMode?: ReportingMode; scrollMode?: 'sections' | 'unified';
   onSelectReportingMode?: (mode: ReportingMode) => void; onOpenCommandPalette?: () => void;
   onStructure?: () => void; structuring?: boolean; onMaximizeNotion?: () => void;
-  onMinimizeToFab?: () => void; onPopOutModal?: () => void; onSave: () => void;
+  onMinimizeToFab?: () => void; onPopOutModal?: () => void; onSave: (newStatus?: string, milestoneTag?: string) => Promise<any> | void;
   syncStatus?: ReportSyncStatus; savedTime?: string | null;
   onSendToHmis?: (options?: { deepVerify: boolean }) => void; sendingHmis?: boolean;
   onSubmitToHmis?: (options?: { deepVerify: boolean }) => void; submittingHmis?: boolean;
@@ -46,53 +46,15 @@ export interface ZenReportCanvasProps {
 }
 
 export function ZenReportCanvas({
-  report,
-  setReport,
-  studyId,
-  reportId,
-  currentVersion = 1,
-  onVersionChange,
-  modality = 'CT',
-  studyDescription,
-  patientName,
-  patientAge,
-  patientGender,
-  patientMrn,
-  accessionNumber,
-  pgrName = '',
-  onPgrNameChange,
-  consultantName = '',
-  onConsultantNameChange,
-  reportingMode,
-  scrollMode = 'sections',
-  onSelectReportingMode,
-  onMinimizeToFab,
-  onPopOutModal,
-  onMaximizeNotion,
-  onSave,
-  syncStatus = 'saved',
-  savedTime,
-  onSendToHmis,
-  sendingHmis = false,
-  onSubmitToHmis,
-  submittingHmis = false,
-  isFinalSubmitAllowed = false,
-  onRevertHmis,
-  revertingHmis = false,
-  hmisNotice,
-  onSyncGoogleDoc,
-  syncingGoogleDoc = false,
-  googleDocUrl,
-  isCompanionOpen = false,
-  onToggleCompanion,
-  onOpenCompanionTab,
-  isTakenUpByMe,
-  isClaimedByOther,
-  claimedByName,
-  onClaimCase,
-  claimingCase,
-  onEditPatient,
-  onOpenInsights,
+  report, setReport, studyId, reportId, currentVersion = 1, onVersionChange,
+  modality = 'CT', studyDescription, patientName, patientAge, patientGender, patientMrn,
+  accessionNumber, pgrName = '', onPgrNameChange, consultantName = '', onConsultantNameChange,
+  reportingMode, scrollMode = 'sections', onSelectReportingMode, onMinimizeToFab, onPopOutModal,
+  onMaximizeNotion, onSave, syncStatus = 'saved', savedTime, onSendToHmis, sendingHmis = false,
+  onSubmitToHmis, submittingHmis = false, isFinalSubmitAllowed = false, onRevertHmis, revertingHmis = false,
+  hmisNotice, onSyncGoogleDoc, syncingGoogleDoc = false, googleDocUrl, isCompanionOpen = false,
+  onToggleCompanion, onOpenCompanionTab, isTakenUpByMe, isClaimedByOther, claimedByName,
+  onClaimCase, claimingCase, onEditPatient, onOpenInsights,
 }: ZenReportCanvasProps) {
   const [templateRev, setTemplateRev] = useState(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -287,6 +249,11 @@ export function ZenReportCanvas({
           studyDescription={studyDescription}
           pgrName={pgrName}
           onSwitchToStandard={() => setReportingTab('standard')}
+          studyId={studyId}
+          accessionNumber={accessionNumber}
+          reportId={reportId}
+          onSave={onSave ? async (s, t) => { await onSave(s, t); } : undefined}
+          currentVersion={currentVersion}
         />
       ) : scrollMode === 'unified' ? (
         <ZenUnifiedEditorView

@@ -95,11 +95,24 @@ export function WorklistRowItem({
         <WorklistMultiStudyList study={study} isStat={isStat} />
       </td>
 
-      {/* 4. Date */}
+      {/* 4. Date (Taken & Scan) */}
       <td className="py-2.5 px-4 min-w-[130px] whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-        <div className="text-on-surface font-medium text-[11px] font-mono">
-          {formatDicomDateTime(study.studyDate, study.studyTime)}
-        </div>
+        {study.claimedAt ? (
+          <div>
+            <div className="text-on-surface font-medium text-[11px] font-mono flex items-center gap-1.5">
+              <span className="text-[10px] font-semibold text-primary font-sans">Taken:</span>
+              <span>{formatDicomDateTime(study.claimedAt)}</span>
+            </div>
+            <div className="text-secondary text-[10px] font-mono mt-0.5 flex items-center gap-1.5" title="Original HMIS / Study Acquisition Date">
+              <span className="text-[10px] text-secondary/70 font-sans">Scan:</span>
+              <span>{formatDicomDateTime(study.studyDate, study.studyTime)}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="text-on-surface font-medium text-[11px] font-mono">
+            {formatDicomDateTime(study.studyDate, study.studyTime)}
+          </div>
+        )}
         {!isMyCases ? (
           <div className="flex flex-col gap-1 items-start mt-1">
             <div className="flex items-center gap-1">

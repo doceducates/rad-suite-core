@@ -13,7 +13,7 @@ export default async function WorklistPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-on-surface font-headline">
-            Hospital Worklist
+            HMIS Worklist
           </h1>
           <p className="text-xs text-secondary mt-0.5">
             Clinical reporting queue, HMIS patients, and comprehensive patient archive logbook

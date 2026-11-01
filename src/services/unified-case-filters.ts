@@ -52,11 +52,13 @@ export function matchesDate(studyDateStr: string, filter: PacsQueryFilter, claim
   // Custom date range takes precedence when specified
   if (filter.dateRange === 'custom' || filter.dateFrom || filter.dateTo) {
     if (filter.dateFrom) {
-      const fromTime = new Date(filter.dateFrom).getTime();
+      const fromStr = filter.dateFrom.includes('T') ? filter.dateFrom : filter.dateFrom + 'T00:00:00';
+      const fromTime = new Date(fromStr).getTime();
       if (!isNaN(fromTime) && time < fromTime) return false;
     }
     if (filter.dateTo) {
-      const toTime = new Date(filter.dateTo + 'T23:59:59').getTime();
+      const toStr = filter.dateTo.includes('T') ? filter.dateTo : filter.dateTo + 'T23:59:59';
+      const toTime = new Date(toStr).getTime();
       if (!isNaN(toTime) && time > toTime) return false;
     }
     if (filter.dateRange === 'custom') return true;

@@ -41,7 +41,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   // Clinical Core
   { id: 'dashboard', href: '/dashboard', label: 'Command Center', icon: LayoutDashboard, category: 'clinical', shortcut: '1' },
   { id: 'my_cases', href: '/my-cases', label: 'My Cases', icon: CheckSquare, category: 'clinical', badge: 'Active', shortcut: '2' },
-  { id: 'worklist', href: '/worklist', label: 'Worklist', icon: FileText, category: 'clinical', shortcut: '3' },
+  { id: 'worklist', href: '/worklist', label: 'HMIS', icon: FileText, category: 'clinical', shortcut: '3' },
   { id: 'pacs', href: '/pacs', label: 'PACS', icon: HardDrive, category: 'clinical', shortcut: '4' },
   { id: 'workspace', href: '/workspace', label: 'Workspace', icon: Activity, category: 'clinical', shortcut: '5' },
   { id: 'batch', href: '/batch', label: 'Rapid Scribe', icon: Layers, category: 'clinical', shortcut: '6' },

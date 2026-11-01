@@ -140,7 +140,7 @@ export function MyCasesTable({
                 </th>
                 <WorklistSortHeader label="Patient" field="patient_name" activeField={sortField} direction={sortDirection} onSort={handleSort} />
                 <WorklistSortHeader label="Study" field="modality" activeField={sortField} direction={sortDirection} onSort={handleSort} />
-                <WorklistSortHeader label="Date" field="date" activeField={sortField} direction={sortDirection} onSort={handleSort} />
+                <WorklistSortHeader label="Taken (Scan Date)" field="date" activeField={sortField} direction={sortDirection} onSort={handleSort} />
                 <WorklistSortHeader label="Status" field="status" activeField={sortField} direction={sortDirection} onSort={handleSort} />
                 <th className="py-2.5 px-4 text-right w-[150px]">Actions</th>
               </tr>
