@@ -3,8 +3,10 @@ node_modules/
 .pnp
 .pnp.js
 
-# Testing
+# Testing & Coverage
 coverage/
+test-results/
+.nyc_output/
 
 # Next.js build artifacts
 .next/
@@ -12,55 +14,78 @@ out/
 build/
 dist/
 tsconfig.tsbuildinfo
+.turbo/
 
 # Environment variables & secrets
 .env
 .env*.local
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
 radsuite-ai-settings.json
 config/unified-storage.json
+client_secret*.json
+*credentials*.json
+token.json
 
 # SQLite databases & journals
 *.db
 *.db-shm
 *.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
 radsuite.db*
+test-radsuite.db*
 db_backups/
 
 # Debug logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 .system_generated/
 
-# OS metadata
+# OS & Editor metadata
 .DS_Store
 Thumbs.db
-client_secret_*.json
-client_secret*.json
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 
-storage/cache
-storage/attachments
-storage/sim-orthanc/Storage
-storage/hot-cases/
+# Local & Hot Storage
+storage/
 storage/cache/
+storage/attachments/
+storage/sim-orthanc/Storage/
+storage/hot-cases/
 
-
-.clinic_pending_actions.json
-.clinic_nodes_registry.json
+# Node Registry & Telemetry Cache
+.clinic_*.json
 .test_clinic_*
 test-radsuite-ai-settings.json
-E:*
-"E:*"
-.htaccess
-.graphifyignore
-graphify-out/
-# Proprietary / Private Modules
-hmis-gateway/
-scripts/clinic-host/
+
+# Anatomy Atlas Containers & Data
+radatlas/
+*.radatlas
+anatomy/
+
+# Diagnostic & Audit Reports
 audit_report.json
 audit_results.json
+.graphifyignore
+graphify-out/
+.htaccess
+scratch/
 
-# Dynamic plugins directory
+# Proprietary / Enterprise Plugins & Gateway
+hmis-gateway/
+scripts/clinic-host/
 plugins/*
 !plugins/.gitkeep
 test-plugins-sandbox/
@@ -76,7 +101,5 @@ public/releases/
 *.appimage
 
 # Miscellaneous logs & dumps
-*.log
 *.dump
 *.tmp
-
