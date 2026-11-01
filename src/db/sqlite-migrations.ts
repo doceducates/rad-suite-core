@@ -82,7 +82,7 @@ export function runSqliteMigrations(sqlite: any): void {
       addStudyCol('machine_id', 'TEXT DEFAULT ""');
       addStudyCol('updated_at', 'TEXT');
       sqlite.exec("UPDATE studies SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = '';");
-      sqlite.exec("UPDATE studies SET claimed_at = COALESCE(updated_at, scheduled_at, created_at) WHERE assigned_radiologist_id IS NOT NULL AND (claimed_at IS NULL OR claimed_at = '');");
+      sqlite.exec("UPDATE studies SET claimed_at = COALESCE(scheduled_at, created_at, updated_at) WHERE assigned_radiologist_id IS NOT NULL AND (claimed_at IS NULL OR claimed_at = '');");
     }
 
     const userCols = sqlite.prepare('PRAGMA table_info(users)').all().map((c: any) => c.name);
