@@ -1,0 +1,28 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSliceBuffer } from '@/services/anatomy.service';
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const moduleCode = searchParams.get('module');
+  const seriesId = parseInt(searchParams.get('series') || '0', 10);
+  const sliceSort = parseInt(searchParams.get('slice') || '1', 10);
+  const contrast = searchParams.get('contrast') || '';
+
+  if (!moduleCode || !seriesId || !sliceSort) {
+    return NextResponse.json({ error: 'Missing module, series, or slice parameters' }, { status: 400 });
+  }
+
+  const buffer = getSliceBuffer(moduleCode, seriesId, sliceSort, contrast);
+  if (!buffer) {
+    return NextResponse.json({ error: 'Image not found' }, { status: 404 });
+  }
+
+  return new Response(new Uint8Array(buffer), {
+    status: 200,
+    headers: {
+      'Content-Type': 'image/jpeg',
+      'Content-Length': buffer.length.toString(),
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
+  });
+}

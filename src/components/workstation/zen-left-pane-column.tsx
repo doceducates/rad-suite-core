@@ -1,0 +1,183 @@
+'use client';
+
+import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { StitchClinicalToolbar } from './stitch-clinical-toolbar';
+import { StitchFilmstrip, StitchSeriesItem } from './stitch-filmstrip';
+import { StitchQuadGrid } from './stitch-quad-grid';
+import { ZenDicomViewer } from './zen-dicom-viewer';
+import { DicomTool } from '@/components/dicom/dicom-toolbar';
+import { ZenWorkstationStandby, StandbyCaseItem } from './zen-workstation-standby';
+
+const Zen3DVolumeStage = dynamic(
+  () => import('./zen-3d-volume-stage').then((m) => m.Zen3DVolumeStage),
+  { ssr: false }
+);
+
+interface ZenLeftPaneColumnProps {
+  study: any;
+  isLocalCase: boolean;
+  localCaseId?: string;
+  localSeries?: any[];
+  seriesList: StitchSeriesItem[];
+  activeSeriesIndex: number;
+  seriesSelectToken?: number;
+  onSelectSeries: (idx: number) => void;
+  onActiveSeriesChange?: (seriesIndex: number) => void;
+  paneSeriesMap: Record<number, number>;
+  onUpdatePaneSeries: (paneIdx: number, seriesIdx: number) => void;
+  tool: DicomTool;
+  onSelectTool: (tool: DicomTool) => void;
+  preset: string;
+  onSelectPreset: (preset: string) => void;
+  isCinePlaying: boolean;
+  onToggleCine: () => void;
+  syncScroll?: boolean;
+  onToggleSyncScroll: () => void;
+  scoutLinesActive?: boolean;
+  onToggleScoutLines?: () => void;
+  onInvert: () => void;
+  onReset: () => void;
+  cadActive?: boolean;
+  onToggleCad?: () => void;
+  onExport: () => void;
+  invert?: boolean;
+  resetKey?: number;
+  gridRows?: number;
+  gridCols?: number;
+  onSelectGrid?: (rows: number, cols: number) => void;
+  is3DActive?: boolean;
+  onToggle3D?: () => void;
+  hasStudy?: boolean;
+  onOpenPacsSearch?: () => void;
+  recentCases?: StandbyCaseItem[];
+  onStartBlankReport?: () => void;
+  onUploadGoogleDrive?: () => void;
+  uploadingGoogleDrive?: boolean;
+  onOpenFolderImport?: () => void;
+  currentUser?: any;
+}
+
+export function ZenLeftPaneColumn(props: ZenLeftPaneColumnProps) {
+  if (props.hasStudy === false) {
+    return (
+      <ZenWorkstationStandby
+        onOpenPacsSearch={props.onOpenPacsSearch || (() => {})}
+        recentCases={props.recentCases}
+        onStartBlankReport={props.onStartBlankReport}
+        onOpenFolderImport={props.onOpenFolderImport}
+        currentUser={props.currentUser}
+      />
+    );
+  }
+
+  const {
+    study, isLocalCase, localCaseId, localSeries = [], seriesList, activeSeriesIndex,
+    seriesSelectToken, onSelectSeries, onActiveSeriesChange, paneSeriesMap, onUpdatePaneSeries,
+    tool, onSelectTool, preset, onSelectPreset, isCinePlaying, onToggleCine,
+    syncScroll = true, onToggleSyncScroll, scoutLinesActive = true, onToggleScoutLines,
+    onInvert, onReset, cadActive, onToggleCad, onExport, invert = false, resetKey,
+    gridRows = 1, gridCols = 1, onSelectGrid, is3DActive, onToggle3D,
+  } = props;
+
+  const [internal3DActive, setInternal3DActive] = useState(false);
+  const [isDragOverSingle, setIsDragOverSingle] = useState(false);
+  const is3D = is3DActive ?? internal3DActive;
+  const toggle3D = onToggle3D ?? (() => setInternal3DActive((v) => !v));
+
+  const isMultiPane = gridRows > 1 || gridCols > 1;
+  const currentSeries = isLocalCase && localSeries ? localSeries[activeSeriesIndex] : null;
+
+  const handleSingleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setIsDragOverSingle(true);
+  };
+
+  const handleSingleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragOverSingle(false);
+    }
+  };
+
+  const handleSingleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOverSingle(false);
+    const raw = e.dataTransfer.getData('application/rad-series-index') || e.dataTransfer.getData('text/plain');
+    const sIdx = parseInt(raw, 10);
+    if (!isNaN(sIdx) && sIdx >= 0) {
+      onSelectSeries(sIdx);
+      onUpdatePaneSeries?.(0, sIdx);
+      onActiveSeriesChange?.(sIdx);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      {/* 1. Tools Row: Limited to pane view, resizes with pane */}
+      <StitchClinicalToolbar
+        activeTool={tool} onSelectTool={onSelectTool} preset={preset} onSelectPreset={onSelectPreset}
+        isCinePlaying={isCinePlaying} onToggleCine={onToggleCine} onStepSlice={() => {}}
+        syncScroll={syncScroll} onToggleSyncScroll={onToggleSyncScroll}
+        scoutLinesActive={scoutLinesActive} onToggleScoutLines={onToggleScoutLines}
+        onInvert={onInvert} onReset={onReset} cadActive={cadActive} onToggleCad={onToggleCad}
+        onExport={onExport} gridRows={gridRows} gridCols={gridCols} onSelectGrid={onSelectGrid}
+        is3DActive={is3D} onToggle3D={toggle3D}
+        modality={study.modality}
+        studyDescription={study.studyDescription}
+        bodyPartExamined={study.bodyPart}
+        seriesCount={seriesList?.length || 1}
+        onUploadGoogleDrive={props.onUploadGoogleDrive} uploadingGoogleDrive={props.uploadingGoogleDrive}
+      />
+
+      {/* 2. Series Selection Row: Limited to pane view, resizes with pane */}
+      <StitchFilmstrip
+        seriesList={seriesList} activeSeriesIndex={activeSeriesIndex}
+        onSelectSeries={onSelectSeries} modality={study.modality}
+        isLocalCase={isLocalCase} localCaseId={localCaseId}
+        invert={invert}
+      />
+
+      {/* 3. DICOM Panes Viewport / 3D Studio */}
+      <div className="flex-1 min-h-0 relative overflow-hidden">
+        {is3D ? (
+          <Zen3DVolumeStage
+            localCaseId={localCaseId}
+            seriesList={seriesList}
+            activeSeriesIndex={activeSeriesIndex}
+            onSelectSeries={onSelectSeries}
+            currentSeries={currentSeries}
+            modality={study.modality}
+            onClose={toggle3D}
+          />
+        ) : isMultiPane ? (
+          <StitchQuadGrid
+            accessionNumber={study.accessionNumber} modality={study.modality} isLocalCase={isLocalCase}
+            localCaseId={localCaseId} localSeries={localSeries} activeSeriesIndex={activeSeriesIndex}
+            seriesSelectToken={seriesSelectToken} onActiveSeriesChange={onActiveSeriesChange}
+            paneSeriesMap={paneSeriesMap} onUpdatePaneSeries={onUpdatePaneSeries} tool={tool}
+            preset={preset} syncScroll={syncScroll} scoutLinesActive={scoutLinesActive}
+            invert={invert} resetKey={resetKey} rows={gridRows} cols={gridCols}
+          />
+        ) : (
+          <div
+            onDragOver={handleSingleDragOver}
+            onDragLeave={handleSingleDragLeave}
+            onDrop={handleSingleDrop}
+            className={`w-full h-full relative transition-all ${
+              isDragOverSingle ? 'ring-4 ring-primary ring-inset' : ''
+            }`}
+          >
+            <ZenDicomViewer
+              accessionNumber={study.accessionNumber} modality={study.modality} isLocalCase={isLocalCase}
+              localCaseId={localCaseId} localSeries={localSeries}
+              activeSeriesIndex={paneSeriesMap[0] ?? activeSeriesIndex} tool={tool} preset={preset}
+              isCinePlaying={isCinePlaying} onToggleCine={onToggleCine} invert={invert} resetKey={resetKey}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

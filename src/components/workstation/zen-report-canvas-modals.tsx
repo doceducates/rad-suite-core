@@ -1,0 +1,69 @@
+'use client';
+
+import React from 'react';
+import { ReportRevisionDrawer } from './report-revision-drawer';
+import { ZenSaveTemplateModal } from './zen-save-template-modal';
+import { ReportEditorState } from '@/hooks/use-report-editor-actions';
+
+interface ZenReportCanvasModalsProps {
+  isHistoryOpen: boolean;
+  onCloseHistory: () => void;
+  reportId?: string;
+  studyId: string;
+  currentVersion?: number;
+  onVersionChange?: (v: number) => void;
+  setReport: React.Dispatch<React.SetStateAction<ReportEditorState>>;
+  isSaveTemplateOpen: boolean;
+  onCloseSaveTemplate: () => void;
+  modality: string;
+  studyDescription?: string;
+  report: ReportEditorState;
+}
+
+export function ZenReportCanvasModals({
+  isHistoryOpen,
+  onCloseHistory,
+  reportId,
+  studyId,
+  currentVersion = 1,
+  onVersionChange,
+  setReport,
+  isSaveTemplateOpen,
+  onCloseSaveTemplate,
+  modality,
+  studyDescription,
+  report,
+}: ZenReportCanvasModalsProps) {
+  return (
+    <>
+      <ReportRevisionDrawer
+        isOpen={isHistoryOpen}
+        onClose={onCloseHistory}
+        reportId={reportId || studyId}
+        currentVersion={currentVersion || 1}
+        onRestoreRevision={(restored) => {
+          setReport((prev) => ({
+            ...prev,
+            findings: restored.findings || '',
+            impression: restored.impression || '',
+            technique: restored.technique || '',
+            recommendation: restored.recommendation || '',
+          }));
+          if (restored.version) {
+            onVersionChange?.(restored.version);
+          }
+        }}
+      />
+
+      <ZenSaveTemplateModal
+        isOpen={isSaveTemplateOpen}
+        onClose={onCloseSaveTemplate}
+        modality={modality}
+        initialTitle={studyDescription ? `${studyDescription} Protocol` : `${modality} Custom Template`}
+        initialTechnique={report.technique}
+        initialFindings={report.findings}
+        initialImpression={report.impression}
+      />
+    </>
+  );
+}

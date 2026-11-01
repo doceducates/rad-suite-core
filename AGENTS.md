@@ -1,0 +1,115 @@
+# AGENTS.md — Rad Suite Development Specification & Rules of Engagement
+
+Welcome to **Rad Suite**, a mission-critical radiology reporting workstation.
+Any developer or AI agent modifying this codebase MUST strictly follow these foundational rules:
+
+## 1. Architectural Modularity & File Size Invariant
+- **Target Size**: Under 250 lines per file. Maximum allowed: 350 lines.
+- **Rule**: If a file exceeds 350 lines, you MUST extract subcomponents, hooks, or helper utilities.
+- **No Monolithic Files**: Do NOT bundle schemas, UI, and business logic together.
+
+## 2. Strict 4-Layer Architecture
+- **Layer 1 (Transport)**: `src/app/api/*` — Thin controllers ONLY. Validate request DTOs, authenticate sessions, check permissions, and delegate to Services.
+- **Layer 2 (Domain/Services)**: `src/services/*` — Pure business logic, state machines, and calculations. No direct HTTP objects here.
+- **Layer 3 (Data)**: `src/db/*` — Modular Drizzle schemas, typed models, and database dialect connectors.
+- **Layer 4 (Presentation)**: `src/components/*` — Atomic UI primitives in `src/components/ui/`, feature modules in `src/components/{dicom,editor,intake,hmis,audit}/`.
+
+## 3. Security & HIPAA Compliance Invariants
+- **Session Security**: 256-bit cryptographic tokens stored in HttpOnly, SameSite=Lax, Secure cookies. Never store auth tokens in localStorage.
+- **Input Validation**: EVERY mutating endpoint MUST parse payloads using Zod schemas (`src/lib/validation.ts`).
+- **SQL Injection Prevention**: NEVER concatenate raw SQL strings. Always use Drizzle ORM query builders or parameterized sql tags.
+- **Tamper-Evident Audit Trail**: Every access or change to Protected Health Information (PHI) MUST trigger `auditService.log()`.
+- **Error Shielding**: NEVER leak raw SQL error strings, database paths, or stack traces to the client.
+- **Default-Deny RBAC & Infrastructure Shielding**: Server-side enforcement (`requireAuth`, `rbacService`) is mandatory on all routes. Sensitive screens (PACS, node mgmt, users, audit) and storage (S3, DIMSE, remote nodes) are restricted by default; never leak infrastructure telemetry or hardware IDs to non-admins. Reference: [`docs/architecture/auth-and-security.md`](docs/architecture/auth-and-security.md).
+
+## 4. Multi-Platform Hardware Isolation & Theming
+- Hardware APIs (Web Speech, Camera QR, Canvas WebGL, Audio) must be wrapped inside safe hooks (`src/hooks/*`) with `typeof window !== 'undefined'` guards so the codebase can compile seamlessly to Desktop (Tauri) and Mobile (Capacitor/PWA).
+- Use semantic Tailwind classes mapped to CSS variables (`bg-background`, `bg-card`, `text-foreground`, `border-border`). Always test in both Dark and Light modes.
+
+## 5. Punjab HMIS Critical Safety Invariants
+- **Strict Zero-Submit & Zero-Reject**: ONLY draft saves (`action: 'save'`) are permitted. Final submission and Reject links MUST be hard-locked at DOM, network, and controller layers.
+- **Durable Local Vault First**: Every report MUST be saved in Rad Suite's `hmis_draft_vault` before any network packet is dispatched to HMIS.
+- **Deferred Livewire Sync**: Updating TinyMCE iframe requires updating underlying textarea and dispatching native DOM `input` and `change` events.
+
+## 6. Database Safety, Multi-Tenant Architecture & Backup Invariant
+- **Mandatory Pre-Operation Backup**: Before running any database migration, seed, batch update, or test runner, ALWAYS create a backup copy of `radsuite.db`, `radsuite.db-wal`, and `radsuite.db-shm` into `db_backups/`.
+- **Test Database Isolation**: Vitest and all test suites MUST run against an isolated test database (`./test-radsuite.db`) via `vitest.config.ts`. NEVER run tests against the live workstation database (`./radsuite.db`).
+- **Zero-Loss User Vault Protection**: Never execute seed scripts, truncate operations, or retention reapers that prune active user cases or draft reports on the live workstation database.
+- **Unified Multi-Tenant DB & DICOM Separation**: Never create separate databases for admins and users. Use a single normalized database with row-level ownership (`assigned_radiologist_id`, `pgr_author_id`). Only metadata and reports sync through the database outbox; binary PACS image slices MUST NEVER traverse SQL database channels (stream via S3/Ceph object storage only). Reference: [`docs/architecture/case-sync-and-offline.md`](docs/architecture/case-sync-and-offline.md).
+
+## 7. Centralized Notification & Progress Service Invariant
+- **Zero Raw Browser Alerts**: NEVER use `window.alert()`, `window.confirm()`, or craft bespoke local alert banners.
+- **Unified Reactive API**: ALL user notifications, toasts, and warnings MUST route through `notify` (`@/services/notification.service`): `notify.success()`, `notify.error()`, `notify.warning()`, `notify.info()`.
+- **Fire-and-Forget Background Tasks**: For multi-step, batch, or remote jobs (HMIS draft saves, exports, syncs), always use `notify.progress()` to spawn a non-blocking floating progress card and immediately release the user interface.
+
+## 8. Reusable UI Primitives & Design Consistency Invariant
+- **Check `src/components/ui/` First**: Always reuse canonical primitives (`Button`, `Card`, `Modal`, `Input`, `Badge`, `CopyButton`, `TablePagination`, `NotificationHost`, `DropdownMenu`, `CalendarPicker`).
+- **Zero Ad-Hoc Monoliths**: NEVER hand-roll raw backdrop wrappers (`fixed inset-0 bg-black/...`), duplicate modal shells, or bespoke table styles across feature pages.
+- **Single Reusable Component Invariant**: Never recreate or duplicate UI components (dropdown menus, calendars, action pickers, split buttons) across feature folders. Always create or extend a single, canonical, composable primitive in `src/components/ui/` and reuse it across tables, toolbars, and filters to keep the codebase compact, unified, and standard.
+- **Semantic Theme Tokens Only**: Style exclusively with theme variables (`bg-background`, `bg-card`, `border-border`, `text-foreground`, `bg-surface-container`). Hardcoded arbitrary colors (`bg-[#...]`) are strictly forbidden.
+- **Accessible Dialog Standard**: All modals/dialogs MUST support `Escape` key dismissal, backdrop clicking, and proper ARIA dialog semantics via `<Modal />`.
+
+## 9. Mandatory Documentation Policy (Invariant)
+- **DO NOT Bloat AGENTS.md**: Never append feature specifications, endpoints, guides, or changelogs directly into `AGENTS.md`. Keep `AGENTS.md` short and concise (< 120 lines).
+- **Modular Documentation in `docs/`**: When implementing new features, modifying architectures, or creating integrations:
+  1. Create or update the relevant document in `docs/architecture/`, `docs/integrations/`, or `docs/features/`.
+  2. If introducing a brand-new domain or subsystem, create a new focused Markdown document in `docs/` and add a reference row to the Documentation Index below.
+  3. Keep docs up to date in the final verification step of every task.
+
+## 10. Centralized Environment Configuration & Zero Hardcoded URLs Invariant
+- **Zero Hardcoded URLs & Ports**: NEVER hardcode domain names, hostnames, or ports (e.g. `localhost:3000`, `localhost:3780`, `localhost:3785`, `localhost:3788`, `localhost:8080`, `localhost:8090`) in frontend components, API handlers, or service files.
+- **Centralized Resolution**: Always resolve workstation, HMIS gateway, and LLM endpoints through `@/lib/config` (`config.appUrl`, `config.hmisGatewayUrl`, `config.localLlmUrl`, `config.port`) or environment variables (`process.env.NEXT_PUBLIC_APP_URL`, `process.env.HMIS_GATEWAY_URL`, `process.env.PORT`).
+
+## 11. Remote Clinic PC Edge Node Anti-Lockout Invariant
+- **Zero Single-File Remote Overwrites**: NEVER push or overwrite a single script file (e.g., `admin-actions.js`) on a remote Clinic PC via raw `exec` PowerShell commands without syncing all dependent modules first. Always use atomic full-bundle OTA updates (`update-script` or `update-node.ps1`).
+- **Zero Top-Level Cross-Module `require()` in Edge Scripts**: All helper imports in `scripts/clinic-host/*.js` MUST use lazy `try { require(...) } catch {}` inside functions so a missing file can NEVER break the agent or command dispatcher.
+- **Inline Zero-Dependency Lifeline**: `clinic-agent.js` and `clinic-watchdog.js` MUST always keep an inline, zero-dependency `exec:` and auto-repair handler using only built-in Node modules (`child_process`, `https`, `fs`), and MUST NEVER swallow action errors in an empty `catch {}`.
+- **Remote Execution & DIMSE Invariants**: Never execute bare `node` (use `C:\MedicalSandbox\bin\node.exe`). Prevent `cmd.exe` shell mangling by dispatching complex scripts via Base64 PowerShell loaders (< 4KB to obey 8,191-char CMD limit). Pass explicit `nodeId` in `heartbeat` payloads and verify timestamps against `queuedAt`. Cancel blocking `DicomGetScu` Orthanc jobs before ad-hoc C-FIND. Reference: [`docs/architecture/edge-node-remote-commands.md`](docs/architecture/edge-node-remote-commands.md).
+
+## 12. Hospital PACS Core Isolation & Silent Edge Node Invariant
+- **Zero Actions on Main Hospital PACS Server**: NEVER attempt to install software, agents, SSH, or execute system-level commands on the core hospital PACS server. All queries MUST use standard non-invasive DICOM DIMSE (`C-FIND`, `C-GET`) initiated strictly via the local edge node.
+- **Shared Clinic Workstation Protection**: The clinic PC is an active clinical reporting workstation used daily by radiologists. All edge daemons (`clinic-agent.js`, `clinic-watchdog.js`, `Orthanc.exe`) MUST run strictly as silent background Windows Services in **Session 0** (via NSSM/SC) with ZERO desktop popups, ZERO CMD windows, and ZERO continuous UAC prompts.
+- Reference: [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md).
+
+## 13. Two-Tier PACS Ingestion & Bandwidth Invariant
+- **Tier 1 (LAN Pre-cache)**: Free Gigabit LAN harvest into `C:\MedicalSandbox\Orthanc` runs via `harvestSchedule`. If `bypassKeywords: true` ("Download All Studies"), download ALL studies of selected modality without keyword filtering and maintain full inventory catalog.
+- **Tier 2 (WAN Sync Filter)**: Limited internet upload to VPS/S3 is governed strictly by `syncRules`. Evaluate `matchesSyncRules()` at the study level BEFORE queueing or generating slice tasks. Non-matching studies remain in sandbox without uploading.
+- **Tier 3/4 (VPS Hot-Staging & Polite Archival)**: VPS retains recent cases (today/yesterday) for 2–3 days / 10 GB quota, serving them directly to web viewer (0–1ms). Background archiver paces S3 uploads (250ms delay, 429 backoff) and only prunes studies once synced to S3.
+- Reference: [`docs/architecture/two-tier-pacs-ingestion.md`](docs/architecture/two-tier-pacs-ingestion.md).
+
+## 14. Modality Separation & Scanner Schedule Invariant
+- **Strict COD Emergency CT Isolation**: Patient names with `COD` (Call On Duty) are strictly emergency CT Brain Plain trauma scans. C-FIND Study root queries omit modality tags `(0008,0060)`—never default them to MR.
+- **Scanner Schedule Integrity**: MRI scanner runs daytime (8:00 AM – 1:00 AM); night shift (1:00 AM – 7:00 AM) is exclusively CT. DICOM study times `(0008,0030)` are genuine machine acquisition times, not download times.
+- Reference: [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md).
+
+## 15. Modular Plugin & Open Core Invariant
+- **Open Core Separation**: Diagnostic primitives (DICOM viewer, structured TipTap reporting, local SQLite, standard DIMSE) remain in open core.
+- **Enterprise Isolation via Plugins**: Proprietary integrations (Punjab HMIS, custom AI weights, clinic PC edge harvesters) MUST be isolated into modular plugins (`plugins/<plugin-id>` or `.zip` packages) that interface strictly via `<PluginSlot />` UI slots (`workstation:toolbar`, `workstation:sidebar`, `workstation:tab`, `settings:tab`) and dynamic route proxies (`/api/plugins/...`). Never tightly couple proprietary hospital logic into core codebase.
+- **Zero-Leak Invariant**: NEVER hardcode personal doctor credentials, hospital internal IPs (e.g. `10.0.0.100`), or backdoor passwords into core.
+- Reference: [`docs/architecture/modular-plugins-and-open-core.md`](docs/architecture/modular-plugins-and-open-core.md).
+
+## 16. Documentation Index & Subsystem Search Map
+When working on specific features, refer to the authoritative documentation files in `docs/`:
+
+| Subsystem / Feature Area | Documentation File | Key Concepts & Specs Covered |
+| :--- | :--- | :--- |
+| **System Architecture & Layers** | [`docs/architecture/overview.md`](docs/architecture/overview.md) | 4-layer flow, coding conventions, project structure, HIPAA |
+| **Modular Plugins & Open Core** | [`docs/architecture/modular-plugins-and-open-core.md`](docs/architecture/modular-plugins-and-open-core.md) | Open core boundaries, `<PluginSlot />` slots, manifest specs, zip packaging, dynamic proxy |
+| **Two-Tier PACS & Bandwidth** | [`docs/architecture/two-tier-pacs-ingestion.md`](docs/architecture/two-tier-pacs-ingestion.md) | Strict Tier 1 LAN harvest vs Tier 2 WAN filter, VPS hot-staging, S3 archiver |
+| **HMIS Portal Integration** | [`docs/integrations/hmis-portal.md`](docs/integrations/hmis-portal.md) | Safety locks, Livewire sync, collision release, tracking API, Proceeded Patients |
+| **Cloud Storage & S3 Mirror** | [`docs/architecture/storage-and-cloud.md`](docs/architecture/storage-and-cloud.md) | S3 path-style, Ceph throttling, taxonomy, LRU disk cache, RadiAnt ZIP |
+| **Hospital PACS & Storage Sources** | [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md) | DIMSE C-GET, hospital PACS direct harvester, 5-tier federated aggregator |
+| **Clinic PC Edge Nodes** | [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md) | Reverse-command heartbeat, Windows Session 0 service, SigV4 edge, OTA |
+| **Edge Commands & Diagnostics** | [`docs/architecture/edge-node-remote-commands.md`](docs/architecture/edge-node-remote-commands.md) | Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, multi-node targeting, DIMSE concurrency |
+| **Clinic Gateway Microservice** | [`docs/architecture/clinic-gateway.md`](docs/architecture/clinic-gateway.md) | Standalone edge hub, two-stage PACS/S3 progress ledger, remote exec |
+| **Auth, Users & Role Admin** | [`docs/architecture/auth-and-security.md`](docs/architecture/auth-and-security.md) | Dual-identifier login, case-sensitive usernames, AES-256-GCM, admin role |
+| **Case DB & Offline Sync** | [`docs/architecture/case-sync-and-offline.md`](docs/architecture/case-sync-and-offline.md) | Unified multi-tenant DB, outbox replication, non-destructive revisions, zero DICOM in SQL |
+| **Workstation UI & PiP Mode** | [`docs/features/workstation-and-reporting.md`](docs/features/workstation-and-reporting.md) | Standby screen, split/PiP reporting modes, mobile diagnostic suite & FAB |
+| **Worklist, Allocation & Handover** | [`docs/features/worklist-and-allocation.md`](docs/features/worklist-and-allocation.md) | Case claim locks, discrepancy matrix, WhatsApp clinical handover, multi-sort |
+| **Local AI & Smart Dictation** | [`docs/features/local-ai-and-dictation.md`](docs/features/local-ai-and-dictation.md) | Llama-server runner, port 8090, clinical dictation parser, regional prompts |
+| **Patient Records & Clipboard** | [`docs/features/patient-and-case-management.md`](docs/features/patient-and-case-management.md) | Mandatory MRN/accession rule, manual entry, granular clinical copy suite |
+| **Google Docs & Drive Sync** | [`docs/integrations/google-docs-drive.md`](docs/integrations/google-docs-drive.md) | Restricted OAuth (`drive.file`), clinical folder tree, native doc upload, auto-sync |
+| **Anatomy Atlas & Self-Quiz** | [`docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md`](docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md) | 49 eAnatomy modules, normalized cross-section pins, scout lines, Latin/English TA, self-quiz engine |
+| **Vitrea 3D VRT & GIR Raymarcher** | [`docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md`](docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md) | 6-tap normal gradient, Blinn-Phong GIR specular, stochastic jitter, early ray exit, Vitrea presets |
+| **Full Documentation Index** | [`docs/INDEX.md`](docs/INDEX.md) | Master table of contents and complete map of all documentation |
+

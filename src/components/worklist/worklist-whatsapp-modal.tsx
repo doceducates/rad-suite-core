@@ -1,0 +1,247 @@
+'use client';
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { MessageSquare, Copy, Check, ExternalLink, Send, RefreshCw } from 'lucide-react';
+import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/modal';
+import { ConsultantPicker } from '@/components/ui/consultant-picker';
+import { notify } from '@/services/notification.service';
+import { formatWhatsappHandover, getWhatsappShareUrl } from '@/lib/whatsapp-handover';
+import type { PacsStudyResult } from '@/types/pacs';
+
+interface WorklistWhatsappModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedCases: PacsStudyResult[];
+  currentUserName?: string;
+}
+
+export function WorklistWhatsappModal({
+  isOpen,
+  onClose,
+  selectedCases,
+  currentUserName,
+}: WorklistWhatsappModalProps) {
+  const [seniorName, setSeniorName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [customNote, setCustomNote] = useState('');
+  const [includeDiagnosisHighlights, setIncludeDiagnosisHighlights] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [syncedCases, setSyncedCases] = useState<PacsStudyResult[]>(selectedCases);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    setSyncedCases(selectedCases);
+  }, [selectedCases]);
+
+  // Dynamically fetch and sync latest case status and diagnosis highlight from server
+  useEffect(() => {
+    if (!isOpen || selectedCases.length === 0) return;
+
+    let isMounted = true;
+    setIsSyncing(true);
+
+    fetch('/api/worklist/sync-summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accessions: selectedCases.map((c) => c.accessionNumber),
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data.success && Array.isArray(data.cases)) {
+          setSyncedCases((prev) =>
+            prev.map((c) => {
+              const match = data.cases.find(
+                (sc: any) => sc.accessionNumber?.toUpperCase() === c.accessionNumber?.toUpperCase()
+              );
+              if (!match) return c;
+              return {
+                ...c,
+                status: match.status || c.status,
+                hmisStatus: match.hmisStatus || c.hmisStatus,
+                impression: match.impression || c.impression,
+                diagnosisHighlight: match.diagnosisHighlight || c.diagnosisHighlight,
+                pendingReason: match.pendingReason !== undefined ? match.pendingReason : c.pendingReason,
+                pendingNotes: match.pendingNotes !== undefined ? match.pendingNotes : c.pendingNotes,
+              };
+            })
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setIsSyncing(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, selectedCases]);
+
+  const formattedText = useMemo(() => {
+    return formatWhatsappHandover(syncedCases, {
+      doctorName: currentUserName || 'Resident Radiologist',
+      seniorName: seniorName.trim() || undefined,
+      customNote: customNote.trim() || undefined,
+      includeDiagnosisHighlights,
+    });
+  }, [syncedCases, currentUserName, seniorName, customNote, includeDiagnosisHighlights]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(formattedText);
+      setCopied(true);
+      notify.success('WhatsApp handover summary copied to clipboard');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = formattedText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setCopied(true);
+      notify.success('WhatsApp handover summary copied to clipboard');
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleSendWhatsapp = () => {
+    const url = getWhatsappShareUrl(formattedText, phoneNumber.trim() || undefined);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} size="md">
+      <ModalHeader onClose={onClose}>
+        <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
+          <MessageSquare className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <ModalTitle>WhatsApp Clinical Handover</ModalTitle>
+          <ModalDescription className="flex items-center gap-2">
+            <span>Share {selectedCases.length} case{selectedCases.length === 1 ? '' : 's'} with MR Numbers & details</span>
+            {isSyncing ? (
+              <span className="text-[10px] text-primary flex items-center gap-1 font-medium animate-pulse">
+                <RefreshCw className="w-2.5 h-2.5 animate-spin" /> Syncing live status...
+              </span>
+            ) : (
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">● Live Synced</span>
+            )}
+          </ModalDescription>
+        </div>
+      </ModalHeader>
+
+      <ModalBody className="space-y-4">
+        {/* Inputs */}
+        <div className="space-y-3 shrink-0">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="text-[11px] font-semibold text-secondary mb-1 block">
+                Senior Consultant (Optional)
+              </label>
+              <ConsultantPicker
+                value={seniorName}
+                onChange={setSeniorName}
+                placeholder="Select or type Senior Consultant..."
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-secondary mb-1 block">
+                WhatsApp Number (Optional)
+              </label>
+              <Input
+                placeholder="e.g. 03001234567 or +92..."
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className="text-xs h-8 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-semibold text-secondary mb-1 block">
+              Clinical Note / Instructions (Optional)
+            </label>
+            <Input
+              placeholder="e.g. Please verify urgent stroke case on HMIS Portal"
+              value={customNote}
+              onChange={(e) => setCustomNote(e.target.value)}
+              className="text-xs h-8"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-0.5">
+            <input
+              type="checkbox"
+              id="include-diagnosis-highlights"
+              checked={includeDiagnosisHighlights}
+              onChange={(e) => setIncludeDiagnosisHighlights(e.target.checked)}
+              className="rounded border-outline-variant text-primary focus:ring-primary h-4 w-4 cursor-pointer align-middle"
+            />
+            <label
+              htmlFor="include-diagnosis-highlights"
+              className="text-xs font-semibold text-on-surface cursor-pointer select-none flex items-center gap-1.5"
+            >
+              <span>🎯 Include Key Diagnosis Highlights</span>
+              <span className="text-[10px] text-secondary font-normal font-sans">
+                (adds primary takeaway for reported cases)
+              </span>
+            </label>
+          </div>
+        </div>
+
+        {/* Message Preview */}
+        <div className="flex flex-col space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-secondary font-medium">
+            <span>Message Preview</span>
+            <span className="font-mono">{formattedText.length} chars</span>
+          </div>
+          <div className="max-h-[180px] overflow-y-auto p-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest font-mono text-[11px] leading-relaxed whitespace-pre-wrap select-text text-on-surface-variant">
+            {formattedText}
+          </div>
+        </div>
+      </ModalBody>
+
+      <ModalFooter>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleCopy}
+          className="gap-1.5 cursor-pointer text-xs mr-auto"
+        >
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+          <span>{copied ? 'Copied!' : 'Copy Summary'}</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          className="cursor-pointer text-xs"
+        >
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={handleSendWhatsapp}
+          className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer text-xs shadow-emerald-600/20"
+        >
+          <Send className="w-3.5 h-3.5" />
+          <span>{phoneNumber.trim() ? 'Send to WhatsApp' : 'Open WhatsApp Share'}</span>
+          <ExternalLink className="w-3 h-3 opacity-70" />
+        </Button>
+      </ModalFooter>
+    </Modal>
+  );
+}
+

@@ -1,0 +1,337 @@
+// Layer 2 (Domain/Services): Fire-and-Forget HMIS Background Dispatch Queue
+// Strict File Size Invariant: Target < 250 lines, max 350 lines
+
+import { notify, ProgressItemDetail } from '@/services/notification.service';
+
+export interface HmisDraftItem {
+  studyId?: string;
+  accessionNumber: string;
+  patientMrn?: string;
+  patientName?: string;
+  patientId?: string;
+  scanType?: string;
+  modality?: string;
+  bodyPart?: string;
+  studyDescription?: string;
+  clinicalHistory?: string;
+  hmisCpt?: string;
+  hmisInvestigationId?: string;
+  findings?: string;
+  impression?: string;
+  technique?: string;
+}
+
+export interface HmisBatchItemRecord {
+  accessionNumber: string;
+  patientName: string;
+  patientMrn?: string;
+  scanType?: string;
+  modality?: string;
+  status: 'pending' | 'saving' | 'success' | 'failed' | 'skipped';
+  verified?: boolean;
+  auditScreenshot?: string;
+  elapsedSeconds?: string;
+  error?: string;
+  savedAt?: string;
+}
+
+export interface QueueOptions {
+  doctorName?: string;
+  deepVerify?: boolean;
+  originPath?: string;
+  onProgress?: (current: number, total: number) => void;
+  onComplete?: (summary: { succeeded: number; failed: number; skipped: number; results: HmisBatchItemRecord[] }) => void;
+}
+
+class HmisBackgroundQueueService {
+  private queue: HmisDraftItem[] = [];
+  private isProcessing = false;
+  private currentJobId = 'hmis-bg-queue';
+  private currentDoctorName = '';
+  private deepVerify = false;
+  private originPath = '';
+  private results: HmisBatchItemRecord[] = [];
+  private isModalOpen = false;
+  private listeners: Set<() => void> = new Set();
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit() {
+    this.listeners.forEach((l) => l());
+  }
+
+  public getResults(): HmisBatchItemRecord[] {
+    return this.results;
+  }
+
+  public isResultsModalVisible(): boolean {
+    return this.isModalOpen;
+  }
+
+  public openResultsModal() {
+    this.isModalOpen = true;
+    this.emit();
+  }
+
+  public closeResultsModal(purgeScreenshots = true) {
+    this.isModalOpen = false;
+    this.emit();
+    if (purgeScreenshots) {
+      this.purgeEphemeralScreenshots(0).catch(() => {});
+    }
+  }
+
+  public async purgeEphemeralScreenshots(olderThanMinutes = 20): Promise<void> {
+    try {
+      await fetch(`/api/hmis/screenshot/purge?olderThanMinutes=${olderThanMinutes}`, { method: 'DELETE' });
+    } catch {}
+  }
+
+  public enqueue(items: HmisDraftItem[], options?: QueueOptions): string {
+    if (!items || items.length === 0) return this.currentJobId;
+
+    this.queue.push(...items);
+    this.currentDoctorName = options?.doctorName || this.currentDoctorName;
+    this.deepVerify = Boolean(options?.deepVerify);
+    this.originPath = options?.originPath || (typeof window !== 'undefined' ? window.location.pathname : '');
+
+    // Reset results ledger for new run
+    this.results = items.map((it) => ({
+      accessionNumber: it.accessionNumber,
+      patientName: it.patientName || 'Unknown Patient',
+      patientMrn: it.patientMrn || it.patientId,
+      scanType: it.scanType || it.studyDescription || 'Radiology Exam',
+      modality: it.modality || 'MRI',
+      status: 'pending',
+    }));
+    this.emit();
+
+    notify.info(
+      items.length === 1
+        ? `Queued HMIS draft for ${items[0].accessionNumber}`
+        : `Queued ${items.length} cases for background HMIS draft dispatch.`
+    );
+
+    if (!this.isProcessing) {
+      this.processQueue(options);
+    }
+
+    return this.currentJobId;
+  }
+
+  private async fetchReportData(item: HmisDraftItem) {
+    if (item.findings && item.findings.trim().length > 0) {
+      return {
+        findings: item.findings,
+        impression: item.impression || '',
+        technique: item.technique || '',
+        clinicalHistory: item.clinicalHistory || '',
+        studyData: null,
+      };
+    }
+
+    for (const q of [item.studyId, item.accessionNumber]) {
+      if (!q) continue;
+      try {
+        const res = await fetch(`/api/reports?${item.studyId ? 'studyId' : 'accession'}=${encodeURIComponent(q)}`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.report?.findings) {
+            return {
+              findings: json.report.findings,
+              impression: json.report.impression || '',
+              technique: json.report.technique || '',
+              clinicalHistory: json.report.clinicalHistory || json.study?.clinicalHistory || '',
+              studyData: json.study || null,
+            };
+          }
+        }
+      } catch {}
+    }
+
+    return { findings: '', impression: '', technique: '', clinicalHistory: '', studyData: null };
+  }
+
+  private async processQueue(options?: QueueOptions): Promise<void> {
+    this.isProcessing = true;
+    const initialTotal = this.queue.length;
+    let completedCount = 0;
+    let succeeded = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    const notifItems: ProgressItemDetail[] = this.results.map((r) => ({
+      id: r.accessionNumber,
+      label: r.patientName,
+      secondary: r.accessionNumber,
+      status: 'pending',
+    }));
+
+    notify.progress({
+      id: this.currentJobId,
+      title: 'HMIS Draft Dispatch',
+      current: 0,
+      total: initialTotal,
+      statusText: `Preparing ${initialTotal} case(s)...`,
+      unit: 'cases',
+      items: notifItems,
+    });
+
+    while (this.queue.length > 0) {
+      const item = this.queue.shift()!;
+      completedCount++;
+      const resIdx = this.results.findIndex((r) => r.accessionNumber === item.accessionNumber);
+      if (resIdx >= 0) {
+        this.results[resIdx].status = 'saving';
+        notifItems[resIdx].status = 'saving';
+        this.emit();
+      }
+
+      notify.updateProgress(this.currentJobId, {
+        current: completedCount,
+        total: Math.max(completedCount + this.queue.length, initialTotal),
+        statusText: `Saving: ${item.patientName || item.accessionNumber} (${completedCount}/${completedCount + this.queue.length})...`,
+        items: [...notifItems],
+      });
+
+      options?.onProgress?.(completedCount, completedCount + this.queue.length);
+      const startTime = Date.now();
+
+      try {
+        const { findings, impression, technique, clinicalHistory: fetchedHistory, studyData } = await this.fetchReportData(item);
+
+        if (!findings || findings.trim().length === 0) {
+          skipped++;
+          if (resIdx >= 0) {
+            this.results[resIdx].status = 'skipped';
+            this.results[resIdx].error = 'No report findings entered';
+            notifItems[resIdx].status = 'skipped';
+            this.emit();
+          }
+          notify.warning(`Skipped ${item.accessionNumber}: No report findings found.`);
+          continue;
+        }
+
+        const mrn = item.patientMrn || item.patientId || studyData?.patientMrn;
+        const scanType = item.scanType || studyData?.scanType || item.studyDescription;
+        const modality = item.modality || studyData?.modality || 'MRI';
+        const bodyPart = item.bodyPart || studyData?.bodyPart;
+        const cpt = item.hmisCpt || studyData?.hmisCpt;
+        const investigationId = item.hmisInvestigationId || studyData?.hmisInvestigationId;
+        const effectiveHistory = (fetchedHistory && fetchedHistory.trim().length > 0)
+          ? fetchedHistory
+          : (item.clinicalHistory || studyData?.clinicalHistory || '');
+
+        const res = await fetch('/api/hmis/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            patientMrn: mrn,
+            accessionNumber: item.accessionNumber,
+            scanType,
+            modality,
+            bodyPart,
+            cpt,
+            investigationId,
+            technique: technique || `${modality} examination performed.`,
+            findings,
+            impression: impression || '',
+            clinicalHistory: effectiveHistory,
+            pgrName: this.currentDoctorName,
+            consultantName: '',
+            deepVerify: this.deepVerify,
+          }),
+        });
+
+        const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          succeeded++;
+          if (resIdx >= 0) {
+            this.results[resIdx].status = 'success';
+            this.results[resIdx].verified = data.data?.verified;
+            this.results[resIdx].auditScreenshot = data.data?.auditScreenshot;
+            this.results[resIdx].elapsedSeconds = elapsedSec;
+            this.results[resIdx].savedAt = new Date().toISOString();
+            notifItems[resIdx].status = 'success';
+            this.emit();
+          }
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('radsuite:case-updated', {
+                detail: { accessionNumber: item.accessionNumber, hmisStatus: 'draft' },
+              })
+            );
+          }
+        } else {
+          failed++;
+          const errText = data.error || 'Gateway rejected draft';
+          if (resIdx >= 0) {
+            this.results[resIdx].status = 'failed';
+            this.results[resIdx].error = errText;
+            this.results[resIdx].elapsedSeconds = elapsedSec;
+            notifItems[resIdx].status = 'failed';
+            this.emit();
+          }
+          notify.error(`Failed ${item.accessionNumber}: ${errText}`);
+        }
+      } catch (err: any) {
+        failed++;
+        const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
+        if (resIdx >= 0) {
+          this.results[resIdx].status = 'failed';
+          this.results[resIdx].error = err.message;
+          this.results[resIdx].elapsedSeconds = elapsedSec;
+          notifItems[resIdx].status = 'failed';
+          this.emit();
+        }
+        notify.error(`Network error on ${item.accessionNumber}: ${err.message}`);
+      }
+
+      if (this.queue.length > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+
+    this.isProcessing = false;
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+    const isSameScreen = currentPath === this.originPath;
+
+    if (failed === 0 && skipped === 0 && succeeded > 0) {
+      notify.success(`All ${succeeded} drafts successfully saved to Punjab HMIS portal.`);
+    } else if (failed > 0) {
+      notify.warning(`HMIS batch completed: ${succeeded} saved, ${failed} failed.`);
+    }
+
+    if (isSameScreen) {
+      // Clinician stayed on same screen: open full Results Modal automatically
+      notify.dismiss(this.currentJobId);
+      this.openResultsModal();
+    } else {
+      // Clinician navigated away: keep floating card with 'View Results' button to prevent interruption
+      notify.updateProgress(this.currentJobId, {
+        current: initialTotal,
+        total: initialTotal,
+        completed: true,
+        statusText: `Completed: ${succeeded} saved${failed > 0 ? `, ${failed} failed` : ''}.`,
+        actionLabel: 'View Results',
+        onAction: () => this.openResultsModal(),
+        items: [...notifItems],
+      });
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('radsuite:worklist-refresh'));
+    }
+
+    options?.onComplete?.({ succeeded, failed, skipped, results: this.results });
+  }
+}
+
+export const hmisBackgroundQueue = new HmisBackgroundQueueService();
+export const enqueueHmisDrafts = (items: HmisDraftItem[], options?: QueueOptions) =>
+  hmisBackgroundQueue.enqueue(items, options);

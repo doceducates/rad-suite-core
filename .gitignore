@@ -1,0 +1,82 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+
+# Next.js build artifacts
+.next/
+out/
+build/
+dist/
+tsconfig.tsbuildinfo
+
+# Environment variables & secrets
+.env
+.env*.local
+radsuite-ai-settings.json
+config/unified-storage.json
+
+# SQLite databases & journals
+*.db
+*.db-shm
+*.db-wal
+radsuite.db*
+db_backups/
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.system_generated/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+client_secret_*.json
+client_secret*.json
+
+storage/cache
+storage/attachments
+storage/sim-orthanc/Storage
+storage/hot-cases/
+storage/cache/
+
+
+.clinic_pending_actions.json
+.clinic_nodes_registry.json
+.test_clinic_*
+test-radsuite-ai-settings.json
+E:*
+"E:*"
+.htaccess
+.graphifyignore
+graphify-out/
+# Proprietary / Private Modules
+hmis-gateway/
+scripts/clinic-host/
+audit_report.json
+audit_results.json
+
+# Dynamic plugins directory
+plugins/*
+!plugins/.gitkeep
+test-plugins-sandbox/
+
+# Builds and Tauri artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/resources/
+public/releases/
+*.exe
+*.msi
+*.dmg
+*.appimage
+
+# Miscellaneous logs & dumps
+*.log
+*.dump
+*.tmp
+
