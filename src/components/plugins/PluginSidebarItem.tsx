@@ -13,6 +13,7 @@ import {
   Bot,
   Activity,
   FileText,
+  BookOpen,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -24,6 +25,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Bot,
   Activity,
   FileText,
+  BookOpen,
   Puzzle,
 };
 

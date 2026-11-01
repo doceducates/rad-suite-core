@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3780",
     "build": "node ./node_modules/next/dist/bin/next build --webpack",
-    "start": "node ./node_modules/next/dist/bin/next start -p 4125",
+    "start": "node ./node_modules/next/dist/bin/next start -p 3780",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
