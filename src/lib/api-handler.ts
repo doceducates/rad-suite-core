@@ -40,7 +40,8 @@ export function withAuth<T = Record<string, any>>(
   handler: AuthenticatedHandler<T>,
   options: WithAuthOptions = {}
 ) {
-  return async (req: NextRequest, rawContext?: RouteContext<T>): Promise<NextResponse | Response> => {
+  return async (req: NextRequest, ...args: any[]): Promise<NextResponse | Response> => {
+    const rawContext = args[0] as RouteContext<T> | undefined;
     const requestId = crypto.randomUUID();
 
     try {

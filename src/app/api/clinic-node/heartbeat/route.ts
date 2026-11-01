@@ -8,7 +8,7 @@ import {
 } from '@/services/clinic-node.service';
 import { indexHospitalPacsStudies } from '@/services/hospital-pacs-index.service';
 import { inferModality } from '@/lib/modality-inference';
-import { getClinicScriptManifest } from '@/app/api/clinic-node/agent-script/route';
+import { getClinicScriptManifest } from '@/services/clinic-node-manifest.service';
 import { HeartbeatSchema } from './schema';
 
 

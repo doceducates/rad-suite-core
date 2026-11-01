@@ -24,6 +24,7 @@ export function resolveSliceImagePath(
   sliceSort: number,
   contrast = ''
 ): string | null {
+  if (!moduleCode || !/^[a-zA-Z0-9_-]+$/.test(moduleCode)) return null;
   const modDir = path.join(MODULES_DIR, moduleCode, 'slices');
   if (!fs.existsSync(modDir)) return null;
 
@@ -70,6 +71,8 @@ export function resolveMaskImagePath(
   sliceSort: number,
   globalSlice = 0
 ): string | null {
+  if (!moduleCode || !/^[a-zA-Z0-9_-]+$/.test(moduleCode)) return null;
+  if (!layerName || layerName.includes('..') || layerName.includes('/') || layerName.includes('\\')) return null;
   const extraDir = path.join(MODULES_DIR, moduleCode, 'extra');
   if (!fs.existsSync(extraDir)) return null;
 
@@ -88,7 +91,7 @@ export function resolveMaskImagePath(
 
 export function resolveIconPath(iconName: string): string | null {
   if (!fs.existsSync(ICONS_DIR)) return null;
-  const decoded = decodeURIComponent(iconName);
+  const decoded = path.basename(decodeURIComponent(iconName));
   const candidates = decoded.endsWith('.png') ? [decoded] : [decoded, `${decoded}.png`];
   for (const sub of ['categories', 'structures', 'regions', 'tools']) {
     for (const cand of candidates) {

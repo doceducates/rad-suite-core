@@ -86,7 +86,7 @@ describe('Edge Local Inventory Module (Clinic PC Node)', () => {
 describe('Clinic Node Script Manifest Generation', () => {
   it('computes composite script version hash for Auto-OTA', async () => {
     const { getClinicScriptManifest, ALLOWED_CLINIC_FILES } = await import(
-      '@/app/api/clinic-node/agent-script/route'
+      '@/services/clinic-node-manifest.service'
     );
 
     const manifest = getClinicScriptManifest();
