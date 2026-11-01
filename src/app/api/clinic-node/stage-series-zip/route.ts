@@ -7,10 +7,11 @@ export async function POST(req: NextRequest) {
   // 1. Authenticate with clinic node secret or internal API key
   const tokenHeader = req.headers.get('x-clinic-token') || '';
   const apiKeyHeader = req.headers.get('x-api-key') || '';
-  const expectedSecret = (process.env.CLINIC_NODE_SECRET || 'clinic-secret-token').trim();
+  const configuredSecret = process.env.CLINIC_NODE_SECRET?.trim();
+  const expectedSecret = configuredSecret || (process.env.NODE_ENV === 'production' ? '' : 'clinic-secret-token');
   const internalSecret = (process.env.INTERNAL_API_SECRET || process.env.AUTH_SECRET || '').trim();
 
-  const isTokenValid = safeTimingEqual(tokenHeader, expectedSecret);
+  const isTokenValid = expectedSecret.length > 0 && safeTimingEqual(tokenHeader, expectedSecret);
   const isKeyValid = internalSecret.length >= 16 && safeTimingEqual(apiKeyHeader, internalSecret);
 
   if (!isTokenValid && !isKeyValid) {

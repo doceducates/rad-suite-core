@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { getClinicNodeStatus } from '@/services/clinic-node.service';
+import { withAuth } from '@/lib/api-handler';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const archiverModule = require('archiver');
 import { PassThrough } from 'stream';
@@ -22,22 +23,23 @@ function createZipArchive(options: any = { zlib: { level: 9 } }) {
   throw new Error('Unsupported archiver module structure');
 }
 
-export async function GET(req: NextRequest) {
-  try {
-    const scriptsDir = path.join(process.cwd(), 'scripts', 'clinic-host');
-    if (!fs.existsSync(scriptsDir)) {
-      return NextResponse.json({ success: false, error: 'Clinic scripts directory not found' }, { status: 404 });
-    }
+export const GET = withAuth(
+  async (req: NextRequest) => {
+    try {
+      const scriptsDir = path.join(process.cwd(), 'scripts', 'clinic-host');
+      if (!fs.existsSync(scriptsDir)) {
+        return NextResponse.json({ success: false, error: 'Clinic scripts directory not found' }, { status: 404 });
+      }
 
-    const archive = createZipArchive({ zlib: { level: 1 } });
-    const passThrough = new PassThrough();
+      const archive = createZipArchive({ zlib: { level: 1 } });
+      const passThrough = new PassThrough();
 
-    archive.pipe(passThrough);
+      archive.pipe(passThrough);
 
-    // List of files to include in bundle
-    const filesToBundle = [
-      'install.bat',
-      'uninstall.bat',
+      // List of files to include in bundle
+      const filesToBundle = [
+        'install.bat',
+        'uninstall.bat',
       'install-sandbox.ps1',
       'clinic-agent.js',
       'pacs-worker.js',
@@ -128,4 +130,13 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || 'Bundle packaging failed' }, { status: 500 });
   }
+},
+{
+  roles: ['admin'],
+  audit: {
+    action: 'download_clinic_node_bundle',
+    entityType: 'ClinicNode',
+    details: 'Downloaded full clinic node scripts and agent bundle archive',
+  },
 }
+);

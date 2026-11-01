@@ -14,12 +14,21 @@ export function getVpsSyncEndpoint(): string {
 }
 
 export function getVpsSyncApiKey(): string {
-  return (
+  const configured =
     process.env.VPS_SYNC_API_KEY ||
     process.env.CLINIC_GATEWAY_API_KEY ||
-    config.clinicGatewayApiKey ||
-    'cgt_secret_key_prod_2026'
-  );
+    config.clinicGatewayApiKey;
+
+  if (configured && configured.trim().length > 0) {
+    return configured.trim();
+  }
+
+  // Security Invariant: Never allow hardcoded fallback secrets in production
+  if (process.env.NODE_ENV === 'production') {
+    return '';
+  }
+
+  return 'cgt_secret_key_dev_local';
 }
 
 export function isVpsSyncConfigured(): boolean {

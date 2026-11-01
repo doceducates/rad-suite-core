@@ -30,7 +30,12 @@ export const PATCH = withAuth(
         { status: 400 }
       );
     }
-    const updated = await updateUserProfile(user.id, parsed.data);
+    const isUserAdmin = user.role === 'admin';
+    const safeUpdates = { ...parsed.data };
+    if (!isUserAdmin) {
+      delete (safeUpdates as any).role;
+    }
+    const updated = await updateUserProfile(user.id, safeUpdates);
     return NextResponse.json({ success: true, data: updated });
   },
   {

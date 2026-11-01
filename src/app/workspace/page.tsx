@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { studies, patients, reports } from '@/db/schema';
 import { eq, or, desc, exists, and } from 'drizzle-orm';
@@ -11,6 +12,19 @@ export const dynamic = 'force-dynamic';
 
 export default async function WorkspaceStandalonePage() {
   const currentUser = await getCurrentUser();
+
+  if (!currentUser) {
+    redirect('/login?callbackUrl=' + encodeURIComponent('/workspace'));
+  }
+
+  if (currentUser.status === 'waitlisted' || currentUser.status === 'pending_invite') {
+    redirect('/pending-access');
+  }
+
+  if (currentUser.status === 'suspended') {
+    redirect('/pending-access?status=suspended');
+  }
+
   const recentCases: StandbyCaseItem[] = [];
 
   // 1. Strict User Isolation: Load studies claimed by or assigned to this user

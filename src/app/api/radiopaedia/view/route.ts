@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAuth } from '@/lib/api-handler';
 
 /**
  * Radiopaedia Case Webview Proxy
  * Layer 1 (Transport) - Strict SSRF validation and frame unblocking
  */
-export async function GET(req: NextRequest) {
+export const GET = withAuth(
+  async (req: NextRequest) => {
   const urlParam = req.nextUrl.searchParams.get('url');
 
   if (!urlParam) {
@@ -65,3 +67,4 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+);

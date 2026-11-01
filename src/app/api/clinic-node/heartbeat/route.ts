@@ -15,8 +15,19 @@ import { HeartbeatSchema } from './schema';
 function isTokenAuthorized(req: NextRequest): boolean {
   const authHeader = req.headers.get('authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  const expectedSecret = process.env.CLINIC_NODE_SECRET || 'clinic-secret-token';
-  return token === expectedSecret || req.headers.get('x-clinic-token') === expectedSecret;
+  const configuredSecret = process.env.CLINIC_NODE_SECRET?.trim();
+
+  if (configuredSecret && configuredSecret.length > 0) {
+    return token === configuredSecret || req.headers.get('x-clinic-token') === configuredSecret;
+  }
+
+  // Security Invariant: Require explicit secret in production
+  if (process.env.NODE_ENV === 'production') {
+    return false;
+  }
+
+  const devSecret = 'clinic-secret-token';
+  return token === devSecret || req.headers.get('x-clinic-token') === devSecret;
 }
 
 export async function GET(req: NextRequest) {

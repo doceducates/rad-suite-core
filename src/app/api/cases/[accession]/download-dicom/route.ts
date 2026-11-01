@@ -9,17 +9,15 @@ import { HOT_CASES_DIR } from '@/services/hot-case-staging.service';
 import { db } from '@/db';
 import { hotStagedStudies, hospitalPacsStudies } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+import { withAuth } from '@/lib/api-handler';
 
-interface RouteContext {
-  params: Promise<{ accession: string }>;
-}
-
-export async function GET(req: NextRequest, context: RouteContext) {
-  try {
-    const { accession } = await context.params;
-    if (!accession) {
-      return NextResponse.json({ success: false, error: 'Missing accession number' }, { status: 400 });
-    }
+export const GET = withAuth<{ accession: string }>(
+  async (_req: NextRequest, { params }) => {
+    try {
+      const accession = params?.accession;
+      if (!accession) {
+        return NextResponse.json({ success: false, error: 'Missing accession number' }, { status: 400 });
+      }
 
     // 1. Check VPS Hot Staging storage first (/storage/hot-cases/<accession>)
     const hotCaseDir = path.join(HOT_CASES_DIR, accession);
@@ -170,4 +168,12 @@ export async function GET(req: NextRequest, context: RouteContext) {
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || 'Download failed' }, { status: 500 });
   }
+},
+{
+  audit: {
+    action: 'download_dicom_study',
+    entityType: 'Study',
+    details: 'Downloaded full DICOM study archive',
+  },
 }
+);
