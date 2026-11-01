@@ -1,6 +1,7 @@
 # AGENTS.md — Rad Suite Development Specification & Rules of Engagement
 
-Welcome to **Rad Suite**, a mission-critical radiology reporting workstation.
+Welcome to **Rad Suite Core** (`rad-suite-core`), the official unified open-core workstation (port `3780`).
+Legacy `rad-suite` is permanently archived; all clinical development occurs strictly in this repository.
 Any developer or AI agent modifying this codebase MUST strictly follow these foundational rules:
 
 ## 1. Architectural Modularity & File Size Invariant
@@ -31,7 +32,8 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **Durable Local Vault First**: Every report MUST be saved in Rad Suite's `hmis_draft_vault` before any network packet is dispatched to HMIS.
 - **Deferred Livewire Sync**: Updating TinyMCE iframe requires updating underlying textarea and dispatching native DOM `input` and `change` events.
 
-## 6. Database Safety, Multi-Tenant Architecture & Backup Invariant
+## 6. Database Safety (`radsuite.db`), Multi-Tenant Architecture & Backup Invariant
+- **Canonical Database (`radsuite.db`)**: Workstation database is strictly `./radsuite.db` (do not rename in core; it houses all clinical cases, reports, and schema migrations).
 - **Mandatory Pre-Operation Backup**: Before running any database migration, seed, batch update, or test runner, ALWAYS create a backup copy of `radsuite.db`, `radsuite.db-wal`, and `radsuite.db-shm` into `db_backups/`.
 - **Test Database Isolation**: Vitest and all test suites MUST run against an isolated test database (`./test-radsuite.db`) via `vitest.config.ts`. NEVER run tests against the live workstation database (`./radsuite.db`).
 - **Zero-Loss User Vault Protection**: Never execute seed scripts, truncate operations, or retention reapers that prune active user cases or draft reports on the live workstation database.
@@ -83,7 +85,7 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - Reference: [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md).
 
 ## 15. Modular Plugin & Open Core Invariant
-- **Open Core Separation**: Diagnostic primitives (DICOM viewer, structured TipTap reporting, local SQLite, standard DIMSE) remain in open core.
+- **Open Core Separation**: Diagnostic primitives (DICOM viewer, structured TipTap reporting, Anatomy Atlas `/atlas`, Vitrea 3D VRT, standard DIMSE) remain in open core.
 - **Enterprise Isolation via Plugins**: Proprietary integrations (Punjab HMIS, custom AI weights, clinic PC edge harvesters) MUST be isolated into modular plugins (`plugins/<plugin-id>` or `.zip` packages) that interface strictly via `<PluginSlot />` UI slots (`workstation:toolbar`, `workstation:sidebar`, `workstation:tab`, `settings:tab`) and dynamic route proxies (`/api/plugins/...`). Never tightly couple proprietary hospital logic into core codebase.
 - **Zero-Leak Invariant**: NEVER hardcode personal doctor credentials, hospital internal IPs (e.g. `10.0.0.100`), or backdoor passwords into core.
 - Reference: [`docs/architecture/modular-plugins-and-open-core.md`](docs/architecture/modular-plugins-and-open-core.md).
