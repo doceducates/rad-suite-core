@@ -10,6 +10,7 @@ interface ZenReportCanvasModalsProps {
   onCloseHistory: () => void;
   reportId?: string;
   studyId: string;
+  accessionNumber?: string;
   currentVersion?: number;
   onVersionChange?: (v: number) => void;
   setReport: React.Dispatch<React.SetStateAction<ReportEditorState>>;
@@ -25,6 +26,7 @@ export function ZenReportCanvasModals({
   onCloseHistory,
   reportId,
   studyId,
+  accessionNumber,
   currentVersion = 1,
   onVersionChange,
   setReport,
@@ -39,7 +41,7 @@ export function ZenReportCanvasModals({
       <ReportRevisionDrawer
         isOpen={isHistoryOpen}
         onClose={onCloseHistory}
-        reportId={reportId || studyId}
+        reportId={reportId || accessionNumber || studyId}
         currentVersion={currentVersion || 1}
         onRestoreRevision={(restored) => {
           setReport((prev) => ({

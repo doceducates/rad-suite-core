@@ -14,6 +14,7 @@ export interface ReportEditorState {
   status: string;
   criticalFinding: boolean;
   contentJson?: any;
+  discussionJson?: any;
 }
 
 export type ReportSyncStatus = 'saved' | 'saving' | 'dirty' | 'error';

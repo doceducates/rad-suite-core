@@ -297,6 +297,7 @@ export function ZenReportCanvas({
         onCloseHistory={() => setIsHistoryOpen(false)}
         reportId={reportId || studyId}
         studyId={studyId}
+        accessionNumber={accessionNumber}
         currentVersion={currentVersion || 1}
         onVersionChange={onVersionChange}
         setReport={setReport}

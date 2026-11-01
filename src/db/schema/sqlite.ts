@@ -147,6 +147,7 @@ export const reports = sqliteTable('reports', {
   googleSyncedAt: text('google_synced_at'),
   googleSyncStatus: text('google_sync_status').default('none'),
   diagnosisHighlight: text('diagnosis_highlight'),
+  discussionJson: text('discussion_json'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

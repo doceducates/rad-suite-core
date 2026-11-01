@@ -1,7 +1,7 @@
 // Layer 2 (Domain/Services): Clinical Report Revision Lifecycle & Version Control Engine
 import crypto from 'crypto';
 import { db } from '@/db';
-import { reports, reportRevisions } from '@/db/schema';
+import { reports, reportRevisions, studies } from '@/db/schema';
 import { eq, or, desc, and, notInArray, inArray } from 'drizzle-orm';
 import { logAudit } from './audit.service';
 import type { UserContext } from './report.service';
@@ -126,24 +126,84 @@ export async function recordReportRevision(params: RecordRevisionParams): Promis
 }
 
 /**
+ * Helper to resolve report ID from reportId, studyId, or accessionNumber
+ */
+async function resolveReportId(identifier: string): Promise<string> {
+  const clean = (identifier || '').trim();
+  if (!clean) return clean;
+
+  const [repDirect] = await db
+    .select({ id: reports.id })
+    .from(reports)
+    .where(eq(reports.id, clean))
+    .limit(1);
+  if (repDirect) return repDirect.id;
+
+  const [repByStudy] = await db
+    .select({ id: reports.id })
+    .from(reports)
+    .where(eq(reports.studyId, clean))
+    .limit(1);
+  if (repByStudy) return repByStudy.id;
+
+  const [study] = await db
+    .select({ id: studies.id })
+    .from(studies)
+    .where(or(eq(studies.id, clean), eq(studies.accessionNumber, clean.toUpperCase())))
+    .limit(1);
+  if (study) {
+    const [repFromStudy] = await db
+      .select({ id: reports.id })
+      .from(reports)
+      .where(eq(reports.studyId, study.id))
+      .limit(1);
+    if (repFromStudy) return repFromStudy.id;
+  }
+
+  return clean;
+}
+
+/**
  * Returns all historical revisions for a report ordered by version descending.
  */
 export async function getReportRevisions(reportIdOrStudyId: string) {
-  let targetReportId = reportIdOrStudyId;
-  const [rep] = await db
-    .select({ id: reports.id })
-    .from(reports)
-    .where(or(eq(reports.id, reportIdOrStudyId), eq(reports.studyId, reportIdOrStudyId)))
-    .limit(1);
-  if (rep) {
-    targetReportId = rep.id;
-  }
+  const targetReportId = await resolveReportId(reportIdOrStudyId);
 
-  return db
+  const list = await db
     .select()
     .from(reportRevisions)
     .where(eq(reportRevisions.reportId, targetReportId))
     .orderBy(desc(reportRevisions.version));
+
+  if (list.length === 0) {
+    const [activeRep] = await db
+      .select()
+      .from(reports)
+      .where(eq(reports.id, targetReportId))
+      .limit(1);
+
+    if (activeRep) {
+      return [
+        {
+          id: `active-${activeRep.id}`,
+          reportId: activeRep.id,
+          version: 1,
+          authorId: activeRep.authorId || null,
+          authorName: activeRep.signedBy || 'Reporting Radiologist',
+          authorRole: 'radiologist',
+          status: activeRep.status || 'draft',
+          findings: activeRep.findings || '',
+          impression: activeRep.impression || '',
+          technique: activeRep.technique || '',
+          recommendation: activeRep.recommendation || '',
+          notes: 'Active Working Draft',
+          createdAt: String(activeRep.updatedAt || activeRep.createdAt || new Date().toISOString()),
+        },
+      ];
+    }
+  }
+
+  return list;
 }
 
 /**
@@ -162,15 +222,7 @@ export async function restoreReportRevision(
   targetVersion: number,
   user: UserContext
 ): Promise<{ success: boolean; version: number; report: any }> {
-  let reportId = reportIdOrStudyId;
-  const [rep] = await db
-    .select({ id: reports.id })
-    .from(reports)
-    .where(or(eq(reports.id, reportIdOrStudyId), eq(reports.studyId, reportIdOrStudyId)))
-    .limit(1);
-  if (rep) {
-    reportId = rep.id;
-  }
+  const reportId = await resolveReportId(reportIdOrStudyId);
 
   // 1. Fetch requested target revision
   const [targetRev] = await db

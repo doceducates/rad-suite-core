@@ -205,6 +205,7 @@ export function ZenWorkstation({
     status: init?.status || 'draft',
     criticalFinding: init?.criticalFinding || false,
     contentJson: init?.contentJson || null,
+    discussionJson: init?.discussionJson || null,
   });
 
   const [report, setReport] = useState<ReportEditorState>(() => buildReportState(initialReport, activeStudy));

@@ -55,6 +55,7 @@ export function runSqliteMigrations(sqlite: any): void {
       addReportCol('google_synced_at', 'TEXT');
       addReportCol('google_sync_status', 'TEXT DEFAULT "none"');
       addReportCol('diagnosis_highlight', 'TEXT');
+      addReportCol('discussion_json', 'TEXT');
     }
 
 

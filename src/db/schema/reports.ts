@@ -35,6 +35,7 @@ export const reports = pgTable('reports', {
   googleSyncedAt: timestamp('google_synced_at', { withTimezone: true }),
   googleSyncStatus: text('google_sync_status').notNull().default('none'),
   diagnosisHighlight: text('diagnosis_highlight'),
+  discussionJson: jsonb('discussion_json'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
