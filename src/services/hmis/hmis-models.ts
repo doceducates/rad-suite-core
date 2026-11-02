@@ -92,10 +92,59 @@ export interface HmisTrackingRecord {
   department?: string;
   room?: string;
   cpt?: string;
+  priority?: string;
   status: string;
+  clinicalStageLabel?: string;
+  isAcknowledged?: boolean;
+  isPendingAcknowledgment?: boolean;
+  isPerformed?: boolean;
+  isPublished?: boolean;
+  acknowledgmentActor?: string | null;
+  acknowledgmentTimestamp?: string | null;
+  radiographer?: string | null;
+  orderingDoctor?: string | null;
   currentStageIndex: number;
   milestones: HmisMilestonesBreakdown;
   rawText?: string;
+}
+
+export interface HmisTrackingListFilters {
+  mrn?: string;
+  name?: string;
+  contact?: string;
+  cnic?: string;
+  accession?: string;
+  cpt?: string;
+  modality?: string;
+  roleSubCategory?: string;
+  subCategory?: string;
+  serviceType?: string;
+  department?: string;
+  searchDepartment?: string;
+  room?: string;
+  searchRoom?: string;
+  shift?: string;
+  departmentShift?: string;
+  timeList?: string;
+  startDate?: string;
+  endDate?: string;
+  perPage?: number;
+  page?: number;
+  fetchAllPages?: boolean;
+  maxPages?: number;
+  bypassCache?: boolean;
+}
+
+export interface HmisTrackingListEnvelope {
+  source: string;
+  totalRecords: number;
+  page: number;
+  perPage: number;
+  count: number;
+  hasNextPage: boolean;
+  pagesHarvested?: number;
+  filtersApplied?: Record<string, any>;
+  records: HmisTrackingRecord[];
 }
 
 export interface HmisPublishedReport {

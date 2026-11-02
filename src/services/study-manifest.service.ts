@@ -42,7 +42,7 @@ export interface StudyManifestResponse {
  */
 export async function getStudyManifest(
   accession: string,
-  options?: { modality?: string; studyInstanceUid?: string }
+  options?: { modality?: string; studyInstanceUid?: string; localOnly?: boolean }
 ): Promise<StudyManifestResponse | null> {
   if (!accession || !accession.trim()) {
     return null;
@@ -95,10 +95,12 @@ export async function getStudyManifest(
   } catch {}
 
   let s3SeriesList: S3SeriesInfo[] = [];
-  try {
-    s3SeriesList = await getS3StudySeries(cleanAccession, options);
-  } catch (err) {
-    console.warn('[STUDY_MANIFEST_S3_WARN]', err);
+  if (!options?.localOnly && (!hotManifest || hotManifest.series.length === 0)) {
+    try {
+      s3SeriesList = await getS3StudySeries(cleanAccession, options);
+    } catch (err) {
+      console.warn('[STUDY_MANIFEST_S3_WARN]', err);
+    }
   }
 
   if ((hotManifest && hotManifest.series.length > 0) || s3SeriesList.length > 0) {
@@ -221,6 +223,10 @@ export async function getStudyManifest(
       source: hotManifest?.series?.length ? 'local' : 's3',
       series: mergedSeries,
     };
+  }
+
+  if (options?.localOnly) {
+    return null;
   }
 
   // 3. Check Clinic Edge Node (Direct Edge Streaming Pass-Through)

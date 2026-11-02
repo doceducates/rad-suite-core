@@ -10,6 +10,8 @@ import {
   HmisPublishedReport,
   HmisWorklistFilters,
   HmisWorklistEnvelope,
+  HmisTrackingListFilters,
+  HmisTrackingListEnvelope,
   HmisAuthCredentials,
   HmisBatchResponse,
 } from './hmis-models';
@@ -19,29 +21,18 @@ export type { HmisAuthCredentials, HmisBatchResponse };
 import { config } from '@/lib/config';
 import {
   resolveGatewayBaseUrl,
-  getGatewayBaseUrlSync,
   invalidateGatewayCache,
   getHmisPluginInfo,
   type HmisPluginInfo,
 } from './hmis-discovery.service';
+import {
+  getGatewayBase,
+  getGatewayHeaders,
+  parseGatewayJson,
+  toQueryString,
+} from './hmis-gateway-transport';
 
-const getGatewayBase = () => getGatewayBaseUrlSync();
-
-export function getGatewayHeaders(credentials?: HmisAuthCredentials): Record<string, string> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  const secretKey = process.env.API_SECRET_KEY;
-  if (secretKey) {
-    headers['Authorization'] = `Bearer ${secretKey.trim()}`;
-    headers['x-api-key'] = secretKey.trim();
-  }
-  if (credentials?.username) headers['x-hmis-username'] = credentials.username;
-  if (credentials?.hospitalId) headers['x-hmis-hospital-id'] = credentials.hospitalId;
-  if (credentials?.password) headers['x-hmis-password'] = credentials.password;
-  if (credentials?.reportingDoctorName) headers['x-hmis-doctor-name'] = credentials.reportingDoctorName;
-  return headers;
-}
+export { getGatewayHeaders };
 
 export async function checkGatewayHealth(): Promise<{
   online: boolean;
@@ -78,31 +69,6 @@ export async function checkGatewayHealth(): Promise<{
     invalidateGatewayCache();
     return { online: false, extensionConnected: false, plugin };
   }
-}
-
-async function parseGatewayJson<T = any>(
-  res: Response,
-  fallbackError: string
-): Promise<{ success: boolean; data?: T; error?: string }> {
-  const cType = res.headers.get('content-type') || '';
-  if (!cType.includes('application/json')) {
-    const text = await res.text().catch(() => '');
-    const clean = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
-    return { success: false, error: `HMIS Gateway HTTP ${res.status}: ${clean || res.statusText || fallbackError}` };
-  }
-  const result = await res.json().catch(() => null);
-  if (!res.ok) return { success: false, error: result?.error || fallbackError };
-  return { success: true, data: result?.data ?? result };
-}
-
-function toQueryString(params?: Record<string, any>): string {
-  if (!params) return '';
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
-  }
-  const s = q.toString();
-  return s ? `?${s}` : '';
 }
 
 export async function searchHmisPatient(
@@ -144,6 +110,27 @@ export async function trackHmisReport(
       signal: AbortSignal.timeout(25000),
     });
     return await parseGatewayJson(res, 'Report tracking failed');
+  } catch (err: any) {
+    return { success: false, error: `HMIS Gateway unreachable (${err.message})` };
+  }
+}
+
+export async function fetchHmisTrackingList(
+  filters?: HmisTrackingListFilters,
+  credentials?: HmisAuthCredentials
+): Promise<{
+  success: boolean;
+  data?: HmisTrackingListEnvelope;
+  error?: string;
+}> {
+  try {
+    const isMultiPage = Boolean(filters?.fetchAllPages);
+    const timeoutMs = isMultiPage ? 90000 : 45000;
+    const res = await fetch(`${getGatewayBase()}/api/radiology/tracking-list${toQueryString(filters)}`, {
+      headers: getGatewayHeaders(credentials),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return await parseGatewayJson<HmisTrackingListEnvelope>(res, 'Failed to fetch tracking list');
   } catch (err: any) {
     return { success: false, error: `HMIS Gateway unreachable (${err.message})` };
   }
@@ -326,43 +313,8 @@ export async function fetchBatchJobStatus(jobId: string): Promise<{
   }
 }
 
-export async function fetchHmisPublishedReports(
-  params: {
-    accession?: string;
-    mrn?: string;
-    contact?: string;
-    cnic?: string;
-  },
-  credentials?: HmisAuthCredentials
-): Promise<{
-  success: boolean;
-  data?: { count: number; records: HmisPublishedReport[] };
-  error?: string;
-}> {
-  try {
-    const q = new URLSearchParams();
-    if (params.accession) q.set('accession', params.accession);
-    if (params.mrn) q.set('mrn', params.mrn);
-    if (params.contact) q.set('contact', params.contact);
-    if (params.cnic) q.set('cnic', params.cnic);
-
-    const res = await fetch(`${getGatewayBase()}/api/radiology/published?${q.toString()}`, {
-      headers: getGatewayHeaders(credentials),
-      signal: AbortSignal.timeout(25000),
-    });
-    return await parseGatewayJson<{ count: number; records: HmisPublishedReport[] }>(
-      res,
-      'Failed to fetch published reports'
-    );
-  } catch (err: any) {
-    return { success: false, error: `HMIS Gateway unreachable (${err.message})` };
-  }
-}
-
-export async function fetchHmisPublishedPdfStream(encodedId: string): Promise<Response> {
-  return fetch(`${getGatewayBase()}/api/radiology/published/pdf/${encodeURIComponent(encodedId)}`, {
-    headers: getGatewayHeaders(),
-    signal: AbortSignal.timeout(30000),
-  });
-}
+export {
+  fetchHmisPublishedReports,
+  fetchHmisPublishedPdfStream,
+} from './hmis-published-client.service';
 

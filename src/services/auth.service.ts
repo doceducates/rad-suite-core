@@ -330,20 +330,11 @@ export async function registerUser(input: RegisterUserInput): Promise<{ user: Us
   try { parsedScreens = JSON.parse(allowedScreens); } catch {}
 
   const user: User = {
-    id: newUserId,
-    name: input.name.trim(),
-    email: emailNorm,
-    role: assignedRole,
-    title: assignedTitle,
-    status: assignedStatus,
-    phone: input.phone?.trim(),
-    hospital: input.hospital?.trim(),
-    allowedScreens: parsedScreens,
-    inviteCodeUsed,
-    licenseNo: input.licenseNo?.trim() || '',
-    department: input.department?.trim() || 'Radiology',
-    avatarColor,
-    createdAt: new Date(),
+    id: newUserId, name: input.name.trim(), email: emailNorm, role: assignedRole,
+    title: assignedTitle, status: assignedStatus, phone: input.phone?.trim(),
+    hospital: input.hospital?.trim(), allowedScreens: parsedScreens, inviteCodeUsed,
+    licenseNo: input.licenseNo?.trim() || '', department: input.department?.trim() || 'Radiology',
+    avatarColor, createdAt: new Date(),
   };
 
   return { user, sessionToken };

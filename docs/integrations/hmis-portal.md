@@ -275,6 +275,29 @@ This document details the Punjab HMIS portal gateway integration, strict clinica
   - `POST /api/cache/clear`: Administrative cache purge (per-user or global).
   - Telemetry is exposed in `GET /api/status` for real-time workstation status monitoring.
 
+---
+
+## 18. Radiology Tracking List & Patient Bio/Contact Intelligence (`/radiology/tracking-list`)
+- **Full Tracking List Endpoint (`GET /api/radiology/tracking-list` and `GET /api/hmis/tracking-list`)**:
+  - Unlocks full queue visibility into the Livewire component `radiology.tracking-list` across the entire hospital or department.
+  - Allows bulk monitoring of active cases without requiring a single pre-known MRN or Accession.
+- **Verified Form Controls & Selectors**:
+  - **Date Range Filter**: `select[wire:model.defer="searchFilters.time_list"]` supports `"-24hour"` (default) or `"Date Range"`. Selecting Date Range reveals `#from-date-datetimepicker` (`wire:model="startDate"`) and `#to-date-datetimepicker` (`wire:model="endDate"`), dispatching Livewire event `set-date-range`.
+  - **Department Shift**: `select[wire:model="searchFilters.department_shift"]` supports All (`""`), Morning `61` (08:30–14:30), Evening `62` (14:30–20:30), and Night `63` (20:30–08:00).
+  - **Role SubCategory (Modality)**: `select[name="role_sub_category"]` maps clinical modalities: CT-Scan (`"1"`), Fluoroscopy (`"2"`), Mammography (`"3"`), MRI (`"4"`), Ultra-Sound (`"5"`), X-Ray (`"6"`), Cardiac (`"31"`), Cardiology (`"32"`).
+  - **Department (Service Type)**: `select[wire:model.defer="searchFilters.searchDepartment"]` maps OPD (`"1"`), ER (`"2"`), IPD (`"3"`), Private (`"4"`).
+  - **Room Filter**: `select[name="searchFilters.searchRoom"]` maps procedure suites (e.g. `135` for CT Scan Room, `136` for MRI Room).
+  - **Direct Search Inputs**: `searchFilters.mrn`, `searchFilters.name`, `searchFilters.contact`, `searchFilters.cnic`, `searchFilters.cpt`, `searchFilters.accession`.
+- **High-Throughput Page Sizing & Pagination**:
+  - Dropdown `select[wire:model="perPage"]` supports `10`, `25`, `50`, `100`.
+  - The gateway defaults to `perPage: 100`, multiplying throughput 10x compared to HMIS's default 10 records per page.
+  - Supports direct page jumps via Livewire `gotoPage(pageNum, 'page')` and sequential multi-page harvesting (`fetchAllPages=true`, `maxPages=20`).
+- **Rich Bio & Contact Intelligence**:
+  - Column 2 contains full patient biographical information including **Patient Phone Number (Contact)** and **CNIC**, enabling radiologists and receptionists to coordinate directly with patients for follow-ups, recall scans, or contrast checks.
+  - Column 5 extracts CPT procedure name alongside clinical urgency badges (`routine`, `urgent`, `emergency`).
+  - Column 6 extracts all 9 lifecycle milestone timestamps along with the responsible doctor, radiographer, or staff member.
+
+
 
 
 

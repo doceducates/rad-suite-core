@@ -8,7 +8,11 @@ export interface PacsRetrievalState {
   message?: string;
 }
 
-export function usePacsStudyRetrieval(accessionNumber?: string, isLocalCase = false) {
+export function usePacsStudyRetrieval(
+  accessionNumber?: string,
+  isLocalCase = false,
+  onSeriesLoaded?: (series: any[], caseId: string) => void
+) {
   const [pacsRetrieval, setPacsRetrieval] = useState<PacsRetrievalState>({ status: 'idle' });
   const [showPacsNotice, setShowPacsNotice] = useState(false);
 
@@ -16,8 +20,27 @@ export function usePacsStudyRetrieval(accessionNumber?: string, isLocalCase = fa
     if (isLocalCase || !accessionNumber) return;
 
     let isMounted = true;
-    const fetchPacs = async () => {
+    const fetchPacsAndCloud = async () => {
       setPacsRetrieval({ status: 'retrieving' });
+
+      // 1. Check cloud/VPS manifest first in background
+      try {
+        const manifestRes = await fetch(`/api/cases/${encodeURIComponent(accessionNumber)}/manifest`);
+        if (manifestRes.ok) {
+          const manifest = await manifestRes.json();
+          if (manifest?.series && Array.isArray(manifest.series) && manifest.series.length > 0) {
+            if (!isMounted) return;
+            setPacsRetrieval({ status: 'success', message: `DICOM series loaded (${manifest.series.length} series)` });
+            onSeriesLoaded?.(manifest.series, accessionNumber);
+            notify.success(`Loaded ${manifest.series.length} DICOM series from cloud storage`);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to hospital PACS retrieval
+      }
+
+      // 2. Check Hospital PACS via DIMSE retrieval
       try {
         const res = await fetch('/api/pacs/retrieve', {
           method: 'POST',
@@ -26,8 +49,16 @@ export function usePacsStudyRetrieval(accessionNumber?: string, isLocalCase = fa
         });
         const data = await res.json();
         if (!isMounted) return;
-        if (data.reachable && data.success) {
+
+        if (data.reachable && data.success && (data.instancesRetrieved || 0) > 0) {
           setPacsRetrieval({ status: 'success', message: data.message });
+          const mRes = await fetch(`/api/cases/${encodeURIComponent(accessionNumber)}/manifest`).catch(() => null);
+          if (mRes?.ok) {
+            const m = await mRes.json();
+            if (m?.series?.length > 0) {
+              onSeriesLoaded?.(m.series, accessionNumber);
+            }
+          }
           notify.success(data.message || 'DICOM study retrieved from PACS');
         } else {
           setPacsRetrieval({
@@ -50,11 +81,11 @@ export function usePacsStudyRetrieval(accessionNumber?: string, isLocalCase = fa
       }
     };
 
-    fetchPacs();
+    fetchPacsAndCloud();
     return () => {
       isMounted = false;
     };
-  }, [isLocalCase, accessionNumber]);
+  }, [isLocalCase, accessionNumber, onSeriesLoaded]);
 
   return {
     pacsRetrieval,

@@ -26,15 +26,9 @@ import { DicomDragDropZone } from './dicom-drag-drop-zone';
 import { LocalFolderImportModal } from '@/components/pacs/local-folder-import-modal';
 
 interface ZenWorkstationProps {
-  study?: any;
-  patient?: any;
-  initialReport?: any;
-  isLocalCase?: boolean;
-  localCaseId?: string;
-  localSeries?: any[];
-  recentCases?: any[];
-  currentUser?: any;
-  initialMode?: 'review' | 'report';
+  study?: any; patient?: any; initialReport?: any;
+  isLocalCase?: boolean; localCaseId?: string; localSeries?: any[];
+  recentCases?: any[]; currentUser?: any; initialMode?: 'review' | 'report';
 }
 
 export function ZenWorkstation({
@@ -49,6 +43,21 @@ export function ZenWorkstation({
   const [isEditingPatient, setIsEditingPatient] = useState(false);
   const [isFolderImportOpen, setIsFolderImportOpen] = useState(false);
   const [claimingCase, setClaimingCase] = useState(false); const [releasingCase, setReleasingCase] = useState(false);
+  const [currentLocalSeries, setCurrentLocalSeries] = useState(localSeries);
+  const [currentIsLocalCase, setCurrentIsLocalCase] = useState(isLocalCase);
+  const [currentLocalCaseId, setCurrentLocalCaseId] = useState(localCaseId || activeStudy.accessionNumber);
+
+  useEffect(() => {
+    setCurrentLocalSeries(localSeries);
+    setCurrentIsLocalCase(isLocalCase);
+    setCurrentLocalCaseId(localCaseId || activeStudy.accessionNumber);
+  }, [localSeries, isLocalCase, localCaseId, activeStudy.accessionNumber]);
+
+  const handleSeriesLoaded = useCallback((newSeries: any[], caseId: string) => {
+    setCurrentLocalSeries(newSeries);
+    setCurrentIsLocalCase(true);
+    setCurrentLocalCaseId(caseId);
+  }, []);
 
   useCaseLoadingProgress(hasStudy ? (activeStudy.accessionNumber || localCaseId) : undefined, activeStudy.modality);
 
@@ -99,7 +108,7 @@ export function ZenWorkstation({
 
   // 4-Mode Reporting Layout state (FAB, Split, Modal, Full) with persistence across cases
   const { reportingMode, setReportingMode, splitPercent, setSplitPercent, resetSplit, isDragging, setIsDragging } = useReportingLayout();
-  const hasImages = Boolean(isLocalCase || (localSeries && localSeries.length > 0));
+  const hasImages = Boolean(currentIsLocalCase || (currentLocalSeries && currentLocalSeries.length > 0));
   const isInitialMountRef = useRef(true);
 
   // Apply explicit URL mode (?mode=full | split | modal | fab | report | review)
@@ -143,7 +152,7 @@ export function ZenWorkstation({
   const [cadActive, setCadActive] = useState(true); const [is3DActive, setIs3DActive] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false); const [isPacsSearchOpen, setIsPacsSearchOpen] = useState(false);
   const [pacsSearchInitialFilter, setPacsSearchInitialFilter] = useState<'all' | 'me'>('all'); const [uploadingToDrive, setUploadingToDrive] = useState(false);
-  usePacsStudyRetrieval(activeStudy.accessionNumber, isLocalCase);
+  usePacsStudyRetrieval(activeStudy.accessionNumber, currentIsLocalCase, handleSeriesLoaded);
 
   const handleUploadStudyToGoogleDrive = useCallback(async () => {
     const acc = currentStudy?.accessionNumber || activeStudy?.accessionNumber;
@@ -248,16 +257,11 @@ export function ZenWorkstation({
   }, [isTakenUpByMe, isClaimedByOther, currentUser?.id, handleClaimCurrentStudy, handleSubmitToHmis]);
 
   const seriesList = hasStudy
-    ? buildSeriesList(isLocalCase, localSeries, activeStudy.modality, (activeStudy as any).studyDescription || (activeStudy as any).scanType || '')
+    ? buildSeriesList(currentIsLocalCase, currentLocalSeries, activeStudy.modality, (activeStudy as any).studyDescription || (activeStudy as any).scanType || '')
     : [];
 
   const applyTemplate = useCallback((tpl: CrossSectionalTemplate | HmisNormalTemplate) => {
-    setReport((p) => ({
-      ...p,
-      technique: tpl.technique,
-      findings: findingsListToHtml(tpl.normalFindings),
-      impression: `<p>${tpl.defaultImpression}</p>`,
-    }));
+    setReport((p) => ({ ...p, technique: tpl.technique, findings: findingsListToHtml(tpl.normalFindings), impression: '<p>' + tpl.defaultImpression + '</p>' }));
   }, []);
 
   return (
@@ -281,7 +285,7 @@ export function ZenWorkstation({
             onOpenPacsSearch={() => { setPacsSearchInitialFilter('all'); setIsPacsSearchOpen(true); }}
             onOpenMyCasesSearch={() => { setPacsSearchInitialFilter('me'); setIsPacsSearchOpen(true); }}
             onOpenFolderImport={() => setIsFolderImportOpen(true)}
-            currentCaseId={localCaseId} onOpenMobileNav={() => setMobileNavOpen(true)}
+            currentCaseId={currentLocalCaseId} onOpenMobileNav={() => setMobileNavOpen(true)}
             onEditPatient={hasStudy ? () => setIsEditingPatient(true) : undefined}
             onReleaseCase={isTakenUpByMe ? handleReleaseCurrentStudy : undefined} isReleasingCase={releasingCase}
             companionStudies={activeStudy?.companionStudies}
@@ -295,7 +299,7 @@ export function ZenWorkstation({
             reportingMode={reportingMode} onSelectReportingMode={setReportingMode} splitPercent={splitPercent} onSplitChange={setSplitPercent} onResetSplit={resetSplit}
             isDraggingSplit={isDragging} setIsDraggingSplit={setIsDragging} study={activeStudy} patient={activePatient}
             pgrName={pgrName} onPgrNameChange={setPgrName} consultantName={consultantName} onConsultantNameChange={setConsultantName}
-            isLocalCase={isLocalCase} localCaseId={localCaseId} localSeries={localSeries} seriesList={seriesList} activeSeriesIndex={activeSeriesIndex} seriesSelectToken={seriesSelectToken}
+            isLocalCase={currentIsLocalCase} localCaseId={currentLocalCaseId} localSeries={currentLocalSeries} seriesList={seriesList} activeSeriesIndex={activeSeriesIndex} seriesSelectToken={seriesSelectToken}
             onSelectSeries={handleSelectSeries} onActiveSeriesChange={setActiveSeriesIndex} paneSeriesMap={paneSeriesMap} onUpdatePaneSeries={handleUpdatePaneSeries}
             tool={tool} onSelectTool={setTool} preset={preset} onSelectPreset={setPreset} isCinePlaying={isCinePlaying} onToggleCine={() => setIsCinePlaying(!isCinePlaying)}
             syncScroll={syncScroll} onToggleSyncScroll={() => setSyncScroll(!syncScroll)} scoutLinesActive={scoutLinesActive} onToggleScoutLines={() => setScoutLinesActive((p) => !p)} onInvert={() => setInvert((p) => !p)}

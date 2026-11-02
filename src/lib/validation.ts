@@ -294,36 +294,34 @@ export const HmisWorklistQuerySchema = z.object({
   maxPages: z.coerce.number().int().min(1).max(20).optional().default(5),
 });
 
-export const ReportExportSchema = z.object({
-  format: z.enum(['pdf', 'docx']),
-  reportId: z.string().optional(),
-  studyId: z.string().optional(),
-  accessionNumber: z.string().optional(),
-  patientName: z.string().optional(),
-  patientMrn: z.string().optional(),
-  patientAge: z.union([z.string(), z.number()]).optional(),
-  patientGender: z.string().optional(),
-  modality: z.string().default('CT'),
-  procedureName: z.string().optional(),
-  studyDescription: z.string().optional(),
-  studyDate: z.string().optional(),
-  clinicalHistory: z.string().optional(),
-  technique: z.string().optional(),
-  comparison: z.string().optional(),
-  findings: z.string().default(''),
-  impression: z.string().default(''),
-  recommendations: z.string().optional(),
-  hospitalName: z.string().optional(),
+export const HmisTrackingListQuerySchema = z.object({
+  mrn: z.string().optional(),
+  name: z.string().optional(),
+  contact: z.string().optional(),
+  cnic: z.string().optional(),
+  accession: z.string().optional(),
+  cpt: z.string().optional(),
+  modality: z.string().optional(),
+  roleSubCategory: z.string().optional(),
+  subCategory: z.string().optional(),
   department: z.string().optional(),
-  pgrName: z.string().optional(),
-  pgrDesignation: z.string().optional(),
-  consultantName: z.string().optional(),
-  consultantDesignation: z.string().optional(),
-  status: z.string().optional(),
+  serviceType: z.string().optional(),
+  searchDepartment: z.string().optional(),
+  room: z.string().optional(),
+  searchRoom: z.string().optional(),
+  shift: z.string().optional(),
+  departmentShift: z.string().optional(),
+  timeList: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  perPage: z.coerce.number().int().min(10).max(100).optional().default(100),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  fetchAllPages: z.coerce.boolean().optional().default(false),
+  maxPages: z.coerce.number().int().min(1).max(20).optional().default(5),
+  bypassCache: z.coerce.boolean().optional(),
 });
 
-export type ReportExportDto = z.infer<typeof ReportExportSchema>;
-
+export * from './report-export-validation';
 export * from './sync-validation';
 
 

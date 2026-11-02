@@ -88,9 +88,9 @@ export async function getS3StudyKeys(
         headers = getSigV4Headers('GET', listUrl, creds.region, creds.accessKeyId, creds.secretAccessKey);
       }
 
-      const res = await s3HttpGet(listUrl, headers, 8000);
+      const res = await s3HttpGet(listUrl, headers, 2500);
       if (!res.ok) {
-        s3KeysCache.set(cacheKey, { keys: [], expires: Date.now() + 60 * 1000 });
+        s3KeysCache.set(cacheKey, { keys: [], expires: Date.now() + 300 * 1000 });
         break;
       }
 
@@ -117,7 +117,7 @@ export async function getS3StudyKeys(
     return matchedKeys;
   } catch (err) {
     console.warn('[S3_RETRIEVAL_KEYS_ERR]', err);
-    s3KeysCache.set(cacheKey, { keys: matchedKeys, expires: Date.now() + 60 * 1000 });
+    s3KeysCache.set(cacheKey, { keys: matchedKeys, expires: Date.now() + 300 * 1000 });
     return matchedKeys;
   }
 }

@@ -3,7 +3,6 @@ import { db } from '@/db';
 import { studies, patients, reports, reportRevisions, hospitalPacsStudies } from '@/db/schema';
 import { eq, and, ne, desc } from 'drizzle-orm';
 import { getLocalCaseById } from '@/services/local-cases.service';
-import { getPacsStudyByAccession } from '@/services/pacs.service';
 import { getReportByStudyOrAccession } from '@/services/report.service';
 import { resolvePatientByMrn } from '@/services/mrn-resolution.service';
 import { detectOrientationFromDescription } from '@/services/dicom-geometry.service';
@@ -81,37 +80,7 @@ export async function resolveWorkspaceCase(
     .where(eq(studies.accessionNumber, accession))
     .limit(1);
 
-  // 3. Fast path: Check S3 / Clinic Edge Node manifest (<30ms)
-  if (!row) {
-    const manifest = await getStudyManifest(accession);
-    if (manifest) {
-      row = await registerStudyFromExternalSource({
-        accession,
-        mrn: manifest.patientId || accession,
-        fullName: manifest.patientName || 'PATIENT',
-        modality: manifest.modality || 'MR',
-        studyDescription: manifest.studyDescription,
-        currentUser,
-      });
-    }
-  }
-
-  // 4. Fallback: Query Hospital PACS archive via DIMSE C-FIND
-  if (!row) {
-    const pacsStudy = await getPacsStudyByAccession(accession);
-    if (pacsStudy) {
-      row = await registerStudyFromExternalSource({
-        accession: pacsStudy.accessionNumber,
-        mrn: pacsStudy.patientMrn || pacsStudy.patientId || accession,
-        fullName: pacsStudy.patientName || 'PATIENT',
-        modality: pacsStudy.modality || 'CT',
-        studyDescription: pacsStudy.studyDescription,
-        currentUser,
-      });
-    }
-  }
-
-  // 5. Fallback: Query Indexed Hospital PACS table
+  // 3. Fallback: Query Indexed Hospital PACS table (Instant SQLite query, <1ms)
   if (!row) {
     const [pacsRow] = await db
       .select()
@@ -131,6 +100,22 @@ export async function resolveWorkspaceCase(
     }
   }
 
+  // 4. Fast path: Check local manifest cache (<1ms, zero remote network calls)
+  if (!row) {
+    const manifest = await getStudyManifest(accession, { localOnly: true });
+    if (manifest) {
+      row = await registerStudyFromExternalSource({
+        accession,
+        mrn: manifest.patientId || accession,
+        fullName: manifest.patientName || 'PATIENT',
+        modality: manifest.modality || 'MR',
+        studyDescription: manifest.studyDescription,
+        currentUser,
+      });
+    }
+  }
+
+  // 5. Fallback: Auto-register study from accession so clinician can report immediately
   if (!row) {
     if (!accession || !accession.trim()) return null;
     row = await registerStudyFromExternalSource({
@@ -239,7 +224,8 @@ async function registerStudyFromExternalSource(opts: {
 }
 
 async function discoverRemoteSeries(accession: string, modality?: string) {
-  const manifest = await getStudyManifest(accession, { modality });
+  // Fast local/staged series check (<1ms) - remote cloud/PACS checked asynchronously on client
+  const manifest = await getStudyManifest(accession, { modality, localOnly: true });
   if (manifest && manifest.series.length > 0) {
     return {
       hasRemoteSeries: true,
@@ -252,40 +238,6 @@ async function discoverRemoteSeries(accession: string, modality?: string) {
       })),
     };
   }
-
-  try {
-    const { getEdgeStudySeries } = await import('@/services/edge-streaming.service');
-    const edgeSeries = await getEdgeStudySeries(accession);
-    if (edgeSeries && edgeSeries.length > 0) {
-      return {
-        hasRemoteSeries: true,
-        mappedRemoteSeries: edgeSeries.map((s) => ({
-          seriesNumber: s.seriesNumber,
-          seriesDescription: s.seriesDescription,
-          orientation: s.orientation,
-          sliceCount: s.sliceCount,
-          modality: s.modality || modality || 'MR',
-        })),
-      };
-    }
-  } catch {}
-
-  try {
-    const { fetchGatewayStudySeries } = await import('@/services/clinic-gateway-client');
-    const gwSeries = await fetchGatewayStudySeries(accession, modality);
-    if (gwSeries && gwSeries.length > 0) {
-      return {
-        hasRemoteSeries: true,
-        mappedRemoteSeries: gwSeries.map((s) => ({
-          seriesNumber: s.seriesNumber,
-          seriesDescription: s.seriesDescription,
-          orientation: s.orientation || detectOrientationFromDescription(s.seriesDescription),
-          sliceCount: s.sliceCount,
-          modality: s.modality || modality || 'MR',
-        })),
-      };
-    }
-  } catch {}
 
   return { hasRemoteSeries: false, mappedRemoteSeries: [] };
 }
