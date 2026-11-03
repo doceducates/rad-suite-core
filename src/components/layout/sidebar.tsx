@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, FilePlus } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, FilePlus } from 'lucide-react';
 import { RadSuiteLogo } from '@/components/brand/radsuite-logo';
 import { cn } from '@/lib/utils';
 import { NAV_ITEMS, NAV_CATEGORIES, NavCategory, isRouteActive } from './nav-items';
@@ -70,48 +70,37 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
         collapsed ? 'w-16' : 'w-72'
       )}
     >
-      {/* Edge Floating Collapsible Arrow Pill */}
-      <button
-        type="button"
-        onClick={toggleCollapse}
-        title={collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        className="absolute -right-3 top-16 z-40 w-6 h-6 rounded-full bg-surface-container-high border border-outline-variant/80 text-secondary hover:text-primary hover:bg-surface-container-highest flex items-center justify-center shadow-xs transition-transform hover:scale-110 cursor-pointer"
-      >
-        {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
-      </button>
-
-      {/* Brand Header with Collapsible Icon */}
+      {/* Brand Header with Single Canonical Collapse/Expand Toggle */}
       <div className={cn(
         'h-14 border-b border-outline-variant/60 flex items-center shrink-0',
-        collapsed ? 'justify-center px-1' : 'justify-between px-3.5'
+        collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
       )}>
-        <RadSuiteLogo
-          variant={collapsed ? 'icon' : 'full'}
-          size="sm"
-          href="/dashboard"
-        />
-
-        {/* Header Toggle Icon Button */}
         {!collapsed ? (
-          <button
-            type="button"
-            onClick={toggleCollapse}
-            title="Collapse sidebar ([)"
-            aria-label="Collapse sidebar"
-            className="p-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
-          >
-            <PanelLeftClose className="w-4 h-4" />
-          </button>
+          <>
+            <RadSuiteLogo
+              variant="full"
+              size="sm"
+              href="/dashboard"
+            />
+            <button
+              type="button"
+              onClick={toggleCollapse}
+              title="Collapse sidebar ([)"
+              aria-label="Collapse sidebar"
+              className="p-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          </>
         ) : (
           <button
             type="button"
             onClick={toggleCollapse}
             title="Expand sidebar ([)"
             aria-label="Expand sidebar"
-            className="hidden"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-secondary hover:text-primary hover:bg-surface-container transition-colors cursor-pointer group"
           >
-            <PanelLeftOpen className="w-4 h-4" />
+            <PanelLeftOpen className="w-5 h-5 transition-transform group-hover:scale-110" />
           </button>
         )}
       </div>
@@ -184,7 +173,6 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       {/* Docked Power Bottom Cluster */}
       <NavBottomCluster
         collapsed={collapsed}
-        onToggleCollapse={toggleCollapse}
         userName={userName}
         userRole={userTitle || userRole}
       />

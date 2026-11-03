@@ -52,8 +52,8 @@ export function compileDiscussionToReportHtml(
     );
   }
 
-  const signatureHtml = pgrName
-    ? `<p></p><p><strong>Reported by: </strong><em>${pgrName}</em></p>`
+  const signatureHtml = pgrName && pgrName.trim() && pgrName.trim() !== 'Resident Radiologist'
+    ? `<p><br></p><p><strong>Reported by: </strong><em>${pgrName.trim()}</em></p>`
     : '';
 
   const impressionHtml =
@@ -75,6 +75,9 @@ export function extractFindingsFromHtml(html: string): DiscussionFinding[] {
   while ((match = regex.exec(html)) !== null) {
     const label = match[1].trim();
     const text = match[2].trim();
+    if (/^(?:reported\s+by|attribution|verified\s+by|advice|advise)$/i.test(label)) {
+      continue;
+    }
     if (label && text && text.length > 5) {
       results.push({
         id: `extracted-${idx++}`,

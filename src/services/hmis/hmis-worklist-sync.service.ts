@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { db } from '@/db';
 import { studies, reports, hospitalPacsStudies } from '@/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { fetchHmisWorklist, trackHmisReport, checkGatewayHealth } from './hmis-gateway-client.service';
+import { fetchHmisWorklist, checkGatewayHealth } from './hmis-gateway-client.service';
 import type { HmisWorklistFilters, HmisAuthCredentials } from './hmis-models';
 import { resolvePatientByMrn } from '@/services/mrn-resolution.service';
 import { getLocalCaseById } from '@/services/local-cases.service';
@@ -19,13 +19,6 @@ export interface HmisSyncSummary {
   error?: string;
 }
 
-export interface TrackingSyncResult {
-  accession: string;
-  hmisStatus: string;
-  milestones: Record<string, string | null>;
-  checkedAt: string;
-  studyId?: string;
-}
 
 /**
  * Directly ingests an array of raw scraped HMIS records into SQLite.
@@ -226,82 +219,5 @@ export async function syncHmisAndPacsWorklist(
   return await ingestHmisRecordsToDb(rawList);
 }
 
-/**
- * Hydrates and synchronizes an individual case's 9-stage tracking milestones from HMIS.
- */
-export async function syncCaseTrackingStatus(accession: string): Promise<TrackingSyncResult | null> {
-  const cleanAcc = accession.trim();
-  const trackResult = await trackHmisReport({ accession: cleanAcc });
-
-  if (!trackResult.success || !trackResult.data?.records?.[0]) {
-    return null;
-  }
-
-  const record = trackResult.data.records[0];
-  const rawStatus = (record.status || '').toUpperCase();
-  const milestones = record.milestones || {};
-
-  let mappedHmisStatus = 'unknown';
-  let internalStatus: 'scheduled' | 'draft' | 'preliminary' | 'completed' = 'scheduled';
-
-  if (rawStatus === 'PUBLISHED') {
-    mappedHmisStatus = 'published';
-    internalStatus = 'completed';
-  } else if (rawStatus === 'VERIFIED') {
-    mappedHmisStatus = 'verified';
-    internalStatus = 'preliminary';
-  } else if (rawStatus.includes('PERFORMED') || rawStatus === 'PROCEEDED') {
-    mappedHmisStatus = 'proceeded';
-    internalStatus = 'scheduled';
-  } else if (rawStatus === 'REJECTED') {
-    mappedHmisStatus = 'rejected';
-    internalStatus = 'completed';
-  } else if (rawStatus === 'ACKNOWLEDGED' || rawStatus === 'ORDERED') {
-    mappedHmisStatus = rawStatus.toLowerCase();
-    internalStatus = 'scheduled';
-  }
-
-  const now = new Date();
-
-  await db
-    .update(studies)
-    .set({
-      hmisStatus: mappedHmisStatus,
-      hmisMilestonesJson: JSON.stringify(milestones),
-      hmisLastCheckedAt: now,
-      status: internalStatus,
-    } as any)
-    .where(eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()));
-
-  if (mappedHmisStatus === 'published' || mappedHmisStatus === 'verified') {
-    const [st] = await db
-      .select({ id: studies.id })
-      .from(studies)
-      .where(eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()))
-      .limit(1);
-
-    if (st) {
-      await db
-        .update(reports)
-        .set({
-          status: mappedHmisStatus === 'published' ? 'final' : 'preliminary',
-          updatedAt: now,
-        } as any)
-        .where(eq(reports.studyId, st.id));
-    }
-  }
-
-  await logAudit({
-    action: 'CASE_TRACKING_SYNC',
-    entityType: 'Study',
-    entityId: cleanAcc,
-    details: `Updated tracking status for accession ${cleanAcc} to ${mappedHmisStatus}`,
-  });
-
-  return {
-    accession: cleanAcc,
-    hmisStatus: mappedHmisStatus,
-    milestones,
-    checkedAt: now.toISOString(),
-  };
-}
+// Re-export 3-Tier Tracking Engine & Types
+export { syncCaseTrackingStatus, type TrackingSyncResult } from './hmis-case-tracker.service';

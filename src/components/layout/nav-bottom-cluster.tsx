@@ -2,20 +2,19 @@
 
 import React from 'react';
 import { useTheme } from '@/components/theme-provider';
-import { Sun, Moon, PanelLeftClose, PanelLeftOpen, User } from 'lucide-react';
+import { Sun, Moon, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HmisLogoutButton } from '@/components/hmis/hmis-logout-button';
 
 interface NavBottomClusterProps {
   collapsed: boolean;
-  onToggleCollapse: () => void;
+  onToggleCollapse?: () => void;
   userName?: string;
   userRole?: string;
 }
 
 export function NavBottomCluster({
   collapsed,
-  onToggleCollapse,
   userName = 'Lead Radiologist',
   userRole = 'Consultant Radiologist',
 }: NavBottomClusterProps) {
@@ -57,22 +56,6 @@ export function NavBottomCluster({
             <div className="text-[11px] text-secondary">{userRole} · Online</div>
           </div>
         </div>
-
-        {/* Expand Sidebar Button */}
-        <div className="relative group">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label="Expand sidebar"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-secondary hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-          >
-            <PanelLeftOpen className="w-4 h-4" />
-          </button>
-          <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant/80 text-on-surface text-xs font-medium whitespace-nowrap shadow-md pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50 flex items-center gap-2">
-            <span>Expand sidebar</span>
-            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-surface-container text-secondary border border-outline-variant/40">[</span>
-          </div>
-        </div>
       </div>
     );
   }
@@ -83,39 +66,28 @@ export function NavBottomCluster({
       <HmisLogoutButton variant="sidebar" />
 
       <div className="flex items-center justify-between gap-2">
-      {/* User Info */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/40 flex items-center justify-center text-xs font-semibold shrink-0 relative shadow-2xs">
-          <User className="w-4 h-4" />
-          <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-surface-container-low" />
+        {/* User Info */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/40 flex items-center justify-center text-xs font-semibold shrink-0 relative shadow-2xs">
+            <User className="w-4 h-4" />
+            <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-surface-container-low" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-on-surface truncate">{userName}</div>
+            <div className="text-[10px] text-secondary truncate">{userRole} · Diagnostic Workstation</div>
+          </div>
         </div>
-        <div className="min-w-0">
-          <div className="text-xs font-semibold text-on-surface truncate">{userName}</div>
-          <div className="text-[10px] text-secondary truncate">{userRole} · Diagnostic Workstation</div>
-        </div>
-      </div>
 
-      {/* Quick Controls: Theme & Collapse */}
-      <div className="flex items-center gap-1 shrink-0">
+        {/* Quick Theme Toggle */}
         <button
           type="button"
           onClick={toggleTheme}
           title={`Switch to ${theme === 'dark' ? 'Terra Warm Light' : 'PACS Dark'}`}
-          className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-primary" />}
         </button>
-
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          title="Collapse sidebar ([)"
-          className="p-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-        >
-          <PanelLeftClose className="w-4 h-4" />
-        </button>
       </div>
     </div>
-  </div>
   );
 }

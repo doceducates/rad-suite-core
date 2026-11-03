@@ -53,7 +53,6 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'archive', href: '/worklist?tab=archive', label: 'Archive & Logbook', icon: ClipboardList, category: 'imaging', shortcut: '9' },
 
   // Hospital System
-  { id: 'hmis', href: '/hmis', label: 'HMIS Bridge', icon: Send, category: 'system', shortcut: 'h' },
   { id: 'audit', href: '/audit', label: 'Audit Trail', icon: ShieldCheck, category: 'system', shortcut: '0', roles: ['admin'] },
   { id: 'users', href: '/users', label: 'Users & RBAC', icon: Users, category: 'system', shortcut: 'u', roles: ['admin'] },
   { id: 'settings', href: '/settings', label: 'Settings', icon: Settings, category: 'system' },

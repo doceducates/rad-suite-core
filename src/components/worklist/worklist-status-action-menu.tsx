@@ -41,12 +41,11 @@ export function getStatusBadgeClass(status?: string) {
 }
 
 export const WORKFLOW_STATUS_CONFIG = [
-  { id: 'scheduled', label: 'Awaiting', icon: '⏳', sublabel: 'Pending radiologist review' },
-  { id: 'preliminary', label: 'Prelim', icon: '🎙️', sublabel: 'Provisional resident findings' },
-  { id: 'pending', label: 'Pending', icon: '⚠️', sublabel: 'Requires reason / clinical info' },
-  { id: 'draft', label: 'Typing', icon: '📝', sublabel: 'Report in active typing' },
-  { id: 'submitted', label: 'HMIS', icon: '📤', sublabel: 'Transmitted to portal' },
-  { id: 'final', label: 'Verified', icon: '✅', sublabel: 'Consultant approved & finalized' },
+  { id: 'scheduled', label: 'Ready', icon: '⏳', sublabel: 'Ready for PGR review & reporting' },
+  { id: 'preliminary', label: 'Prelim', icon: '🎙️', sublabel: 'PGR provisional findings drafted' },
+  { id: 'pending', label: 'Pending', icon: '⚠️', sublabel: 'On hold: history, blur, or repeats' },
+  { id: 'submitted', label: 'Submitted', icon: '📤', sublabel: 'Submitted on HMIS, awaiting consultant' },
+  { id: 'final', label: 'Published', icon: '✅', sublabel: 'Consultant signed off on HMIS' },
   { id: 'amended', label: 'Amended', icon: '🔄', sublabel: 'Addendum or revision issued' },
 ];
 

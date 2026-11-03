@@ -36,7 +36,7 @@ describe('Dashboard Navigation, Sticky Header & Sticky Tables Architecture', () 
 
   it('verifies all major clinical tables enforce internal scrolling and stay under 350 lines', () => {
     const tableFiles = [
-      path.join(componentsDir, 'worklist', 'worklist-table.tsx'),
+      path.join(componentsDir, 'worklist', 'worklist-reporting-view.tsx'),
       path.join(componentsDir, 'pacs', 'pacs-workstation-table.tsx'),
       path.join(componentsDir, 'pacs', 'pacs-unified-table.tsx'),
       path.join(componentsDir, 'my-cases', 'my-cases-table.tsx'),

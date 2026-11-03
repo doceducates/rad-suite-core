@@ -4,7 +4,30 @@ import React from 'react';
 import { formatTime, formatDicomDateTime } from '@/lib/utils';
 import type { PacsStudyResult } from '@/types/pacs';
 
-export function WorklistSourceBadge({ source }: { source?: string }) {
+export function WorklistSourceBadge({
+  source,
+  hmisStatus,
+  currentStatus,
+}: {
+  source?: string | null;
+  hmisStatus?: string | null;
+  currentStatus?: string | null;
+}) {
+  const isPublished =
+    hmisStatus === 'published' ||
+    currentStatus === 'final' ||
+    currentStatus === 'finalized';
+
+  if (isPublished) {
+    return (
+      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold">
+        Published
+      </span>
+    );
+  }
+  if (source === 'manual') {
+    return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Manual Entry</span>;
+  }
   if (source === 's3') {
     return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">S3 Cloud</span>;
   }

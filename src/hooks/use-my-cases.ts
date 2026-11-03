@@ -6,6 +6,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import type { ShiftDateRangeType } from '@/components/my-cases/my-cases-filter-bar';
 import { executeReleaseCase, executeBatchRelease, executeStatusChange } from '@/hooks/worklist-case-utils';
+import { useMyCasesStatusTracker } from './use-my-cases-status-tracker';
 import {
   loadSavedMyCasesFilters,
   saveMyCasesFilters,
@@ -132,16 +133,8 @@ export function useMyCases({ initialCases = [], initialTotal = 0 }: UseMyCasesPr
       if (showFilmCharges) p.set('hideFilmCharges', 'false');
       else p.set('hideFilmCharges', 'true');
 
-      const sortMap: Record<string, string> = {
-        date: sortDirection === 'asc' ? 'date_asc' : 'date_desc',
-        accession: sortDirection === 'asc' ? 'accession_asc' : 'accession_desc',
-        patient: sortDirection === 'asc' ? 'patient_name_asc' : 'patient_name_desc',
-        patient_name: sortDirection === 'asc' ? 'patient_name_asc' : 'patient_name_desc',
-        modality: sortDirection === 'asc' ? 'modality_asc' : 'modality_desc',
-        status: sortDirection === 'asc' ? 'status_asc' : 'status_desc',
-        priority: sortDirection === 'asc' ? 'priority_asc' : 'priority_desc',
-      };
-      p.set('sortBy', sortMap[sortField] || `${sortField}_${sortDirection}`);
+      const sortFieldKey = sortField === 'patient' ? 'patient_name' : sortField;
+      p.set('sortBy', `${sortFieldKey}_${sortDirection}`);
       p.set('limit', String(pageSize));
       p.set('page', String(currentPage));
 
@@ -206,13 +199,7 @@ export function useMyCases({ initialCases = [], initialTotal = 0 }: UseMyCasesPr
       if (res.success) {
         const releasedAccs = res.releasedAccessions || [acc];
         const releasedSet = new Set(releasedAccs.map((a: string) => a.toLowerCase()));
-
-        notify.success(
-          releasedAccs.length > 1
-            ? `Patient unassigned: ${releasedAccs.length} companion studies released to main worklist.`
-            : `Case ${acc} unassigned and released back to main worklist.`
-        );
-
+        notify.success(releasedAccs.length > 1 ? `Released ${releasedAccs.length} companion studies.` : `Case ${acc} released.`);
         setCases((prev) => prev.filter((c) => !releasedSet.has(c.accessionNumber.toLowerCase())));
         setSelectedAccessions((prev) => {
           const next = new Set(prev);
@@ -268,12 +255,30 @@ export function useMyCases({ initialCases = [], initialTotal = 0 }: UseMyCasesPr
     }
   };
 
+  const { syncingMyStatus, trackCasesStatus } = useMyCasesStatusTracker({
+    cases,
+    setCases,
+    fetchMyCases,
+  });
+
+  const hasAutoCheckedRef = useRef(false);
+  useEffect(() => {
+    if (hasAutoCheckedRef.current) return;
+    hasAutoCheckedRef.current = true;
+    const t = setTimeout(() => {
+      trackCasesStatus(undefined, true);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [trackCasesStatus]);
+
   return {
     cases,
     setCases,
     totalCount,
     setTotalCount,
     loading,
+    syncingMyStatus,
+    syncMyCasesStatus: trackCasesStatus,
     searchQuery,
     setSearchQuery,
     modality,

@@ -17,6 +17,7 @@ import { WorklistSortHeader } from '@/components/worklist/worklist-sort-header';
 import { TablePagination } from '@/components/ui/table-pagination';
 import { CaseReleaseModal } from './case-release-modal';
 import { RefreshCw } from 'lucide-react';
+import { MyCasesCockpitHeader } from './my-cases-cockpit-header';
 import { useMyCases } from '@/hooks/use-my-cases';
 import type { PacsStudyResult } from '@/types/pacs';
 
@@ -81,6 +82,8 @@ export function MyCasesTable({
     handleBatchRelease,
     handleBatchStatus,
     fetchMyCases,
+    syncMyCasesStatus,
+    syncingMyStatus,
   } = useMyCases({ initialCases, initialTotal });
 
   // Dialog State
@@ -93,8 +96,42 @@ export function MyCasesTable({
   const [pendingModalStudy, setPendingModalStudy] = useState<PacsStudyResult | null>(null);
   const [releaseModalStudy, setReleaseModalStudy] = useState<PacsStudyResult | null>(null);
 
+  const prelimCount = cases.filter((c) => c.status === 'draft' || c.status === 'preliminary').length;
+  const submittedCount = cases.filter((c) => c.status === 'submitted').length;
+  const publishedCount = cases.filter((c) => c.status === 'final' || c.status === 'finalized').length;
+  const statCount = cases.filter((c) => c.priority === 'stat').length;
+
+  const handleTrackCurrentCases = () => {
+    const accs =
+      selectedAccessions.size > 0
+        ? Array.from(selectedAccessions)
+        : cases.map((c) => c.accessionNumber);
+    syncMyCasesStatus(accs, false);
+  };
+
   return (
-    <div className="space-y-3.5 text-xs font-sans">
+    <div className="space-y-2.5 text-xs font-sans">
+      <MyCasesCockpitHeader
+        totalCount={totalCount}
+        filteredCount={cases.length}
+        selectedCount={selectedAccessions.size}
+        prelimCount={prelimCount}
+        submittedCount={submittedCount}
+        publishedCount={publishedCount}
+        statCount={statCount}
+        activeStatus={status}
+        onStatusChange={(s) => { setStatus(s); setCurrentPage(1); }}
+        activePriority={priority}
+        onPriorityChange={(p) => { setPriority(p); setCurrentPage(1); }}
+        syncingMyStatus={syncingMyStatus}
+        onTrackStatus={handleTrackCurrentCases}
+        onRefresh={() => {
+          fetchMyCases();
+          syncMyCasesStatus(undefined, false);
+        }}
+        onOpenManualCaseModal={() => setIsManualModalOpen(true)}
+      />
+
       <MyCasesFilterBar
         searchQuery={searchQuery}
         onSearchChange={(q) => { setSearchQuery(q); setCurrentPage(1); }}
@@ -118,9 +155,8 @@ export function MyCasesTable({
         onToggleImagesReady={() => { setImagesReadyOnly((prev) => !prev); setCurrentPage(1); }}
         isFiltered={isFiltered}
         onResetFilters={handleResetFilters}
-        loading={loading}
-        onRefresh={fetchMyCases}
-        onOpenManualCaseModal={() => setIsManualModalOpen(true)}
+        loading={loading || syncingMyStatus}
+        onRefresh={() => fetchMyCases()}
       />
 
       {/* Table Container */}
@@ -141,7 +177,7 @@ export function MyCasesTable({
                 <WorklistSortHeader label="Patient" field="patient_name" activeField={sortField} direction={sortDirection} onSort={handleSort} />
                 <WorklistSortHeader label="Study" field="modality" activeField={sortField} direction={sortDirection} onSort={handleSort} />
                 <WorklistSortHeader label="Taken (Scan Date)" field="date" activeField={sortField} direction={sortDirection} onSort={handleSort} />
-                <WorklistSortHeader label="Status" field="status" activeField={sortField} direction={sortDirection} onSort={handleSort} />
+                <WorklistSortHeader label="Status & Lifecycle" field="status" activeField={sortField} direction={sortDirection} onSort={handleSort} />
                 <th className="py-2.5 px-4 text-right w-[150px]">Actions</th>
               </tr>
             </thead>

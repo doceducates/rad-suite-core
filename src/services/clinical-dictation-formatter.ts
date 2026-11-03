@@ -288,7 +288,13 @@ export function highlightCriticalFindings(html: string): string {
 
 export function normalizeImpressionList(impression: string): string {
   if (!impression) return '';
-  const cleaned = cleanSpokenPunctuation(impression).replace(/<[^>]*>/g, ' ').trim();
+  // Strip any embedded signatures before bulleting so signatures are never numbered
+  const noSig = impression
+    .replace(/(?:<p[^>]*>)?(?:\s*<br\s*[\/]?>\s*)*(?:<strong>|<em>)*\s*(?:Reported\s+by|Attribution|Verified\s+by):?[\s\S]*?(?:<\/p>|$)/gi, '')
+    .replace(/(?:^|\n)\s*(?:_{0,2}|\*{0,2})\s*(?:Reported\s+by|Attribution|Verified\s+by):?[^\n]*(?:\n|$)/gi, '')
+    .replace(/(?:<\/strong>|<\/em>|\s)+(?:<em>)?\s*Dr\.?[^<]+<\/em>(?:<\/p>)?/gi, '');
+
+  const cleaned = cleanSpokenPunctuation(noSig).replace(/<[^>]*>/g, ' ').trim();
   
   // Prefer splitting by newline if already multiline; otherwise split on sentence end followed by capital letter
   const rawLines = cleaned.includes('\n')
@@ -308,11 +314,14 @@ export function normalizeImpressionList(impression: string): string {
     }
     // Only strip leading numbered bullets like "1. " or "1) ", NEVER decimal numbers like "2.5 cm"
     const stripped = line.replace(/^\d+[\.\)]\s+/, '').trim();
-    if (stripped) {
-      resultLines.push(`${counter++}. ${stripped}`);
-    }
+    if (!stripped) continue;
+    // Strictly filter out any leftover signature lines
+    if (/^(?:reported\s+by|attribution|verified\s+by)\s*[:\-]/i.test(stripped)) continue;
+    if (/^dr\.?\s+[a-z\s\.\(\)]+$/i.test(stripped)) continue;
+
+    resultLines.push(`${counter++}. ${stripped}`);
   }
 
   const combined = [...resultLines, ...adviceLines];
-  return combined.length > 0 ? combined.join('\n') : `1. ${cleaned}`;
+  return combined.length > 0 ? combined.join('\n') : (cleaned ? `1. ${cleaned}` : '');
 }

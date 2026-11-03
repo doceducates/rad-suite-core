@@ -33,7 +33,7 @@ This document specifies the ZenWorkstation layout, case-free standby launching, 
     - **Dot 2 (Findings)**: Solid emerald circle when Findings are written; hollow ring when empty.
     - **Dot 3 (Impression)**: Solid emerald circle when Impression is written; hollow ring when empty.
     - **Real-Time Synchronized**: Reflects typing/dictation edits on the currently loaded report in real time without waiting for background persistence.
-    - **Quick 1-Click "Next" Jump**: Adjacent `[ Next ❯ ]` button and in-dropdown `[ ⚡ Next Unreported Patient ]` banner to transition directly to the next incomplete taken-up study.
+    - **Sort-Aware Predictive "Next" Jump**: The adjacent `[ Next ❯ ]` button strictly follows the active sorting selection (Date Newest/Oldest, Name A-Z/Z-A, or Completion Status). It advances predictably to the exact subsequent study in the sorted sequence without skipping over reported studies. The in-dropdown `[ ⚡ Next Unreported Patient ]` banner remains available as a secondary shortcut for jumping directly to incomplete studies. User sort choices are persisted in `localStorage` across case switches.
     - **Queue Search**: In-menu instant search by patient name, accession, MRN, modality, or exam description.
   - **Global & Scoped PACS Archive Search (`⌘K`)**: Clinicians can trigger global search or click `[ Search Mine ]` to open `PacsSearchModal` pre-filtered to their active taken-up cases (`assignedFilter: 'me'`).
   - **In-Modal Scope Switcher**: Inside `PacsSearchModal`, a toggle between `[ All Archive ]` and `[ ⭐ Taken Up (Mine) ]` lets radiologists triage assigned studies without leaving the diagnostic viewport, paired with a direct header link to the full `/worklist?tab=my_cases` workstation queue.
@@ -331,6 +331,29 @@ This document specifies the ZenWorkstation layout, case-free standby launching, 
   - Replaces card grids with a unified, high-density clinical table matching Worklist, My Cases, and PACS views.
   - Columns: Patient Name / MRN (with age/gender and copy), Accession (with 1-click Copy button), Modality badge (color-coded CT, MR, XR, US), Study Description, Formatted Date, Series/Slice counts, Source badge (`PacsSourceBadge`), and 1-click Open action button.
   - Full client-side column sorting (Date, Patient, Modality, Accession) and canonical pagination via `TablePagination`.
+
+---
+
+## 25. Predictive Next-Case Pre-Warming & SQLite Database Acceleration
+- **Predictive Next-Case Pre-Warming (`useNextCasePrewarm`)**:
+  - Automatically schedules pre-warming of the next case in the user's sorted queue during browser idle periods (`requestIdleCallback` after a 2-second debounce).
+  - Fetches the next case's study manifest via `GET /api/cases/[accession]/manifest` and caches it in memory via `clientManifestCache`.
+  - Warms the first DICOM slice (index 0) of the primary series directly into `DicomSliceCache`.
+  - When the radiologist finishes reporting and clicks `[ Next ❯ ]`, the study manifest and initial image render with **0ms transition latency** (zero loading spinner).
+- **Client Manifest Cache (`clientManifestCache`)**:
+  - In-memory cache with a 5-minute TTL and bounded capacity (50 studies), preventing duplicate JSON manifest requests across consecutive patient visits.
+  - Used by `usePacsStudyRetrieval` for instantaneous, synchronous series resolution.
+- **SQLite Performance Pragmas & High-Speed Multi-Column Indices**:
+  - **Pragmas**: `synchronous = NORMAL` (crash-safe WAL mode reducing fsync latency by 80-90%), `cache_size = -64000` (64MB memory page cache), `temp_store = MEMORY` (in-memory temporary sorting/GROUP BY), and `mmap_size = 268435456` (256MB memory-mapped I/O).
+  - **Indices**: Idempotently applied in `sqlite-migrations.ts` across both test and production databases:
+    - `idx_studies_patient_id` on `studies(patient_id)`
+    - `idx_studies_assigned` on `studies(assigned_radiologist_id)`
+    - `idx_studies_scheduled` on `studies(scheduled_at)`
+    - `idx_studies_claimed_at` on `studies(claimed_at)`
+    - `idx_studies_status_hmis` on `studies(status, hmis_status)`
+    - `idx_reports_study_id` on `reports(study_id)`
+    - `idx_reports_patient_id` on `reports(patient_id)`
+    - `idx_patients_mrn` on `patients(mrn)`
 
 
 

@@ -7,6 +7,7 @@ export const STORAGE_KEY_PGR = 'radsuite_pgr_name';
 const SYNC_EVENT_NAME = 'radsuite:attribution-updated';
 
 interface UserContext {
+  id?: string;
   name?: string;
   title?: string;
   hmisReportingDoctorName?: string;
@@ -17,24 +18,25 @@ export function useClinicianAttribution(currentUser?: UserContext) {
   const [consultantName, setConsultantNameState] = useState<string>('');
   const [pgrName, setPgrNameState] = useState<string>('');
 
+  const pgrStorageKey = currentUser?.id ? `${STORAGE_KEY_PGR}_${currentUser.id}` : STORAGE_KEY_PGR;
+  const consultantStorageKey = currentUser?.id ? `${STORAGE_KEY_CONSULTANT}_${currentUser.id}` : STORAGE_KEY_CONSULTANT;
+
   // Hydrate on mount from user context or localStorage
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     // 1. Consultant Attribution
-    const rawStoredConsultant = localStorage.getItem(STORAGE_KEY_CONSULTANT) || '';
-    // Purge legacy hardcoded mock 'Sumaira' if stored in user's browser
+    const rawStoredConsultant = localStorage.getItem(consultantStorageKey) || localStorage.getItem(STORAGE_KEY_CONSULTANT) || '';
     if (rawStoredConsultant.toLowerCase().includes('sumaira') && !currentUser?.supervisingConsultantName?.toLowerCase().includes('sumaira')) {
+      localStorage.removeItem(consultantStorageKey);
       localStorage.removeItem(STORAGE_KEY_CONSULTANT);
     }
-    const cleanStoredConsultant = (localStorage.getItem(STORAGE_KEY_CONSULTANT) || '').trim();
-    // Prioritize user profile setting from DB over localStorage
+    const cleanStoredConsultant = (localStorage.getItem(consultantStorageKey) || localStorage.getItem(STORAGE_KEY_CONSULTANT) || '').trim();
     const resolvedConsultant = currentUser?.supervisingConsultantName || cleanStoredConsultant || '';
     setConsultantNameState(resolvedConsultant);
 
     // 2. Reporting Resident / PGR Attribution
-    const rawStoredPgr = (localStorage.getItem(STORAGE_KEY_PGR) || '').trim();
-    // Purge stale '(Consultant)' or generic 'Resident Radiologist' from browser
+    const rawStoredPgr = (localStorage.getItem(pgrStorageKey) || localStorage.getItem(STORAGE_KEY_PGR) || '').trim();
     if (
       (rawStoredPgr.includes('(Consultant)') &&
       currentUser?.hmisReportingDoctorName &&
@@ -42,15 +44,16 @@ export function useClinicianAttribution(currentUser?: UserContext) {
       rawStoredPgr === 'Resident Radiologist' ||
       rawStoredPgr.includes('Resident Radiologist')
     ) {
+      localStorage.removeItem(pgrStorageKey);
       localStorage.removeItem(STORAGE_KEY_PGR);
     }
 
     const defaultFromUser = currentUser?.hmisReportingDoctorName || (currentUser?.name ? `${currentUser.name} (PGR)` : '');
 
     // HMIS Profile settings signature is the definitive source of truth
-    const resolvedPgr = currentUser?.hmisReportingDoctorName || (localStorage.getItem(STORAGE_KEY_PGR) || '').trim() || defaultFromUser || '';
+    const resolvedPgr = currentUser?.hmisReportingDoctorName || rawStoredPgr || defaultFromUser || '';
     setPgrNameState(resolvedPgr);
-  }, [currentUser?.name, currentUser?.title, currentUser?.hmisReportingDoctorName, currentUser?.supervisingConsultantName]);
+  }, [currentUser?.id, currentUser?.name, currentUser?.title, currentUser?.hmisReportingDoctorName, currentUser?.supervisingConsultantName, pgrStorageKey, consultantStorageKey]);
 
   // Synchronize across components and tabs
   useEffect(() => {
@@ -77,9 +80,9 @@ export function useClinicianAttribution(currentUser?: UserContext) {
     if (typeof window !== 'undefined') {
       const trimmed = name.trim();
       if (trimmed) {
-        localStorage.setItem(STORAGE_KEY_CONSULTANT, trimmed);
+        localStorage.setItem(consultantStorageKey, trimmed);
       } else {
-        localStorage.removeItem(STORAGE_KEY_CONSULTANT);
+        localStorage.removeItem(consultantStorageKey);
       }
       window.dispatchEvent(
         new CustomEvent(SYNC_EVENT_NAME, { detail: { consultantName: name } })
@@ -91,22 +94,28 @@ export function useClinicianAttribution(currentUser?: UserContext) {
         body: JSON.stringify({ supervisingConsultantName: trimmed }),
       }).catch(() => {});
     }
-  }, []);
+  }, [consultantStorageKey]);
 
   const setPgrName = useCallback((name: string) => {
     setPgrNameState(name);
     if (typeof window !== 'undefined') {
       const trimmed = name.trim();
       if (trimmed) {
-        localStorage.setItem(STORAGE_KEY_PGR, trimmed);
+        localStorage.setItem(pgrStorageKey, trimmed);
       } else {
-        localStorage.removeItem(STORAGE_KEY_PGR);
+        localStorage.removeItem(pgrStorageKey);
       }
       window.dispatchEvent(
         new CustomEvent(SYNC_EVENT_NAME, { detail: { pgrName: name } })
       );
+      // Persist in background to user profile so it stays synced across machines
+      fetch('/api/auth/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hmisReportingDoctorName: trimmed }),
+      }).catch(() => {});
     }
-  }, []);
+  }, [pgrStorageKey]);
 
   return {
     consultantName,

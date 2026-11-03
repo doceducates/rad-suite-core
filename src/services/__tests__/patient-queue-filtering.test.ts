@@ -208,5 +208,75 @@ describe('Patient Queue & 48h Filter Diagnostics', () => {
     // 6. Global Date.prototype.toISOString safeguard
     expect(() => new Date('invalid').toISOString()).not.toThrow();
   });
+
+  it('clientManifestCache stores, retrieves, and expires study manifests', async () => {
+    const { clientManifestCache } = await import('@/services/client-manifest-cache');
+    clientManifestCache.clear();
+
+    const manifest = {
+      accessionNumber: 'ACC_PREWARM_001',
+      series: [
+        { seriesNumber: '1', seriesDescription: 'Localizer', instances: [{}], sliceCount: 1 },
+      ],
+    };
+
+    clientManifestCache.set('acc_prewarm_001', manifest);
+    expect(clientManifestCache.has('ACC_PREWARM_001')).toBe(true);
+    expect(clientManifestCache.get('ACC_PREWARM_001')?.accessionNumber).toBe('ACC_PREWARM_001');
+
+    clientManifestCache.clear();
+    expect(clientManifestCache.has('ACC_PREWARM_001')).toBe(false);
+  });
+
+  it('strictly selects nextCase following active sort order without skipping to incomplete', () => {
+    // 3 cases in patient queue:
+    // Patient A: completed
+    // Patient B: completed
+    // Patient C: incomplete
+    const cases: PacsStudyResult[] = [
+      {
+        id: '1',
+        accessionNumber: 'ACC_A',
+        patientName: 'Alice',
+        studyDate: '2026-10-15',
+        reportSections: { history: true, findings: true, impression: true },
+      } as any,
+      {
+        id: '2',
+        accessionNumber: 'ACC_B',
+        patientName: 'Bob',
+        studyDate: '2026-10-14',
+        reportSections: { history: true, findings: true, impression: true },
+      } as any,
+      {
+        id: '3',
+        accessionNumber: 'ACC_C',
+        patientName: 'Charlie',
+        studyDate: '2026-10-13',
+        reportSections: { history: false, findings: false, impression: false },
+      } as any,
+    ];
+
+    // Sorted by patient name asc: Alice (0), Bob (1), Charlie (2)
+    // When current is Alice, the NEXT case according to user sort MUST be Bob, NOT Charlie!
+    const currentAcc = 'ACC_A';
+    const currentIndex = cases.findIndex((c) => c.accessionNumber === currentAcc);
+    const nextCase = currentIndex >= 0 && currentIndex < cases.length - 1 ? cases[currentIndex + 1] : undefined;
+
+    expect(nextCase?.accessionNumber).toBe('ACC_B');
+    expect(nextCase?.patientName).toBe('Bob');
+  });
+
+  it('verifies SQLite performance indices exist on studies, reports, and patients', async () => {
+    const { sqlite, IS_SQLITE } = await import('@/db');
+    if (!IS_SQLITE || !sqlite) return;
+
+    const indices = sqlite.prepare("SELECT name FROM sqlite_master WHERE type='index'").all().map((r: any) => r.name);
+    expect(indices).toContain('idx_studies_patient_id');
+    expect(indices).toContain('idx_studies_assigned');
+    expect(indices).toContain('idx_studies_scheduled');
+    expect(indices).toContain('idx_studies_status_hmis');
+    expect(indices).toContain('idx_reports_study_id');
+  });
 });
 

@@ -10,7 +10,7 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **No Monolithic Files**: Do NOT bundle schemas, UI, and business logic together.
 
 ## 2. Strict 4-Layer Architecture
-- **Layer 1 (Transport)**: `src/app/api/*` — Thin controllers ONLY. Validate request DTOs, authenticate sessions, check permissions, and delegate to Services.
+- **Layer 1 (Transport)**: `src/app/api/*` — Thin controllers ONLY. Authenticate sessions (`requireAuth`), enforce RBAC (`rbacService`), validate request DTOs, and delegate to Services.
 - **Layer 2 (Domain/Services)**: `src/services/*` — Pure business logic, state machines, and calculations. No direct HTTP objects here.
 - **Layer 3 (Data)**: `src/db/*` — Modular Drizzle schemas, typed models, and database dialect connectors.
 - **Layer 4 (Presentation)**: `src/components/*` — Atomic UI primitives in `src/components/ui/`, feature modules in `src/components/{dicom,editor,intake,hmis,audit}/`.
@@ -21,7 +21,7 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **SQL Injection Prevention**: NEVER concatenate raw SQL strings. Always use Drizzle ORM query builders or parameterized sql tags.
 - **Tamper-Evident Audit Trail**: Every access or change to Protected Health Information (PHI) MUST trigger `auditService.log()`.
 - **Error Shielding**: NEVER leak raw SQL error strings, database paths, or stack traces to the client.
-- **Default-Deny RBAC & Infrastructure Shielding**: Server-side enforcement (`requireAuth`, `rbacService`) is mandatory on all routes. Sensitive screens (PACS, node mgmt, users, audit) and storage (S3, DIMSE, remote nodes) are restricted by default; never leak infrastructure telemetry or hardware IDs to non-admins. Reference: [`docs/architecture/auth-and-security.md`](docs/architecture/auth-and-security.md).
+- **Mandatory Auth & Default-Deny RBAC on All Features / Edits**: EVERY new feature, screen (`page.tsx`), and API route edit MUST enforce server-side authentication (`requireAuth`, `getCurrentUser`) and RBAC (`rbacService.canAccessScreen`, `hasPermission`, `canAccessStorageSource`). Never rely on client-side UI hiding alone. Sensitive screens (PACS, nodes, users, audit) and storage tiers (S3, DIMSE, remote edge nodes) are restricted by default; non-admins must never access or view infrastructure telemetry, hardware IDs, or unpermitted storage sources. Reference: [`docs/architecture/auth-and-security.md`](docs/architecture/auth-and-security.md) (Section 8: AI Agent Contract).
 
 ## 4. Multi-Platform Hardware Isolation & Theming
 - Hardware APIs (Web Speech, Camera QR, Canvas WebGL, Audio) must be wrapped inside safe hooks (`src/hooks/*`) with `typeof window !== 'undefined'` guards so the codebase can compile seamlessly to Desktop (Tauri) and Mobile (Capacitor/PWA).

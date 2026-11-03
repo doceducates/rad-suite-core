@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { notify } from '@/services/notification.service';
+import { clientManifestCache } from '@/services/client-manifest-cache';
 
 export interface PacsRetrievalState {
   status: 'idle' | 'retrieving' | 'success' | 'offline';
@@ -23,12 +24,22 @@ export function usePacsStudyRetrieval(
     const fetchPacsAndCloud = async () => {
       setPacsRetrieval({ status: 'retrieving' });
 
-      // 1. Check cloud/VPS manifest first in background
+      // 1. Check pre-warmed client manifest memory cache for 0ms instant transition
+      const cachedManifest = clientManifestCache.get(accessionNumber);
+      if (cachedManifest?.series && Array.isArray(cachedManifest.series) && cachedManifest.series.length > 0) {
+        if (!isMounted) return;
+        setPacsRetrieval({ status: 'success', message: `DICOM series loaded (${cachedManifest.series.length} series)` });
+        onSeriesLoaded?.(cachedManifest.series, accessionNumber);
+        return;
+      }
+
+      // 2. Check cloud/VPS manifest in background
       try {
         const manifestRes = await fetch(`/api/cases/${encodeURIComponent(accessionNumber)}/manifest`);
         if (manifestRes.ok) {
           const manifest = await manifestRes.json();
           if (manifest?.series && Array.isArray(manifest.series) && manifest.series.length > 0) {
+            clientManifestCache.set(accessionNumber, manifest);
             if (!isMounted) return;
             setPacsRetrieval({ status: 'success', message: `DICOM series loaded (${manifest.series.length} series)` });
             onSeriesLoaded?.(manifest.series, accessionNumber);
@@ -56,6 +67,7 @@ export function usePacsStudyRetrieval(
           if (mRes?.ok) {
             const m = await mRes.json();
             if (m?.series?.length > 0) {
+              clientManifestCache.set(accessionNumber, m);
               onSeriesLoaded?.(m.series, accessionNumber);
             }
           }

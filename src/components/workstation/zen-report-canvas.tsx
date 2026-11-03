@@ -72,7 +72,11 @@ export function ZenReportCanvas({
   });
 
   // Dynamically ensure HMIS Reporting Doctor signature is present inside the impression
-  useHmisDoctorSignature(pgrName, setReport);
+  useHmisDoctorSignature(pgrName, setReport, {
+    isTakenUpByMe,
+    isClaimedByOther,
+    reportStatus: report.status,
+  });
 
   const {
     isRecording,
@@ -149,7 +153,9 @@ export function ZenReportCanvas({
       .filter(Boolean)
       .map((l) => `<p>${l}</p>`)
       .join('');
-    const signatureHtml = pgrName ? `<p></p><p><strong><em>Reported by:</em></strong><em> ${pgrName}</em></p>` : '';
+    const signatureHtml = pgrName && pgrName.trim() && pgrName.trim() !== 'Resident Radiologist'
+      ? `<p><br></p><p><strong>Reported by: </strong><em>${pgrName.trim()}</em></p>`
+      : '';
     const impressionHtml = `${impressionLines}${signatureHtml}`;
 
     setReport((prev) => ({

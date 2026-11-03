@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronRight, Search, Users, Zap, ExternalLink, X, ArrowUpDown } from 'lucide-react';
 import { ReportSectionDots, ReportSectionsState } from './report-section-dots';
 import { usePatientQueue } from '@/hooks/use-patient-queue';
+import { useNextCasePrewarm } from '@/hooks/use-next-case-prewarm';
 import { ZenPatientQueueItem } from './zen-patient-queue-item';
 import type { PacsStudyResult } from '@/types/pacs';
 
@@ -51,6 +52,9 @@ export function ZenPatientQueueDropdown({
     currentUserId,
   });
 
+  // Predictive Next-Case Pre-Warming: Pre-loads next case manifest and first slice during idle
+  useNextCasePrewarm({ nextCase });
+
   // Close dropdown on click outside or escape key
   useEffect(() => {
     if (!isOpen) return;
@@ -81,7 +85,7 @@ export function ZenPatientQueueDropdown({
   };
 
   const handleNextClick = () => {
-    const target = nextIncompleteCase || nextCase;
+    const target = nextCase;
     if (target) handleSelectCase(target);
   };
 
@@ -104,12 +108,12 @@ export function ZenPatientQueueDropdown({
       </button>
 
       {/* Fast 1-Click Next Patient Shortcut */}
-      {(nextCase || nextIncompleteCase) && (
+      {nextCase && (
         <button
           type="button"
           onClick={handleNextClick}
           className="hidden md:inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-surface-container hover:bg-primary hover:text-on-primary text-secondary border border-outline-variant/50 hover:border-primary transition-all cursor-pointer shadow-2xs group"
-          title={`Jump to next patient: ${(nextIncompleteCase || nextCase)?.patientName} (${(nextIncompleteCase || nextCase)?.modality})`}
+          title={`Next patient in queue (${sortField} ${sortOrder}): ${nextCase.patientName} (${nextCase.modality})`}
         >
           <span>Next</span>
           <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />

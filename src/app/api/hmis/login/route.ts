@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-handler';
 import { config } from '@/lib/config';
+import { getUserHmisCredentials } from '@/services/auth.service';
 import { getGatewayHeaders } from '@/services/hmis/hmis-gateway-client.service';
 
 /**
  * POST /api/hmis/login
- * Proxies login and test authentication to the HMIS gateway
- * using centralized environment config and API_SECRET_KEY headers.
+ * Proxies login and test authentication to the HMIS gateway.
+ * Falls back to user's saved encrypted HMIS credentials when body is empty.
  */
 export const POST = withAuth(
-  async (req: NextRequest) => {
+  async (req: NextRequest, { user }) => {
     try {
       const gatewayUrl = config.hmisGatewayUrl;
       if (!gatewayUrl) {
@@ -19,16 +20,25 @@ export const POST = withAuth(
         );
       }
       const body = await req.json().catch(() => ({}));
-      const headers = getGatewayHeaders({
-        username: body.username,
-        password: body.password,
-        hospitalId: body.hospitalId,
-      });
+      const userCreds = await getUserHmisCredentials(user?.id);
+      const username = (body.username || userCreds.username || '').trim();
+      const password = (body.password || userCreds.password || '').trim();
+      const hospitalId = (body.hospitalId || userCreds.hospitalId || '19').trim();
+
+      if (!username || !password) {
+        return NextResponse.json(
+          { success: false, error: 'HMIS credentials not configured. Please save your username and password in Settings.' },
+          { status: 400 }
+        );
+      }
+
+      const payload = { username, password, hospitalId };
+      const headers = getGatewayHeaders(payload);
 
       const res = await fetch(`${gatewayUrl}/api/auth/login`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(20000),
       });
 
@@ -46,7 +56,7 @@ export const POST = withAuth(
     audit: {
       action: 'hmis_portal_login_test',
       entityType: 'UserSession',
-      details: 'User tested authentication against HMIS portal via gateway',
+      details: 'User authenticated against HMIS portal via gateway',
     },
   }
 );

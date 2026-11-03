@@ -64,6 +64,10 @@ if (IS_SQLITE) {
   try {
     sqlite.pragma('busy_timeout = 5000');
     sqlite.pragma('journal_mode = WAL');
+    sqlite.pragma('synchronous = NORMAL');
+    sqlite.pragma('cache_size = -64000');
+    sqlite.pragma('temp_store = MEMORY');
+    sqlite.pragma('mmap_size = 268435456');
     sqlite.pragma('foreign_keys = ON');
   } catch {}
 

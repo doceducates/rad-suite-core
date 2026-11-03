@@ -150,7 +150,8 @@ export function clinicalTextToHtml(text: string | null | undefined): string {
  */
 export function formatFullClinicalReport(params: FullClinicalReportParams): string {
   const plainFindings = htmlToClinicalText(params.findings);
-  const plainImpression = htmlToClinicalText(params.impression);
+  const cleanImp = params.authorName ? stripAttributionFromText(params.impression) : params.impression;
+  const plainImpression = htmlToClinicalText(cleanImp);
   const dateStr = params.studyDate ? new Date(params.studyDate).toLocaleDateString() : new Date().toLocaleDateString();
 
   const sections: string[] = [
@@ -201,14 +202,20 @@ export function formatFullClinicalReport(params: FullClinicalReportParams): stri
 
 /**
  * Strips any embedded clinician signature or attribution lines from raw text.
- * Used when capturing templates from active reports to guarantee templates are clean.
+ * Used when capturing templates from active reports to guarantee templates are clean,
+ * and when sanitizing impressions to eliminate duplicate or malformed signatures.
  */
 export function stripAttributionFromText(text: string): string {
   if (!text) return '';
   return text
-    .replace(/(?:<p>)?(?:<br\s*\/?>)?\s*(?:<strong><em>|<strong>|<em>)?\s*Reported\s+by:?[\s\S]*?(?:<\/em><\/strong>|<\/strong>|<\/em>)?(?:<\/p>)?/gi, '')
-    .replace(/(?:<p>)?\s*(?:<strong>)?\s*Attribution:?[\s\S]*?(?:<\/strong>)?(?:<\/p>)?/gi, '')
-    .replace(/(?:<p>)?\s*(?:<strong>)?\s*Verified\s+by:?[\s\S]*?(?:<\/strong>)?(?:<\/p>)?/gi, '')
+    // 1. Matches and removes signature blocks in HTML (Reported by, Attribution, Verified by)
+    .replace(/(?:<p[^>]*>)?(?:\s*<br\s*[\/]?>\s*)*(?:<strong>|<em>)*\s*(?:Reported\s+by|Attribution|Verified\s+by):?[\s\S]*?(?:<\/p>|$)/gi, '')
+    // 2. Matches and removes plain text signature lines
+    .replace(/(?:^|\n)\s*(?:_{0,2}|\*{0,2})\s*(?:Reported\s+by|Attribution|Verified\s+by):?[^\n]*(?:\n|$)/gi, '')
+    // 3. Cleans up any orphaned closing tags or stray doctor mentions left behind
+    .replace(/(?:<\/strong>|<\/em>|\s)+(?:<em>)?\s*Dr\.?[^<]+<\/em>(?:<\/p>)?/gi, '')
+    // 4. Cleans trailing empty paragraphs, breaks, and whitespace
+    .replace(/(?:<p[^>]*>(?:\s*<br\s*[\/]?>|\s*&nbsp;|\s*)*<\/p>\s*)+$/gi, '')
     .trim();
 }
 
@@ -216,12 +223,12 @@ export function stripAttributionFromText(text: string): string {
  * Normalizes or updates the embedded signature in impression HTML to match the active doctor name.
  */
 export function normalizeImpressionSignatureHtml(html: string, doctorName: string): string {
-  if (!html || !doctorName) return html;
+  if (!html) return '';
   const stripped = stripAttributionFromText(html);
-  if (/reported\s*by/i.test(html)) {
-    return `${stripped}<p><br></p><p><strong><em>Reported by:</em></strong><em> ${doctorName}</em></p>`;
+  if (!doctorName || !doctorName.trim() || doctorName.trim() === 'Resident Radiologist') {
+    return stripped;
   }
-  return html;
+  return `${stripped}<p><br></p><p><strong>Reported by: </strong><em>${doctorName.trim()}</em></p>`;
 }
 
 /**

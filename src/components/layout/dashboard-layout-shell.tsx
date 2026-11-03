@@ -16,6 +16,8 @@ interface DashboardLayoutShellProps {
     role?: string;
     name?: string;
     title?: string;
+    email?: string;
+    status?: string;
     allowedScreens?: string[];
   } | null;
   children: React.ReactNode;
@@ -58,6 +60,8 @@ export function DashboardLayoutShell({ user, children }: DashboardLayoutShellPro
         <Navbar
           userName={user?.name}
           userRole={user?.title || user?.role}
+          userEmail={user?.email}
+          userStatus={user?.status || (user?.role === 'admin' ? 'Alpha Admin' : 'Workstation PRO')}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
         <main

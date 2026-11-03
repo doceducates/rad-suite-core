@@ -10,7 +10,7 @@ const dictateSchema = z.object({
 });
 
 export const POST = withAuth(
-  async (req) => {
+  async (req, { user }: any = {}) => {
     const body = await req.json();
     const parsed = dictateSchema.safeParse(body);
 
@@ -18,10 +18,15 @@ export const POST = withAuth(
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
     }
 
+    const clinicianName =
+      user?.hmisReportingDoctorName ||
+      (user?.name ? `${user.name} (${user.title || 'PGR'})` : '');
+
     const result = await processVoiceDictation({
       rawTranscript: parsed.data.rawTranscript,
       modality: parsed.data.modality,
       clinicalHistory: parsed.data.clinicalHistory,
+      radiologistName: clinicianName,
     });
 
     return NextResponse.json(result);

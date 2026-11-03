@@ -36,8 +36,8 @@ export const POST = withAuth(
     const raw = parsed.data.transcript || parsed.data.text || '';
     const modality = parsed.data.modality || 'CT';
     const clinicianName =
-      parsed.data.radiologistName ||
       context.user.hmisReportingDoctorName ||
+      parsed.data.radiologistName ||
       (context.user.name ? `${context.user.name} (${context.user.title || 'PGR'})` : 'Resident Radiologist (PGR)');
 
     const result = await processVoiceDictation({

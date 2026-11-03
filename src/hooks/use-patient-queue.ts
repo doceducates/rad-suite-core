@@ -1,12 +1,16 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import type { PacsStudyResult } from '@/types/pacs';
 import type { ReportSectionsState } from '@/components/workstation/report-section-dots';
 import { parseStudyTimestamp } from '@/services/study-sorting';
 
 export type PatientQueueSortField = 'date' | 'name' | 'status';
 export type PatientQueueSortOrder = 'asc' | 'desc';
+
+const QUEUE_SORT_FIELD_KEY = 'radsuite_queue_sort_field';
+const QUEUE_SORT_ORDER_KEY = 'radsuite_queue_sort_order';
+const QUEUE_SCOPE_KEY = 'radsuite_queue_scope';
 
 export interface UsePatientQueueOptions {
   isOpen: boolean;
@@ -28,9 +32,51 @@ export function usePatientQueue({
   const [cases, setCases] = useState<PacsStudyResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
-  const [scope, setScope] = useState<'all' | 'mine' | 'incomplete'>(defaultScope);
-  const [sortField, setSortField] = useState<PatientQueueSortField>('date');
-  const [sortOrder, setSortOrder] = useState<PatientQueueSortOrder>('desc');
+  
+  const [scope, setScopeState] = useState<'all' | 'mine' | 'incomplete'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(QUEUE_SCOPE_KEY);
+      if (saved === 'all' || saved === 'mine' || saved === 'incomplete') return saved;
+    }
+    return defaultScope;
+  });
+
+  const [sortField, setSortFieldState] = useState<PatientQueueSortField>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(QUEUE_SORT_FIELD_KEY);
+      if (saved === 'date' || saved === 'name' || saved === 'status') return saved;
+    }
+    return 'date';
+  });
+
+  const [sortOrder, setSortOrderState] = useState<PatientQueueSortOrder>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(QUEUE_SORT_ORDER_KEY);
+      if (saved === 'asc' || saved === 'desc') return saved;
+    }
+    return 'desc';
+  });
+
+  const setScope = useCallback((newScope: 'all' | 'mine' | 'incomplete') => {
+    setScopeState(newScope);
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem(QUEUE_SCOPE_KEY, newScope); } catch {}
+    }
+  }, []);
+
+  const setSortField = useCallback((field: PatientQueueSortField) => {
+    setSortFieldState(field);
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem(QUEUE_SORT_FIELD_KEY, field); } catch {}
+    }
+  }, []);
+
+  const setSortOrder = useCallback((order: PatientQueueSortOrder) => {
+    setSortOrderState(order);
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem(QUEUE_SORT_ORDER_KEY, order); } catch {}
+    }
+  }, []);
 
   // Fetch unified case queue when opened, mounted, or scope toggles
   useEffect(() => {
@@ -140,7 +186,7 @@ export function usePatientQueue({
 
   const toggleSort = (field: PatientQueueSortField) => {
     if (sortField === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
       setSortField(field);
       setSortOrder(field === 'name' || field === 'status' ? 'asc' : 'desc');
@@ -174,6 +220,8 @@ export function usePatientQueue({
       (currentCaseId && (c.localCaseId === currentCaseId || c.studyId === currentCaseId || c.studyInstanceUid === currentCaseId))
   );
 
+  const prevCase = currentIndex > 0 ? sortedCases[currentIndex - 1] : undefined;
+
   const nextCase = currentIndex >= 0 && currentIndex < sortedCases.length - 1
     ? sortedCases[currentIndex + 1]
     : undefined;
@@ -202,6 +250,7 @@ export function usePatientQueue({
     sortOrder,
     toggleSort,
     currentIndex,
+    prevCase,
     nextCase,
     nextIncompleteCase,
     activeDisplaySections,

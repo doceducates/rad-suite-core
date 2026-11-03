@@ -9,6 +9,7 @@ import {
   normalizeImpressionList,
   cleanSpokenPunctuation,
 } from '@/services/clinical-dictation-formatter';
+import { stripAttributionFromText } from '@/lib/clinical-format';
 import { formatMedicalAbbreviations, applyMedicalBiasing } from '@/services/smart-dictation.service';
 
 export const maxDuration = 300;
@@ -62,8 +63,8 @@ export const POST = withAuth(
     } = parsed.data;
 
     const clinicianName =
-      radiologistName ||
       context.user.hmisReportingDoctorName ||
+      radiologistName ||
       (context.user.name ? `${context.user.name} (${context.user.title || 'PGR'})` : 'Resident Radiologist (PGR)');
 
     const regionId = inferRegionFromStudy({
@@ -80,9 +81,10 @@ export const POST = withAuth(
       patientGender || '',
     ].filter(Boolean).join(' ');
 
+    const cleanInputImpression = impression ? stripAttributionFromText(impression) : '';
     const isPlaceholderImpression =
-      !impression ||
-      /imaging findings documented|findings finalized|unremarkable|normal|none|draft/i.test(impression.trim());
+      !cleanInputImpression ||
+      /imaging findings documented|findings finalized|unremarkable|normal|none|draft/i.test(cleanInputImpression.trim());
 
     const prompt = `${regionPrompt}
 
@@ -93,7 +95,7 @@ PATIENT & STUDY DETAILS:
 - Draft Clinical History: ${clinicalHistory || 'None provided'}
 - Draft Technique: ${technique || 'None provided'}
 - Draft Findings: ${findings}
-- Draft Impression: ${isPlaceholderImpression ? 'None provided (derive concise diagnostic impressions directly from positive findings)' : impression}
+- Draft Impression: ${isPlaceholderImpression ? 'None provided (derive concise diagnostic impressions directly from positive findings)' : cleanInputImpression}
 - Radiologist: ${clinicianName}
 
 CRITICAL REPORTING RULES:

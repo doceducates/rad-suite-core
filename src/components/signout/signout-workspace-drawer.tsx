@@ -113,7 +113,9 @@ export function SignoutWorkspaceDrawer({
       .map((s) => `<p><strong>${s.heading}:</strong> ${updatedSections[s.id] || s.normalStandardized}</p>`)
       .join('');
 
-    const signatureHtml = pgrName ? `<p></p><p><strong><em>Reported by:</em></strong><em> ${pgrName}</em></p>` : '';
+    const signatureHtml = pgrName && pgrName.trim() && pgrName.trim() !== 'Resident Radiologist'
+      ? `<p><br></p><p><strong>Reported by: </strong><em>${pgrName.trim()}</em></p>`
+      : '';
     const impHtml = updatedImp.map((i) => `<p>• ${i}</p>`).join('') + signatureHtml;
 
     setReport((prev) => ({

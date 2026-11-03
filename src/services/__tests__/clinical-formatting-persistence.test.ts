@@ -4,7 +4,10 @@ import {
   htmlToClinicalText,
   clinicalTextToHtml,
   formatFullClinicalReport,
+  stripAttributionFromText,
+  normalizeImpressionSignatureHtml,
 } from '@/lib/clinical-format';
+import { normalizeImpressionList } from '../clinical-dictation-formatter';
 import { saveReport, getReportByStudyOrAccession } from '../report.service';
 
 vi.mock('../audit.service', () => ({
@@ -240,6 +243,56 @@ describe('Clinical Formatting & Persistence Suite', () => {
 
       expect(displayFindings).toBe('Cranial vault intact.\n\nBrain parenchyma unremarkable.');
       expect(displayImpression).toBe('1. No acute intracranial hemorrhage.');
+    });
+  });
+
+  describe('Signature Sanitization & Deduplication Suite', () => {
+    it('completely strips corrupted double signatures and orphaned tags', () => {
+      const corrupted = '<ul><li><p>Straightening of lumbar lordosis.</p></li></ul><p><strong>Reported by: </strong><em>Dr. Mudassir (PGR)</em></p> </strong><em>Dr. Muhammad Mudassir (PGR)</em></p>';
+      const cleaned = stripAttributionFromText(corrupted);
+
+      expect(cleaned).toBe('<ul><li><p>Straightening of lumbar lordosis.</p></li></ul>');
+      expect(cleaned).not.toContain('Mudassir');
+      expect(cleaned).not.toContain('</strong><em>');
+    });
+
+    it('normalizes impression signature idempotently to the HMIS profile doctor name', () => {
+      const initial = '<ul><li><p>Straightening of lumbar lordosis.</p></li></ul><p><strong>Reported by: </strong><em>Dr. Muhammad Mudassir (PGR)</em></p>';
+      const normalized = normalizeImpressionSignatureHtml(initial, 'Dr. Mudassir (PGR)');
+
+      expect(normalized).toBe('<ul><li><p>Straightening of lumbar lordosis.</p></li></ul><p><br></p><p><strong>Reported by: </strong><em>Dr. Mudassir (PGR)</em></p>');
+      expect(normalized).not.toContain('Muhammad');
+
+      // Idempotency: Running again produces the exact same output
+      const runAgain = normalizeImpressionSignatureHtml(normalized, 'Dr. Mudassir (PGR)');
+      expect(runAgain).toBe(normalized);
+    });
+
+    it('prevents normalizeImpressionList from numbering signatures as findings', () => {
+      const input = '1. Straightening of lordosis.\n2. L4-L5 disc bulge.\nReported by: Dr. Mudassir (PGR)';
+      const structured = normalizeImpressionList(input);
+
+      expect(structured).toContain('1. Straightening of lordosis.');
+      expect(structured).toContain('2. L4-L5 disc bulge.');
+      expect(structured).not.toContain('Reported by');
+      expect(structured).not.toContain('3.');
+    });
+
+    it('formatFullClinicalReport strips embedded signature from impression when authorName is provided', () => {
+      const full = formatFullClinicalReport({
+        patientName: 'Test Patient',
+        modality: 'MRI',
+        studyDescription: 'MRI Spine',
+        findings: '<p>Intact alignment.</p>',
+        impression: '<p>1. Normal spine.</p><p><br></p><p><strong>Reported by: </strong><em>Dr. Mudassir (PGR)</em></p>',
+        authorName: 'Dr. Mudassir (PGR)',
+        authorRole: 'pgr',
+      });
+
+      // Signature should only be present once under signers block, not duplicated in impression text
+      const matches = full.match(/Mudassir/g) || [];
+      expect(matches.length).toBe(1);
+      expect(full).toContain('Reporting Radiologist: Dr. Mudassir (PGR) (PGR)');
     });
   });
 });

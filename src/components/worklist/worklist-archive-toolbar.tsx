@@ -1,7 +1,8 @@
 'use client';
 
+// Layer 4 (Presentation): Worklist Clinical Logbook & Export Toolbar (<180 lines)
 import React, { useState } from 'react';
-import { Download, Printer, MessageCircle, Check, Copy } from 'lucide-react';
+import { Download, Printer, MessageCircle, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/services/notification.service';
 import type { PacsStudyResult } from '@/types/pacs';
@@ -133,42 +134,44 @@ export function WorklistArchiveToolbar({ cases, totalCount }: WorklistArchiveToo
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-surface-container/60 border border-outline-variant/60 text-xs">
-      <div className="flex items-center gap-2">
-        <span className="font-semibold text-on-surface">Archive &amp; Clinical Logbook:</span>
-        <span className="text-[11px] text-secondary">
-          Displaying permanent patient records ({totalCount} total cases)
-        </span>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+      <div className="text-[11px] text-secondary font-medium">
+        Showing <span className="font-semibold text-foreground">{cases.length}</span> of{' '}
+        <span className="font-semibold text-foreground">{totalCount}</span> cases
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5 ml-auto">
         <Button
           size="sm"
           variant="outline"
           onClick={handleExportCsv}
-          className="gap-1.5 h-8 text-xs border-outline-variant hover:bg-surface-container"
+          className="h-7 px-2.5 text-[11px] gap-1.5 border-outline-variant/60 text-secondary hover:text-foreground hover:bg-surface-container cursor-pointer shadow-2xs"
+          title="Export current filtered cases to CSV spreadsheet"
         >
-          <Download className="w-3.5 h-3.5 text-secondary" />
-          <span>Export CSV</span>
+          <Download className="w-3 h-3" />
+          <span className="hidden sm:inline">Export CSV</span>
         </Button>
 
         <Button
           size="sm"
           variant="outline"
           onClick={handlePrintLogbook}
-          className="gap-1.5 h-8 text-xs border-outline-variant hover:bg-surface-container"
+          className="h-7 px-2.5 text-[11px] gap-1.5 border-outline-variant/60 text-secondary hover:text-foreground hover:bg-surface-container cursor-pointer shadow-2xs"
+          title="Print formatted clinical case logbook"
         >
-          <Printer className="w-3.5 h-3.5 text-secondary" />
-          <span>Print Logbook</span>
+          <Printer className="w-3 h-3" />
+          <span className="hidden sm:inline">Print Logbook</span>
         </Button>
 
         <Button
           size="sm"
+          variant="outline"
           onClick={handleCopyWhatsApp}
-          className="gap-1.5 h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="h-7 px-2.5 text-[11px] gap-1.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer shadow-2xs"
+          title="Copy formatted clinical summary for WhatsApp handover"
         >
-          {copied ? <Check className="w-3.5 h-3.5" /> : <MessageCircle className="w-3.5 h-3.5" />}
-          <span>{copied ? 'Copied List!' : 'WhatsApp Handover'}</span>
+          {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <MessageCircle className="w-3 h-3" />}
+          <span className="hidden sm:inline">{copied ? 'Copied Handover!' : 'WhatsApp Handover'}</span>
         </Button>
       </div>
     </div>

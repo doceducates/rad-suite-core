@@ -5,11 +5,15 @@ import Link from 'next/link';
 import { Search, Menu, RotateCcw, FolderOpen, Eye, FileText } from 'lucide-react';
 import { ZenPatientQueueDropdown } from './zen-patient-queue-dropdown';
 import { DesktopHistoryControls } from '@/components/common/DesktopHistoryControls';
-import { HmisLogoutButton } from '@/components/hmis/hmis-logout-button';
+import { HeaderUserCluster } from '@/components/layout/header-user-cluster';
 import type { ReportSectionsState } from './report-section-dots';
 
 interface StitchHeaderProps {
   patientName: string;
+  userName?: string;
+  userRole?: string;
+  userEmail?: string;
+  userStatus?: string;
   age?: number | string;
   gender?: string;
   modality: string;
@@ -43,6 +47,10 @@ interface StitchHeaderProps {
 
 export function StitchHeader({
   patientName,
+  userName,
+  userRole,
+  userEmail,
+  userStatus,
   age,
   gender,
   modality = 'CT',
@@ -155,8 +163,8 @@ export function StitchHeader({
         </button>
       </div>
 
-      {/* Right: Clean Clinical Actions */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right: Workspace Clinical Actions & Persistent Header User Cluster */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {onToggleReviewMode && (
           <div className="flex items-center bg-surface-container-high/60 rounded-lg p-0.5 border border-outline-variant/60 shrink-0">
             <button
@@ -188,8 +196,6 @@ export function StitchHeader({
           </div>
         )}
 
-        <HmisLogoutButton variant="header" />
-
         {onReleaseCase && (
           <button
             type="button"
@@ -202,6 +208,15 @@ export function StitchHeader({
             <span className="hidden sm:inline">Unassign</span>
           </button>
         )}
+
+        {/* Unified Persistent User Cluster (Profile Avatar Dropdown) */}
+        <HeaderUserCluster
+          userName={userName}
+          userRole={userRole}
+          userEmail={userEmail}
+          userStatus={userStatus}
+          showPlugins={true}
+        />
       </div>
     </div>
   );

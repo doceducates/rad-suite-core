@@ -18,47 +18,41 @@ interface StatusOption {
 }
 
 const STATUS_OPTIONS: StatusOption[] = [
-  { id: 'all', label: 'All Workflow Statuses', shortLabel: 'Status' },
+  { id: 'all', label: 'All Statuses', shortLabel: 'Status' },
   {
     id: 'scheduled',
-    label: '⏳ Awaiting Report',
-    shortLabel: '⏳ Awaiting',
+    label: '⏳ Ready to Report',
+    shortLabel: '⏳ Ready',
     badgeClass: 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold',
   },
   {
+    id: 'preliminary',
+    label: '🎙️ Prelim (PGR Done)',
+    shortLabel: '🎙️ Prelim',
+    badgeClass: 'border-purple-500/50 bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold',
+  },
+  {
     id: 'pending',
-    label: '⚠️ Pending (Issue / Info)',
+    label: '⚠️ Pending / Hold',
     shortLabel: '⚠️ Pending',
     badgeClass: 'border-yellow-500/50 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 font-bold',
   },
   {
-    id: 'draft',
-    label: '📝 In Draft',
-    shortLabel: '📝 Draft',
-    badgeClass: 'border-blue-500/50 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold',
-  },
-  {
-    id: 'preliminary',
-    label: '🔍 In Review',
-    shortLabel: '🔍 In Review',
-    badgeClass: 'border-purple-500/50 bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold',
-  },
-  {
     id: 'submitted',
-    label: '📤 Submitted',
+    label: '📤 Submitted (Awaiting Sign-off)',
     shortLabel: '📤 Submitted',
     badgeClass: 'border-indigo-500/50 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold',
   },
   {
     id: 'final',
-    label: '✅ Finalized',
-    shortLabel: '✅ Finalized',
+    label: '✅ Published on HMIS',
+    shortLabel: '✅ Published',
     badgeClass: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold',
   },
   {
     id: 'amended',
-    label: '✏️ Amended',
-    shortLabel: '✏️ Amended',
+    label: '🔄 Amended',
+    shortLabel: '🔄 Amended',
     badgeClass: 'border-orange-500/50 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-bold',
   },
 ];

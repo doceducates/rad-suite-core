@@ -24,6 +24,7 @@ import { useCaseLoadingProgress } from '@/hooks/use-case-loading-progress';
 import { usePacsStudyRetrieval } from '@/hooks/use-pacs-study-retrieval';
 import { DicomDragDropZone } from './dicom-drag-drop-zone';
 import { LocalFolderImportModal } from '@/components/pacs/local-folder-import-modal';
+import { WorkstationFooter } from '@/components/layout/workstation-footer';
 
 interface ZenWorkstationProps {
   study?: any; patient?: any; initialReport?: any;
@@ -31,26 +32,33 @@ interface ZenWorkstationProps {
   recentCases?: any[]; currentUser?: any; initialMode?: 'review' | 'report';
 }
 
+const EMPTY_SERIES: any[] = [];
+const EMPTY_CASES: any[] = [];
+const DEFAULT_STUDY = { id: '', accessionNumber: '', modality: 'CT', studyDescription: 'Standalone Workstation', clinicalHistory: '' };
+const DEFAULT_PATIENT = { id: '', fullName: 'No Study Loaded', mrNumber: '', age: '', gender: '' };
+
 export function ZenWorkstation({
+
   study, patient, initialReport, isLocalCase = false, localCaseId,
-  localSeries = [], recentCases = [], currentUser, initialMode,
+  localSeries = EMPTY_SERIES, recentCases = EMPTY_CASES, currentUser, initialMode,
 }: ZenWorkstationProps) {
   const hasStudy = Boolean(study?.accessionNumber || (isLocalCase && localCaseId));
-  const activeStudy = study || { id: '', accessionNumber: '', modality: 'CT', studyDescription: 'Standalone Workstation', clinicalHistory: '' };
-  const activePatient = patient || { id: '', fullName: hasStudy ? 'Unknown Patient' : 'No Study Loaded', mrNumber: '', age: '', gender: '' };
+  const activeStudy = study || DEFAULT_STUDY;
+  const activePatient = patient || (hasStudy ? { ...DEFAULT_PATIENT, fullName: 'Unknown Patient' } : DEFAULT_PATIENT);
 
   const [currentStudy, setCurrentStudy] = useState(activeStudy); const [currentPatient, setCurrentPatient] = useState(activePatient);
   const [isEditingPatient, setIsEditingPatient] = useState(false);
   const [isFolderImportOpen, setIsFolderImportOpen] = useState(false);
   const [claimingCase, setClaimingCase] = useState(false); const [releasingCase, setReleasingCase] = useState(false);
-  const [currentLocalSeries, setCurrentLocalSeries] = useState(localSeries);
-  const [currentIsLocalCase, setCurrentIsLocalCase] = useState(isLocalCase);
-  const [currentLocalCaseId, setCurrentLocalCaseId] = useState(localCaseId || activeStudy.accessionNumber);
+  const [currentLocalSeries, setCurrentLocalSeries] = useState<any[]>(localSeries);
+  const [currentIsLocalCase, setCurrentIsLocalCase] = useState<boolean>(isLocalCase);
+  const [currentLocalCaseId, setCurrentLocalCaseId] = useState<string>(localCaseId || activeStudy.accessionNumber || '');
 
   useEffect(() => {
-    setCurrentLocalSeries(localSeries);
-    setCurrentIsLocalCase(isLocalCase);
-    setCurrentLocalCaseId(localCaseId || activeStudy.accessionNumber);
+    setCurrentLocalSeries((prev: any[]) => (prev === localSeries ? prev : localSeries));
+    setCurrentIsLocalCase((prev: boolean) => (prev === isLocalCase ? prev : isLocalCase));
+    const targetCaseId = localCaseId || activeStudy.accessionNumber || '';
+    setCurrentLocalCaseId((prev: string) => (prev === targetCaseId ? prev : targetCaseId));
   }, [localSeries, isLocalCase, localCaseId, activeStudy.accessionNumber]);
 
   const handleSeriesLoaded = useCallback((newSeries: any[], caseId: string) => {
@@ -280,11 +288,15 @@ export function ZenWorkstation({
             modality={hasStudy ? currentStudy.modality : '—'} accessionNumber={currentStudy.accessionNumber}
             patientMrn={currentPatient.mrn || currentStudy?.patientMrn || currentStudy?.patientId}
             studyDescription={hasStudy ? currentStudy.studyDescription : 'Workstation Standby'} status={report.status as any}
+            userName={currentUser?.name}
+            userRole={currentUser?.title || currentUser?.role}
+            userEmail={currentUser?.email}
+            userStatus={currentUser?.status || (currentUser?.role === 'admin' ? 'Alpha Admin' : 'Workstation PRO')}
             onSave={() => handleSave()} onFinalize={() => handleSave('final')}
             onOpenCommandPalette={() => { setPacsSearchInitialFilter('all'); setIsPacsSearchOpen(true); }}
             onOpenPacsSearch={() => { setPacsSearchInitialFilter('all'); setIsPacsSearchOpen(true); }}
             onOpenMyCasesSearch={() => { setPacsSearchInitialFilter('me'); setIsPacsSearchOpen(true); }}
-            onOpenFolderImport={() => setIsFolderImportOpen(true)}
+            onOpenFolderImport={(!hasStudy || reportingMode !== 'full') ? () => setIsFolderImportOpen(true) : undefined}
             currentCaseId={currentLocalCaseId} onOpenMobileNav={() => setMobileNavOpen(true)}
             onEditPatient={hasStudy ? () => setIsEditingPatient(true) : undefined}
             onReleaseCase={isTakenUpByMe ? handleReleaseCurrentStudy : undefined} isReleasingCase={releasingCase}
@@ -295,7 +307,8 @@ export function ZenWorkstation({
             onToggleReviewMode={hasStudy && hasImages ? handleToggleReviewMode : undefined}
           />
 
-          <StitchViewportStage
+          <main className="flex-1 min-h-0 overflow-hidden flex flex-col">
+            <StitchViewportStage
             reportingMode={reportingMode} onSelectReportingMode={setReportingMode} splitPercent={splitPercent} onSplitChange={setSplitPercent} onResetSplit={resetSplit}
             isDraggingSplit={isDragging} setIsDraggingSplit={setIsDragging} study={activeStudy} patient={activePatient}
             pgrName={pgrName} onPgrNameChange={setPgrName} consultantName={consultantName} onConsultantNameChange={setConsultantName}
@@ -314,7 +327,10 @@ export function ZenWorkstation({
             onEditPatient={hasStudy ? () => setIsEditingPatient(true) : undefined} onOpenPacsSearch={() => { setPacsSearchInitialFilter('all'); setIsPacsSearchOpen(true); }}
             onOpenFolderImport={() => setIsFolderImportOpen(true)} onStartBlankReport={() => setReportingMode('modal')} onUploadGoogleDrive={hasStudy ? handleUploadStudyToGoogleDrive : undefined}
             uploadingGoogleDrive={uploadingToDrive} currentUser={currentUser} currentVersion={currentVersion} onVersionChange={setCurrentVersion}
-          />
+            />
+          </main>
+
+          <WorkstationFooter />
         </div>
       </DicomDragDropZone>
 

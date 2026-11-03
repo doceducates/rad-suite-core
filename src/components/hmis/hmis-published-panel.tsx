@@ -22,15 +22,21 @@ interface HmisPublishedPanelProps {
   onTrackAccession?: (accession: string, mrn?: string) => void;
   onSessionCollision?: (message: string) => void;
   disabled?: boolean;
+  defaultQuery?: string;
+  defaultType?: 'accession' | 'mrn' | 'cnic' | 'contact';
 }
 
 export function HmisPublishedPanel({
   onTrackAccession,
   onSessionCollision,
   disabled = false,
+  defaultQuery = '',
+  defaultType = 'accession',
 }: HmisPublishedPanelProps) {
-  const [query, setQuery] = useState('');
-  const [filterType, setFilterType] = useState<'accession' | 'mrn' | 'cnic' | 'contact'>('accession');
+  const [query, setQuery] = useState(defaultQuery);
+  const [filterType, setFilterType] = useState<'accession' | 'mrn' | 'cnic' | 'contact'>(
+    defaultQuery.length >= 13 ? 'mrn' : defaultType
+  );
   const [loading, setLoading] = useState(false);
   const [releasingLock, setReleasingLock] = useState(false);
   const [reports, setReports] = useState<HmisPublishedReport[]>([]);

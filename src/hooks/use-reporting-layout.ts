@@ -8,25 +8,9 @@ const STORAGE_KEY_MODE = 'radsuite_reporting_mode';
 const STORAGE_KEY_SPLIT = 'radsuite_split_percent';
 
 export function useReportingLayout() {
-  const [reportingMode, setReportingModeState] = useState<ReportingMode>(() => {
-    if (typeof window === 'undefined') return 'split';
-    const isMobile = window.innerWidth < 768;
-    const savedMode = localStorage.getItem(STORAGE_KEY_MODE) as ReportingMode;
-    if (savedMode && ['fab', 'split', 'modal', 'full'].includes(savedMode)) {
-      return (isMobile && savedMode === 'split') ? 'fab' : savedMode;
-    }
-    return isMobile ? 'fab' : 'split';
-  });
-
-  const [splitPercent, setSplitPercentState] = useState<number>(() => {
-    if (typeof window === 'undefined') return 50;
-    const savedSplit = localStorage.getItem(STORAGE_KEY_SPLIT);
-    if (savedSplit) {
-      const parsed = parseFloat(savedSplit);
-      if (!isNaN(parsed) && parsed >= 25 && parsed <= 75) return parsed;
-    }
-    return 50;
-  });
+  // Stable initial state matching SSR to prevent hydration mismatch; hydrated in useEffect
+  const [reportingMode, setReportingModeState] = useState<ReportingMode>('split');
+  const [splitPercent, setSplitPercentState] = useState<number>(50);
 
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);

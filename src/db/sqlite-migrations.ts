@@ -264,6 +264,15 @@ export function runSqliteMigrations(sqlite: any): void {
         retry_count INTEGER DEFAULT 0,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+
+      CREATE INDEX IF NOT EXISTS idx_studies_patient_id ON studies(patient_id);
+      CREATE INDEX IF NOT EXISTS idx_studies_assigned ON studies(assigned_radiologist_id);
+      CREATE INDEX IF NOT EXISTS idx_studies_scheduled ON studies(scheduled_at);
+      CREATE INDEX IF NOT EXISTS idx_studies_claimed_at ON studies(claimed_at);
+      CREATE INDEX IF NOT EXISTS idx_studies_status_hmis ON studies(status, hmis_status);
+      CREATE INDEX IF NOT EXISTS idx_reports_study_id ON reports(study_id);
+      CREATE INDEX IF NOT EXISTS idx_reports_patient_id ON reports(patient_id);
+      CREATE INDEX IF NOT EXISTS idx_patients_mrn ON patients(mrn);
     `);
   } catch {}
 }

@@ -49,9 +49,10 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
 
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
-  const validTabs = ['all', 'my_cases', 'unassigned', 'discrepancy', 'hmis', 'archive'];
-  const initialTab = validTabs.includes(tabParam || '') ? tabParam : 'all';
-  const [tabFilter, setTabFilter] = useState<'all' | 'my_cases' | 'unassigned' | 'discrepancy' | 'hmis' | 'archive'>(initialTab as any);
+  const validTabs = ['proceeded', 'all', 'tracking', 'published', 'tat', 'archive', 'hmis', 'unassigned', 'discrepancy'];
+  const initialTab = validTabs.includes(tabParam || '') ? tabParam : 'proceeded';
+  const [tabFilter, setTabFilter] = useState<any>(initialTab);
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState<'all' | 'er' | 'opd' | 'ward'>('all');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,8 +165,9 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
     }
   }, [modalityFilter, departmentFilter, advancedFilters.dateRange, advancedFilters.dateFrom, advancedFilters.dateTo, searchQuery, fetchCases]);
 
-  // Non-blocking auto-sync on mount when HMIS gateway is online & standby
+  // Non-blocking auto-sync on mount ONLY when explicitly enabled by user
   useEffect(() => {
+    if (!autoSyncEnabled) return;
     if (autoSyncedRef.current) return;
     autoSyncedRef.current = true;
 
@@ -177,7 +179,7 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
         }
       })
       .catch(() => {});
-  }, [handleSyncHmis]);
+  }, [autoSyncEnabled, handleSyncHmis]);
 
   const handleClaimCase = async (accessionNumber: string) => {
     const res = await executeClaimCase(accessionNumber);
@@ -321,6 +323,6 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
     sortField, sortDirection, handleSort, currentPage, setCurrentPage,
     pageSize, setPageSize, fetchCases, handleClaimCase, handleBatchClaimCases,
     handleReleaseCase, handleStatusChange, handleTrackCase, handleSyncHmis,
-    handleReset, handleBatchDeleteCases,
+    handleReset, handleBatchDeleteCases, autoSyncEnabled, setAutoSyncEnabled,
   };
 }
