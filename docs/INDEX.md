@@ -14,6 +14,7 @@ docs/
 │   ├── storage-and-cloud.md            # S3/Ceph storage, multi-series taxonomy, LRU cache, RadiAnt ZIP
 │   ├── pacs-and-sources.md             # DIMSE C-GET, Hospital PACS harvester, 5-tier storage
 │   ├── two-tier-pacs-ingestion.md      # Strict Tier 1 LAN harvest vs Tier 2 WAN filter, VPS hot-staging, S3 archiver
+│   ├── hospital-pacs-stability-and-vitrea.md # Anti-choking invariants, daytime harvest limits, Vitrea 192.168.0.151 ingestion
 │   ├── clinic-pc-nodes.md              # Clinic edge daemons, reverse tunnel, Windows Session 0, OTA
 │   ├── edge-node-remote-commands.md    # Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, DIMSE concurrency
 │   └── auth-and-security.md            # Dual-identifier login, AES-256-GCM, RBAC settings
@@ -50,6 +51,7 @@ docs/
 | **Pluggable Report Sync** | [`docs/architecture/report-sync.md`](./architecture/report-sync.md) | Provider pattern, durable outbox replication, SQLite/PostgreSQL/S3/Google Docs sync |
 | **Hospital PACS & Storage Sources** | [`docs/architecture/pacs-and-sources.md`](./architecture/pacs-and-sources.md) | DIMSE C-GET, 48h PACS DB index, /pacs workstation, bulk S3 sync, local retention reaper |
 | **Two-Tier PACS & Bandwidth** | [`docs/architecture/two-tier-pacs-ingestion.md`](./architecture/two-tier-pacs-ingestion.md) | Strict Tier 1 LAN harvest vs Tier 2 WAN filter, VPS hot-staging, S3 archiver |
+| **PACS Stability & Vitrea Ingestion** | [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](./architecture/hospital-pacs-stability-and-vitrea.md) | Port 8040 anti-choking invariant, daytime focused filtering, Vitrea 192.168.0.151, Syngo console recovery |
 | **Clinic PC Edge Nodes** | [`docs/architecture/clinic-pc-nodes.md`](./architecture/clinic-pc-nodes.md) | Reverse-command heartbeat, Windows Session 0 service, SigV4 uploader, OTA updates |
 | **Edge Commands & Diagnostics** | [`docs/architecture/edge-node-remote-commands.md`](./architecture/edge-node-remote-commands.md) | Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, multi-node targeting, DIMSE concurrency |
 | **Clinic Gateway Microservice** | [`docs/architecture/clinic-gateway.md`](./architecture/clinic-gateway.md) | Standalone port 4130 hub, SQLite WAL replication ledger, transparent pass-through proxy, Docker |

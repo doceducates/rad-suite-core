@@ -73,11 +73,10 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **Shared Clinic Workstation Protection**: The clinic PC is an active clinical reporting workstation used daily by radiologists. All edge daemons (`clinic-agent.js`, `clinic-watchdog.js`, `Orthanc.exe`) MUST run strictly as silent background Windows Services in **Session 0** (via NSSM/SC) with ZERO desktop popups, ZERO CMD windows, and ZERO continuous UAC prompts.
 - Reference: [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md).
 
-## 13. Two-Tier PACS Ingestion & Bandwidth Invariant
-- **Tier 1 (LAN Pre-cache)**: Free Gigabit LAN harvest into `C:\MedicalSandbox\Orthanc` runs via `harvestSchedule`. If `bypassKeywords: true` ("Download All Studies"), download ALL studies of selected modality without keyword filtering and maintain full inventory catalog.
+## 13. Two-Tier PACS Ingestion & Anti-Choking Invariant
+- **Tier 1 (LAN Harvest & Anti-Choking Guard)**: Free Gigabit LAN harvest via `harvestSchedule`. `bypassKeywords: true` is STRICTLY PROHIBITED during daytime scanning shifts (08:00–17:00)—pulling 2,000+ slice studies exhausts the PACS association pool (2–5 threads), crashing port 8040 (`ECONNREFUSED`) and blocking Siemens scanner auto-pushes. Daytime harvest MUST strictly filter by modality (`MR`) and keywords (`spine`, `cervical`, `lumbar`). Vitrea (`VITREACONSOLE` at `192.168.0.151:3003`, AET `QRSCP`) serves as secondary LAN ingestion.
 - **Tier 2 (WAN Sync Filter)**: Limited internet upload to VPS/S3 is governed strictly by `syncRules`. Evaluate `matchesSyncRules()` at the study level BEFORE queueing or generating slice tasks. Non-matching studies remain in sandbox without uploading.
-- **Tier 3/4 (VPS Hot-Staging & Polite Archival)**: VPS retains recent cases (today/yesterday) for 2–3 days / 10 GB quota, serving them directly to web viewer (0–1ms). Background archiver paces S3 uploads (250ms delay, 429 backoff) and only prunes studies once synced to S3.
-- Reference: [`docs/architecture/two-tier-pacs-ingestion.md`](docs/architecture/two-tier-pacs-ingestion.md).
+- **Tier 3/4 (VPS Hot-Staging & Polite Archival)**: VPS retains recent cases (today/yesterday) for 2–3 days / 10 GB quota, serving them directly to web viewer (0–1ms). Background archiver paces S3 uploads (250ms delay, 429 backoff) and only prunes studies once synced to S3. Reference: [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md).
 
 ## 14. Modality Separation & Scanner Schedule Invariant
 - **Strict COD Emergency CT Isolation**: Patient names with `COD` (Call On Duty) are strictly emergency CT Brain Plain trauma scans. C-FIND Study root queries omit modality tags `(0008,0060)`—never default them to MR.
@@ -101,6 +100,7 @@ When working on specific features, refer to the authoritative documentation file
 | **HMIS Portal Integration** | [`docs/integrations/hmis-portal.md`](docs/integrations/hmis-portal.md) | Safety locks, Livewire sync, collision release, tracking API, Proceeded Patients |
 | **Cloud Storage & S3 Mirror** | [`docs/architecture/storage-and-cloud.md`](docs/architecture/storage-and-cloud.md) | S3 path-style, Ceph throttling, taxonomy, LRU disk cache, RadiAnt ZIP |
 | **Hospital PACS & Storage Sources** | [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md) | DIMSE C-GET, hospital PACS direct harvester, 5-tier federated aggregator |
+| **Two-Tier PACS & Anti-Choking** | [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md) | Port 8040 anti-choking invariant, daytime focused keywords, Vitrea 192.168.0.151 ingestion, scanner recovery |
 | **Clinic PC Edge Nodes** | [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md) | Reverse-command heartbeat, Windows Session 0 service, SigV4 edge, OTA |
 | **Edge Commands & Diagnostics** | [`docs/architecture/edge-node-remote-commands.md`](docs/architecture/edge-node-remote-commands.md) | Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, multi-node targeting, DIMSE concurrency |
 | **Clinic Gateway Microservice** | [`docs/architecture/clinic-gateway.md`](docs/architecture/clinic-gateway.md) | Standalone edge hub, two-stage PACS/S3 progress ledger, remote exec |

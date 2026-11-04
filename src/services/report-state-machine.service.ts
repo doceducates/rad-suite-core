@@ -85,9 +85,13 @@ export function validateReportTransition(
       return { allowed: true };
     }
     if (currentStatus === 'final' || currentStatus === 'amended') {
+      // Trainees can set local status to preliminary or pending to draft addenda, reviews, or holds
+      if (targetStatus === 'preliminary' || targetStatus === 'pending') {
+        return { allowed: true };
+      }
       return {
         allowed: false,
-        reason: 'Trainees cannot modify finalized or amended reports.',
+        reason: 'Trainees cannot overwrite finalized reports directly. Move to preliminary or pending to draft an addendum or revision.',
       };
     }
     // Trainees (PGR / residents) can transition between scheduled, draft, preliminary, pending, and submitted

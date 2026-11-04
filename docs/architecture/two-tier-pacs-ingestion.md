@@ -35,11 +35,11 @@ flowchart TD
 
 ## 2. Invariants & Rules of Engagement
 
-### Tier 1: Hospital LAN Harvest (`harvestSchedule`)
+### Tier 1: Hospital LAN Harvest (`harvestSchedule`) & PACS Anti-Choking Guard
 - **Zero Internet Traffic**: Operates strictly within the hospital's local network over Gigabit LAN.
-- **Download All Studies (Recommended)**: When `harvestSchedule.bypassKeywords` is `true`, the harvester pulls **every** study of the specified modalities (e.g., all `MR` studies) into `C:\MedicalSandbox\Orthanc`.
-- **Description keywords MUST NOT filter Tier 1**. Keyword filtering belongs strictly to Tier 2.
-- **Local Inventory Catalog**: Every downloaded study is cataloged in `local-inventory.js` and reported in node heartbeats, allowing the radiologist to see the entire hospital case list on the Web UI.
+- **Anti-Choking Invariant**: `harvestSchedule.bypassKeywords = true` is **strictly prohibited during daytime scanning shifts (08:00–17:00)**. Pulling multi-thousand slice contrast exams monopolizes the hospital PACS association pool (limited to 2–5 threads), crashing port 8040 (`ECONNREFUSED`) and blocking incoming Siemens MRI/CT console auto-pushes.
+- **Mandatory Focused Filtering**: Daytime harvest MUST strictly filter by modality (`MR`) and clinical keywords (`spine`, `cervical`, `lumbar`, etc.) so transfers finish in 15–30s without starving modality pushes. Full unthrottled inventory crawls are restricted to off-peak night shifts (>20:00). Reference: [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](hospital-pacs-stability-and-vitrea.md).
+- **Local Inventory Catalog**: Every downloaded study is cataloged in `local-inventory.js` and reported in node heartbeats, allowing the radiologist to see the hospital case list on the Web UI.
 
 ### Tier 2: Selective Edge WAN Upload (`syncRules`)
 - **Bandwidth Conservation**: Governed strictly by `syncRules.allowedModalities` and `syncRules.descriptionKeywords` (e.g., `spine`, `brain`, `mrcp`, `musculoskeletal`).

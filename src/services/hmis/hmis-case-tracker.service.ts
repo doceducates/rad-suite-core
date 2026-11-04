@@ -37,6 +37,7 @@ export async function syncCaseTrackingStatus(
     .select({
       id: studies.id,
       status: studies.status,
+      hmisStatus: studies.hmisStatus,
       mrNumber: patients.mrNumber,
     })
     .from(studies)
@@ -126,6 +127,11 @@ export async function syncCaseTrackingStatus(
     }
   }
 
+  // If study does not exist locally and no records were found on HMIS, return null
+  if (!existingStudy && !isPublished && !isVerified && mappedHmisStatus === 'unknown') {
+    return null;
+  }
+
   // Safety update: Never downgrade an active local 'submitted' or 'draft' case to 'scheduled'
   const updateFields: any = {
     hmisStatus: mappedHmisStatus,
@@ -133,10 +139,17 @@ export async function syncCaseTrackingStatus(
     hmisLastCheckedAt: now,
   };
 
+  // Check if clinician manually overrode status of a published case to preliminary/pending
+  const isUserReviewing =
+    (existingStudy?.status === 'preliminary' || existingStudy?.status === 'pending') &&
+    existingStudy?.hmisStatus === 'published';
+
   if (isPublished) {
-    updateFields.status = 'final';
+    if (!isUserReviewing) {
+      updateFields.status = 'final';
+    }
   } else if (isVerified) {
-    if (existingStudy?.status !== 'final') {
+    if (existingStudy?.status !== 'final' && !isUserReviewing) {
       updateFields.status = 'preliminary';
     }
   }
@@ -146,7 +159,7 @@ export async function syncCaseTrackingStatus(
     .set(updateFields)
     .where(eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()));
 
-  if (isPublished || isVerified) {
+  if ((isPublished || isVerified) && !isUserReviewing) {
     if (existingStudy?.id) {
       await db
         .update(reports)

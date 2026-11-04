@@ -85,8 +85,10 @@ export function useMyCasesStatusTracker({
               const wasUpdated = Boolean(data.updatedCount && data.updatedCount > 0);
               const syncedStudy = data.cases?.[0];
 
-              if (wasUpdated && syncedStudy) {
-                updatedCount += 1;
+              if (syncedStudy) {
+                if (wasUpdated || syncedStudy.isUpdated) {
+                  updatedCount += 1;
+                }
                 // Instant optimistic live update for this case in the table!
                 setCases((prev) =>
                   prev.map((c) =>

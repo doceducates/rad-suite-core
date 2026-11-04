@@ -59,6 +59,19 @@ describe('Report State Machine & Clinical Workflow', () => {
     expect(validateReportTransition('amended', 'preliminary', 'consultant').allowed).toBe(true);
   });
 
+  it('should allow PGR/resident to move finalized report to preliminary or pending for revision/addendum', () => {
+    expect(validateReportTransition('final', 'preliminary', 'resident').allowed).toBe(true);
+    expect(validateReportTransition('final', 'pending', 'resident').allowed).toBe(true);
+    expect(validateReportTransition('final', 'preliminary', 'pgr').allowed).toBe(true);
+    expect(validateReportTransition('final', 'pending', 'pgr').allowed).toBe(true);
+  });
+
+  it('should block PGR from moving finalized report to draft directly', () => {
+    const result = validateReportTransition('final', 'draft', 'resident');
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toContain('Trainees cannot overwrite finalized reports directly');
+  });
+
   it('should allow Admin universal authority to transition across any report status', () => {
     expect(validateReportTransition('final', 'draft', 'admin').allowed).toBe(true);
     expect(validateReportTransition('final', 'final', 'admin').allowed).toBe(true);

@@ -3,8 +3,9 @@
 // Layer 4 (Presentation): Unified Worklist Status & Clinical Lifecycle Cell
 // Strict File Size Invariant: Target < 250 lines, max 350 lines
 
-import React from 'react';
+import React, { useState } from 'react';
 import { WorklistStatusActionMenu } from './worklist-status-action-menu';
+import { WorklistStatusConflictModal } from './worklist-status-conflict-modal';
 import { WorklistPendingBadge } from './worklist-badges';
 import { UserMinus, FileText, ExternalLink } from 'lucide-react';
 import type { PacsStudyResult } from '@/types/pacs';
@@ -52,6 +53,45 @@ export function WorklistLifecycleCell({
     ? Buffer.from(study.hmisInvestigationId).toString('base64')
     : null;
 
+  // Conflict Resolution State
+  const [conflictTarget, setConflictTarget] = useState<string | null>(null);
+
+  const handleStatusSelect = (next: string) => {
+    const isHmisPublished = study.hmisStatus === 'published';
+    const isTargetNonFinal = next !== 'final' && next !== 'amended';
+
+    // Conflict 1: Case is Published on HMIS portal, but user is changing local status to Prelim/Pending/etc.
+    if (isHmisPublished && isTargetNonFinal) {
+      setConflictTarget(next);
+      return;
+    }
+
+    // Conflict 2: Case is NOT published on HMIS, but user is selecting Published / Final
+    if (!isHmisPublished && next === 'final' && currentStatus !== 'final') {
+      setConflictTarget(next);
+      return;
+    }
+
+    // No conflict: proceed directly
+    if (next === 'pending' && onOpenPendingModal) {
+      onOpenPendingModal(study);
+    } else if (onStatusChange) {
+      onStatusChange(study.reportId, study.studyId, next, study.accessionNumber);
+    }
+  };
+
+  const handleConfirmConflict = () => {
+    if (!conflictTarget) return;
+    const target = conflictTarget;
+    setConflictTarget(null);
+
+    if (target === 'pending' && onOpenPendingModal) {
+      onOpenPendingModal(study);
+    } else if (onStatusChange) {
+      onStatusChange(study.reportId, study.studyId, target, study.accessionNumber);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-1 items-start min-w-[150px]" onClick={(e) => e.stopPropagation()}>
       {/* 1. Primary Reporting Lifecycle Action / Badge */}
@@ -61,13 +101,7 @@ export function WorklistLifecycleCell({
             value={currentStatus}
             disabled={updatingStatus}
             triggerMode="badge"
-            onChange={(next) => {
-              if (next === 'pending' && onOpenPendingModal) {
-                onOpenPendingModal(study);
-              } else if (onStatusChange) {
-                onStatusChange(study.reportId, study.studyId, next, study.accessionNumber);
-              }
-            }}
+            onChange={handleStatusSelect}
           />
         ) : (
           <span className="px-2 py-0.5 rounded border font-semibold text-[11px] bg-surface-container text-secondary">
@@ -167,6 +201,17 @@ export function WorklistLifecycleCell({
           <span className="text-secondary/50">Unclaimed</span>
         )}
       </div>
+
+      {/* 3. Status Conflict Resolution Dialog */}
+      {conflictTarget && (
+        <WorklistStatusConflictModal
+          isOpen={Boolean(conflictTarget)}
+          onClose={() => setConflictTarget(null)}
+          study={study}
+          targetStatus={conflictTarget}
+          onConfirm={handleConfirmConflict}
+        />
+      )}
     </div>
   );
 }
