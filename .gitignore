@@ -85,7 +85,8 @@ scratch/
 
 # Proprietary / Enterprise Plugins & Gateway
 hmis-gateway/
-scripts/clinic-host/
+scripts/clinic-host/*.exe
+scripts/clinic-host/data/
 plugins/*
 !plugins/.gitkeep
 test-plugins-sandbox/

@@ -1,0 +1,88 @@
+{
+  "nodeId": "auto",
+  "name": "auto",
+  "primaryHostname": "",
+  "radSuiteUrl": "https://radiology.sehatai.org",
+  "clinicNodeToken": "clinic-secret-token",
+  "orthancHttpPort": 18042,
+  "pacs": {
+    "host": "172.29.43.250",
+    "port": 8040
+  },
+  "s3": {
+    "endpoint": "https://s3.sehatai.org",
+    "region": "us-east-1",
+    "bucket": "rad-suite",
+    "accessKeyId": "YOUR_S3_ACCESS_KEY_ID",
+    "secretAccessKey": "YOUR_S3_SECRET_ACCESS_KEY"
+  },
+  "backupS3": [],
+  "mirrorS3": false,
+  "isPrimaryHarvester": true,
+  "syncRules": {
+    "allowedModalities": [
+      "MR"
+    ],
+    "descriptionKeywords": [
+      "brain",
+      "head",
+      "spine",
+      "cervical",
+      "dorsal",
+      "thoracic",
+      "lumbar",
+      "lumbosacral",
+      "ls",
+      "lss",
+      "cs",
+      "css",
+      "ds",
+      "dss",
+      "dl",
+      "pelvis",
+      "knee",
+      "mri",
+      "mr"
+    ],
+    "bypassKeywords": false,
+    "syncMode": "auto_filtered"
+  },
+  "harvestSchedule": {
+    "enabled": true,
+    "intervalMinutes": 15,
+    "concurrency": 1,
+    "modalities": [
+      "MR"
+    ],
+    "scope": "today",
+    "bypassKeywords": false
+  },
+  "syncPaused": false,
+  "syncSchedule": {
+    "enabled": false,
+    "startHour": 20,
+    "endHour": 8,
+    "allowWeekends": true
+  },
+  "compression": {
+    "enabled": true,
+    "method": "deflate"
+  },
+  "peerCooperation": {
+    "heartbeatExpirySeconds": 30,
+    "claimTTLSeconds": 300,
+    "enabled": true
+  },
+  "stallWatchdog": {
+    "softRestartMinutes": 20,
+    "autoRebootMinutes": 40,
+    "maxRebootsPerDay": 2,
+    "enabled": true
+  },
+  "maxStorageSizeGb": 100,
+  "autoRetention": {
+    "enabled": false,
+    "ageDays": 3
+  },
+  "heartbeatIntervalMs": 5000
+}

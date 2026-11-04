@@ -1,0 +1,275 @@
+# Automated Silent Deployment & Sandbox Installer for Clinic Windows PC
+# Run as Administrator via install.bat
+
+[CmdletBinding()]
+param(
+  [string]$BaseDir = "C:\MedicalSandbox",
+  [string]$RadSuiteUrl = "https://radiology.sehatai.org",
+  [string]$ClinicToken = "clinic-secret-token"
+)
+
+Write-Host "==========================================================" -ForegroundColor Cyan
+Write-Host " RAD SUITE CLINIC EDGE NODE - ZERO-DEPENDENCY INSTALLER  " -ForegroundColor Cyan
+Write-Host "==========================================================" -ForegroundColor Cyan
+
+# 1. Administrator check
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+  Write-Error "Please run this installer as Administrator."
+  exit 1
+}
+
+# 2. Directory Layout
+Write-Host "[+] Initializing folder structure at $BaseDir..." -ForegroundColor Green
+$folders = @(
+  "$BaseDir\bin",
+  "$BaseDir\Orthanc",
+  "$BaseDir\Orthanc\Storage",
+  "$BaseDir\Orthanc\Index",
+  "$BaseDir\Scripts",
+  "$BaseDir\Logs",
+  "$BaseDir\config"
+)
+foreach ($f in $folders) {
+  if (-not (Test-Path $f)) {
+    New-Item -ItemType Directory -Path $f -Force | Out-Null
+  }
+}
+
+# 3. Source directory resolution
+$sourceDir = $PSScriptRoot
+if (-not $sourceDir) {
+  $sourceDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
+}
+if (-not $sourceDir) {
+  $sourceDir = (Get-Location).Path
+}
+
+# 4. Copy Component Files
+Write-Host "[+] Deploying scripts and configurations from $sourceDir..." -ForegroundColor Green
+
+if (Test-Path "$sourceDir\orthanc.json") {
+  Copy-Item "$sourceDir\orthanc.json" "$BaseDir\Orthanc\orthanc.json" -Force
+}
+# 4b. Deploy All Edge Scripts and Configurations Atomically
+Get-ChildItem -Path $sourceDir -Filter "*.js" | ForEach-Object { Copy-Item $_.FullName "$BaseDir\Scripts\" -Force }
+Get-ChildItem -Path $sourceDir -Filter "*.lua" | ForEach-Object { Copy-Item $_.FullName "$BaseDir\Scripts\" -Force }
+Get-ChildItem -Path $sourceDir -Filter "*.json" | ForEach-Object {
+  if ($_.Name -ne "orthanc.json") {
+    Copy-Item $_.FullName "$BaseDir\Scripts\" -Force
+    Copy-Item $_.FullName "$BaseDir\config\" -Force
+  }
+}
+if (Test-Path "$sourceDir\clinic-agent.js") {
+  Copy-Item "$sourceDir\clinic-agent.js" "$BaseDir\Scripts\clinic-agent.js.bak" -Force
+}
+
+# 4c. Auto-Configure Unique Node Identity from Host Machine
+$cfgFile = "$BaseDir\Scripts\agent-config.json"
+$cfgBkp = "$BaseDir\config\agent-config.json"
+if (Test-Path $cfgFile) {
+  try {
+    $cfg = Get-Content -Path $cfgFile -Raw | ConvertFrom-Json
+    $comp = $env:COMPUTERNAME
+    if (-not $comp) { $comp = (hostname) }
+    $comp = $comp.Trim()
+    $cleanHost = $comp.ToLower() -replace '[^a-z0-9_-]', '-'
+    $genId = "node-$cleanHost"
+
+    if (-not $cfg.nodeId -or $cfg.nodeId -eq "auto" -or $cfg.nodeId -eq "clinic-pc-primary" -or $cfg.nodeId -eq "node-malik") {
+      $cfg.nodeId = $genId
+    }
+    if (-not $cfg.name -or $cfg.name -eq "auto" -or $cfg.name -eq "Primary Workstation") {
+      $cfg.name = $comp
+    }
+    $cfg.primaryHostname = $comp
+    $updatedJson = $cfg | ConvertTo-Json -Depth 10
+    Set-Content -Path $cfgFile -Value $updatedJson -Force
+    Set-Content -Path $cfgBkp -Value $updatedJson -Force
+    Write-Host "[+] Configured Edge Identity: $($cfg.nodeId) ($($cfg.name))" -ForegroundColor Cyan
+  } catch {
+    Write-Warning "Auto identity setup skipped: $_"
+  }
+}
+
+# 5. Bootstrap Portable Node.js (Zero Dev Tools Required)
+$nodeExe = "$BaseDir\bin\node.exe"
+if (-not (Test-Path $nodeExe)) {
+  $cmdNode = Get-Command node.exe -ErrorAction SilentlyContinue
+  $sysNode = if ($cmdNode) { $cmdNode.Source } else { $null }
+  if ($sysNode) {
+    Write-Host "[+] System Node.js detected at: $sysNode" -ForegroundColor Green
+    Copy-Item $sysNode $nodeExe -Force
+  } else {
+    Write-Host "[*] No Node.js found on system. Downloading portable standalone binary..." -ForegroundColor Yellow
+    $nodeUrl = "https://nodejs.org/dist/v20.18.0/win-x64/node.exe"
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+      Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeExe -UseBasicParsing -TimeoutSec 120
+      Write-Host "[+] Portable Node.js bootstrapped to $nodeExe" -ForegroundColor Green
+    } catch {
+      Write-Warning "Could not download Node.js automatically: $_. Please ensure internet access is active."
+    }
+  }
+}
+
+# 6. Bootstrap NSSM (Non-Sucking Service Manager for Session 0 Service)
+$nssmExe = "$BaseDir\bin\nssm.exe"
+if (-not (Test-Path $nssmExe)) {
+  $localNssm = "$sourceDir\nssm.exe"
+  if (Test-Path $localNssm) {
+    Copy-Item $localNssm $nssmExe -Force
+  } else {
+    Write-Host "[*] Downloading lightweight service manager (NSSM)..." -ForegroundColor Yellow
+    try {
+      $nssmZip = "$BaseDir\bin\nssm.zip"
+      $nssmUrl = "https://nssm.cc/release/nssm-2.24.zip"
+      Invoke-WebRequest -Uri $nssmUrl -OutFile $nssmZip -UseBasicParsing -TimeoutSec 60
+      Expand-Archive -Path $nssmZip -DestinationPath "$BaseDir\bin\nssm_temp" -Force
+      Copy-Item "$BaseDir\bin\nssm_temp\nssm-2.24\win64\nssm.exe" $nssmExe -Force
+      Remove-Item "$BaseDir\bin\nssm_temp" -Recurse -Force -ErrorAction SilentlyContinue
+      Remove-Item $nssmZip -Force -ErrorAction SilentlyContinue
+      Write-Host "[+] NSSM bootstrapped to $nssmExe" -ForegroundColor Green
+    } catch {
+      Write-Warning "Could not download NSSM automatically. Falling back to native Windows sc.exe"
+    }
+  }
+}
+
+# 7. Configure Windows Firewall for Inbound DICOM Port 11115 (Non-conflicting with RadiAnt on 11112)
+Write-Host "[+] Configuring Windows Firewall for Port 11115..." -ForegroundColor Green
+try {
+  $existingRule = Get-NetFirewallRule -DisplayName "RadSuite DICOM Edge (11115)" -ErrorAction SilentlyContinue
+  if (-not $existingRule) {
+    New-NetFirewallRule -DisplayName "RadSuite DICOM Edge (11115)" `
+      -Direction Inbound `
+      -LocalPort 11115 `
+      -Protocol TCP `
+      -Action Allow `
+      -Description "Allows incoming DICOM C-STORE scans from MRI Console to Rad Suite Edge" | Out-Null
+    Write-Host "[+] Firewall port 11115 opened successfully." -ForegroundColor Green
+  }
+} catch {
+  Write-Warning "Firewall rule skipped: $_"
+}
+
+# 8. Register and Start RadSuiteEdgeAgent & RadSuiteWatchdog (Session 0 - Invisible & Immortal)
+Write-Host "[+] Registering RadSuiteEdgeAgent & RadSuiteWatchdog as Windows Services..." -ForegroundColor Green
+sc.exe stop RadSuiteEdgeAgent 2>$null | Out-Null
+sc.exe stop RadSuiteWatchdog 2>$null | Out-Null
+if (Test-Path $nssmExe) {
+  & $nssmExe stop RadSuiteEdgeAgent 2>$null | Out-Null
+  & $nssmExe stop RadSuiteWatchdog 2>$null | Out-Null
+}
+sc.exe delete RadSuiteEdgeAgent 2>$null | Out-Null
+sc.exe delete RadSuiteWatchdog 2>$null | Out-Null
+if (Test-Path $nssmExe) {
+  & $nssmExe remove RadSuiteEdgeAgent confirm 2>$null | Out-Null
+  & $nssmExe remove RadSuiteWatchdog confirm 2>$null | Out-Null
+}
+Start-Sleep -Seconds 1
+
+if (Test-Path $nssmExe) {
+  & $nssmExe install RadSuiteEdgeAgent "$nodeExe" "$BaseDir\Scripts\clinic-agent.js"
+  & $nssmExe set RadSuiteEdgeAgent AppDirectory "$BaseDir\Scripts"
+  & $nssmExe set RadSuiteEdgeAgent AppStdout "$BaseDir\Logs\agent.log"
+  & $nssmExe set RadSuiteEdgeAgent AppStderr "$BaseDir\Logs\agent.err.log"
+  & $nssmExe set RadSuiteEdgeAgent AppRotateFiles 1
+  & $nssmExe set RadSuiteEdgeAgent AppRotateBytes 5242880
+  & $nssmExe set RadSuiteEdgeAgent AppKillProcessTree 0
+  & $nssmExe set RadSuiteEdgeAgent AppExit Default Restart
+  & $nssmExe set RadSuiteEdgeAgent AppRestartDelay 2000
+  & $nssmExe set RadSuiteEdgeAgent Start SERVICE_AUTO_START
+  & $nssmExe start RadSuiteEdgeAgent
+
+  if (Test-Path "$BaseDir\Scripts\clinic-watchdog.js") {
+    & $nssmExe install RadSuiteWatchdog "$nodeExe" "$BaseDir\Scripts\clinic-watchdog.js"
+    & $nssmExe set RadSuiteWatchdog AppDirectory "$BaseDir\Scripts"
+    & $nssmExe set RadSuiteWatchdog AppStdout "$BaseDir\Logs\watchdog.log"
+    & $nssmExe set RadSuiteWatchdog AppStderr "$BaseDir\Logs\watchdog.err.log"
+    & $nssmExe set RadSuiteWatchdog AppKillProcessTree 0
+    & $nssmExe set RadSuiteWatchdog AppExit Default Restart
+    & $nssmExe set RadSuiteWatchdog AppRestartDelay 2000
+    & $nssmExe set RadSuiteWatchdog Start SERVICE_AUTO_START
+    & $nssmExe start RadSuiteWatchdog
+  }
+} else {
+  cmd /c "sc create RadSuiteEdgeAgent binPath= ""$nodeExe $BaseDir\Scripts\clinic-agent.js"" start= auto DisplayName= ""Rad Suite Edge Agent"""
+  cmd /c "sc failure RadSuiteEdgeAgent reset= 86400 actions= restart/5000/restart/10000/restart/60000"
+  cmd /c "sc start RadSuiteEdgeAgent"
+}
+
+# Register OS-Level Scheduled Task Lifeline (Every 1 Minute as SYSTEM)
+cmd /c "schtasks /Create /SC MINUTE /MO 1 /RU SYSTEM /TN ""RadSuite_Immortal_Lifeline"" /TR ""cmd.exe /c sc start RadSuiteWatchdog & sc start RadSuiteEdgeAgent & sc start Orthanc"" /F" 2>$null | Out-Null
+
+# 9. Register Orthanc Service if Orthanc.exe exists in folder
+$orthancExe = "$BaseDir\Orthanc\Orthanc.exe"
+if (-not (Test-Path $orthancExe)) {
+  if (Test-Path "$sourceDir\Orthanc.exe") {
+    Write-Host "[+] Deploying Orthanc binary from installation bundle..." -ForegroundColor Green
+    Copy-Item "$sourceDir\Orthanc.exe" $orthancExe -Force
+  } elseif (Test-Path "C:\Program Files\Orthanc Server\Orthanc.exe") {
+    Write-Host "[+] Found installed Orthanc in Program Files. Linking binary..." -ForegroundColor Green
+    Copy-Item "C:\Program Files\Orthanc Server\Orthanc.exe" $orthancExe -Force
+  }
+}
+
+if (Test-Path $orthancExe) {
+  Write-Host "[+] Registering Orthanc DICOM Engine as Windows Service..." -ForegroundColor Green
+  sc.exe stop Orthanc 2>$null | Out-Null
+  if (Test-Path $nssmExe) {
+    & $nssmExe stop Orthanc 2>$null | Out-Null
+  }
+  sc.exe delete Orthanc 2>$null | Out-Null
+  if (Test-Path $nssmExe) {
+    & $nssmExe remove Orthanc confirm 2>$null | Out-Null
+  }
+  Start-Sleep -Seconds 1
+
+  if (Test-Path $nssmExe) {
+    & $nssmExe install Orthanc "$orthancExe" "$BaseDir\Orthanc\orthanc.json"
+    & $nssmExe set Orthanc AppDirectory "$BaseDir\Orthanc"
+    & $nssmExe set Orthanc AppStdout "$BaseDir\Logs\orthanc.log"
+    & $nssmExe set Orthanc AppStderr "$BaseDir\Logs\orthanc.err.log"
+    & $nssmExe set Orthanc Start SERVICE_AUTO_START
+    & $nssmExe start Orthanc
+  } else {
+    cmd /c "sc create Orthanc binPath= ""$orthancExe $BaseDir\Orthanc\orthanc.json"" start= auto DisplayName= ""Orthanc DICOM Server"""
+    cmd /c "sc failure Orthanc reset= 86400 actions= restart/5000/restart/10000/restart/60000"
+    cmd /c "sc start Orthanc"
+  }
+} else {
+  Write-Warning "Orthanc.exe not found. Please install Orthanc or place Orthanc.exe in the installation folder."
+}
+
+# 10. Configure Dual-NIC Traffic & Air-Gap Routing
+if (Test-Path "$sourceDir\setup-network-isolation.ps1") {
+  Write-Host "[+] Configuring Dual-NIC adapter priorities and Hospital PACS static routes..." -ForegroundColor Green
+  & "$sourceDir\setup-network-isolation.ps1"
+}
+
+# 11. Configure 24/7 Always-On Server Power Policy (Disable Sleep & Hibernation)
+Write-Host "[+] Configuring 24/7 Always-On Server Power Policy..." -ForegroundColor Green
+try {
+  powercfg /change standby-timeout-ac 0 2>$null | Out-Null
+  powercfg /change hibernate-timeout-ac 0 2>$null | Out-Null
+  powercfg -h off 2>$null | Out-Null
+  powercfg /change monitor-timeout-ac 15 2>$null | Out-Null
+  Get-NetAdapter -ErrorAction SilentlyContinue | ForEach-Object {
+    Disable-NetAdapterPowerManagement -Name $_.Name -ErrorAction SilentlyContinue
+  }
+  Write-Host "[+] 24/7 Always-On power profile applied (Sleep/Hibernate permanently disabled)." -ForegroundColor Green
+} catch {
+  Write-Warning "Power profile optimization skipped: $_"
+}
+
+Write-Host "==========================================================" -ForegroundColor Green
+Write-Host " DEPLOYMENT SUCCESSFUL!                                   " -ForegroundColor Green
+Write-Host " Status: Services running silently in Windows Session 0.   " -ForegroundColor White
+Write-Host " Survives reboots: YES (Automatic Service Startup)        " -ForegroundColor White
+Write-Host " Zero Popups: YES (Runs isolated in Session 0)             " -ForegroundColor White
+Write-Host " Logs: $BaseDir\Logs\agent.log                            " -ForegroundColor White
+Write-Host "==========================================================" -ForegroundColor Green
+Write-Host ""
+Write-Host "Press Enter to finish setup..." -ForegroundColor Gray
+Read-Host

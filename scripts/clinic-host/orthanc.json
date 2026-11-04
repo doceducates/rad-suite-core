@@ -1,0 +1,43 @@
+{
+  "Name": "Clinic_PACS_Node",
+  "StorageDirectory": "C:\\MedicalSandbox\\Orthanc\\Storage",
+  "IndexDirectory": "C:\\MedicalSandbox\\Orthanc\\Index",
+  "StorageCompression": true,
+  "DeflatedTransferSyntaxAccepted": true,
+  "DeflatedTransferSyntaxProposed": true,
+  "MaximumStorageSize": 100000,
+  "MaximumPatientCount": 2000,
+
+  "DicomPort": 11115,
+  "DicomAet": "RADIANT",
+  "DicomCheckCalledAet": false,
+
+  "HttpPort": 18042,
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+
+  "DicomDefaultRetrieveMethod": "C-GET",
+
+  "DicomModalities": {
+    "HMIS_PACS": {
+      "AET": "HMIS_PACS",
+      "Host": "172.29.43.250",
+      "Port": 8040,
+      "Manufacturer": "Generic",
+      "AllowCGet": true,
+      "AllowCMove": false,
+      "AllowCStore": true,
+      "AllowCFind": true,
+      "RetrieveMethod": "C-GET"
+    }
+  },
+
+  "DicomModalitiesInDatabase": false,
+  "LuaScripts": [
+    "C:\\MedicalSandbox\\Scripts\\orthanc_sync.lua"
+  ],
+
+  "ConcurrentJobs": 4,
+  "DicomScpTimeout": 60,
+  "StrictStoreScp": false
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "accession": "192609005769",
+    "patientName": "AHMAD AYAZ",
+    "patientId": "19202652134763",
+    "studyUid": "1.2.392.200036.9116.4.2.9652.1961.20260930171056631.6.185",
+    "modality": "MR",
+    "studyDate": "20260930",
+    "sliceCount": 5,
+    "time": "2026-10-05T06:37:54.387Z",
+    "status": "synced"
+  },
+  {
+    "accession": "192609005763",
+    "patientName": "ASGHRI",
+    "patientId": "19202650390576",
+    "studyUid": "1.2.392.200036.9116.4.2.9652.1467.20260930165055842.2.172",
+    "modality": "MR",
+    "studyDate": "20260930",
+    "sliceCount": 2,
+    "time": "2026-10-05T05:37:55.467Z",
+    "status": "synced"
+  },
+  {
+    "accession": "192609005798",
+    "patientName": "ALTAJAR",
+    "patientId": "19202653374198",
+    "studyUid": "1.2.392.200036.9116.4.2.9652.1467.20260930190542235.2.234",
+    "modality": "MR",
+    "studyDate": "20261001",
+    "sliceCount": 9,
+    "time": "2026-10-05T05:10:16.287Z",
+    "status": "synced"
+  }
+]
