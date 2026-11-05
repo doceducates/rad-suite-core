@@ -52,7 +52,7 @@ flowchart TD
 - **Mandatory Hot Staging Extraction Invariant**:
   - Web browser diagnostic viewers (Cornerstone3D/OHIF) fetch images **slice-by-slice** on demand (`GET /api/cases/slice?caseId=...&series=1&index=42`).
   - Storing extracted slices at `/storage/hot-cases/<accession>/series-<sNum>/slice-<idx>.dcm` allows serving individual slices in **< 1ms** directly from NVMe SSD with zero CPU unzip overhead.
-  - For desktop reporting in RadiAnt, `/api/cases/<accession>/download-dicom` dynamically streams the whole study as a clean `.zip` in 1 click.
+  - For desktop reporting in RadiAnt, both `/api/cases/<accession>/download-dicom` and `/api/pacs/download` dynamically package the study into a clean `.zip` archive using unified multi-tier resolution (VPS hot-staging SSD $\rightarrow$ local workstation disk $\rightarrow$ S3 cloud storage), allowing instant 1-click downloads for freshly harvested studies without waiting for S3 sync.
 - **Series-Level ZIP Streaming Pipeline**:
   - Rather than uploading individual DICOM slices over high-latency WAN (which suffered from 200–300ms TLS handshakes per slice), Orthanc series archives are streamed directly as consolidated ZIP bundles via `/api/clinic-node/stage-series-zip`.
   - Reduces HTTP round-trips by >99% and boosts edge-to-VPS upload speeds from ~60 KB/s to full line speed (>5 MB/s).
