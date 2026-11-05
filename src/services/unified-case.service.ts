@@ -93,11 +93,8 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
   // Index local PACS DICOM cases by accession number for O(1) matching
   const localCasesMap = new Map<string, LocalCaseStudy>();
   try {
-    const local = getLocalCases();
-    for (const c of local) {
-      if (c.accessionNumber) {
-        localCasesMap.set(c.accessionNumber.toLowerCase(), c);
-      }
+    for (const c of getLocalCases()) {
+      if (c.accessionNumber) localCasesMap.set(c.accessionNumber.toLowerCase(), c);
     }
   } catch {}
 
@@ -197,8 +194,10 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
         examId: undefined,
         modality: s.modality || (pacsMatch ? 'MR' : 'CT'),
         studyDescription: s.scanType || (s as any).hmisCpt || 'Diagnostic Exam',
-        studyDate: s.scheduledAt ? safeIsoString(s.scheduledAt) : new Date().toISOString(),
-        studyTime: s.scheduledAt ? parseDateSafely(s.scheduledAt).toTimeString().slice(0, 8) : undefined,
+        studyDate: s.scheduledAt && s.scheduledAt !== '0'
+          ? safeIsoString(s.scheduledAt)
+          : (s.claimedAt ? safeIsoString(s.claimedAt) : (s.createdAt ? safeIsoString(s.createdAt) : '')),
+        studyTime: s.scheduledAt && s.scheduledAt !== '0' ? parseDateSafely(s.scheduledAt).toTimeString().slice(0, 8) : undefined,
         numSeries: localMatch ? localMatch.series.length : (pacsMatch?.numSeries || 0),
         numInstances: localMatch ? localMatch.numInstances : (pacsMatch?.numInstances || 0),
         pacsServerAe: localMatch ? 'LOCAL_ARCHIVE' : (isS3Ready ? 'S3_STORAGE' : 'HMIS_GATEWAY'),
@@ -304,23 +303,22 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
   };
 
   // Filter cases
-  const filtered = allCases.filter(
-    (c) =>
-      matchesModality(c.modality, filter.modality) &&
-      matchesDate(c.studyDate, filter, c.claimedAt) &&
-      matchesText(c, filter.query || filter.patientName || filter.accessionNumber || filter.patientMrn) &&
-      matchesStatus(c, filter.status) &&
-      matchesPriority(c, filter.priority) &&
-      matchesBodyPart(c, filter.bodyPart) &&
-      matchesGender(c, filter.gender) &&
-      matchesCritical(c, filter.criticalOnly) &&
-      matchesAssigned(c, filter.assignedTo, filter.currentUserId) &&
-      matchesDepartment(c.department, filter.department) &&
-      matchesHmisOnly(c, filter.hmisOnly) &&
-      matchesFilmCharges(c, filter.hideFilmCharges, isSearchActive) &&
-      matchesImagesReady(c, (filter as any).imagesReadyOnly) &&
-      (!(filter as any).room || ((c as any).room || '').toLowerCase().includes(String((filter as any).room).toLowerCase())) &&
-      (!(filter as any).cpt || ((c as any).hmisCpt || c.studyDescription || '').toLowerCase().includes(String((filter as any).cpt).toLowerCase()))
+  const filtered = allCases.filter((c) =>
+    matchesModality(c.modality, filter.modality) &&
+    matchesDate(c.studyDate, filter, c.claimedAt) &&
+    matchesText(c, filter.query || filter.patientName || filter.accessionNumber || filter.patientMrn) &&
+    matchesStatus(c, filter.status) &&
+    matchesPriority(c, filter.priority) &&
+    matchesBodyPart(c, filter.bodyPart) &&
+    matchesGender(c, filter.gender) &&
+    matchesCritical(c, filter.criticalOnly) &&
+    matchesAssigned(c, filter.assignedTo, filter.currentUserId) &&
+    matchesDepartment(c.department, filter.department) &&
+    matchesHmisOnly(c, filter.hmisOnly) &&
+    matchesFilmCharges(c, filter.hideFilmCharges, isSearchActive) &&
+    matchesImagesReady(c, (filter as any).imagesReadyOnly) &&
+    (!(filter as any).room || ((c as any).room || '').toLowerCase().includes(String((filter as any).room).toLowerCase())) &&
+    (!(filter as any).cpt || ((c as any).hmisCpt || c.studyDescription || '').toLowerCase().includes(String((filter as any).cpt).toLowerCase()))
   );
 
   const isPersonalQueue = isPersonalQueueFilter(filter);

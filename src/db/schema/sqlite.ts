@@ -1,7 +1,19 @@
 import { sqliteTable, text, integer, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+export const tenants = sqliteTable('tenants', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  code: text('code').notNull().unique(),
+  subdomain: text('subdomain'),
+  status: text('status').notNull().default('active'),
+  settingsJson: text('settings_json'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
@@ -74,6 +86,7 @@ export const sessions = sqliteTable('sessions', {
 
 export const patients = sqliteTable('patients', {
   id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   mrNumber: text('mr_number').notNull().unique(),
   fullName: text('full_name').notNull(),
   dob: text('dob').notNull(),
@@ -90,6 +103,7 @@ export const patients = sqliteTable('patients', {
 
 export const studies = sqliteTable('studies', {
   id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   patientId: text('patient_id').notNull().references(() => patients.id, { onDelete: 'cascade' }),
   accessionNumber: text('accession_number').notNull().unique(),
   modality: text('modality').notNull(),
@@ -118,6 +132,7 @@ export const studies = sqliteTable('studies', {
 
 export const reports = sqliteTable('reports', {
   id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   studyId: text('study_id').notNull().references(() => studies.id, { onDelete: 'cascade' }),
   status: text('status').notNull().default('draft'),
   clinicalHistory: text('clinical_history'),

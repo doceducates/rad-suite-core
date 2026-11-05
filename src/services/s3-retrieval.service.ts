@@ -15,6 +15,7 @@ export interface S3SeriesInfo {
 export interface S3StudyRetrievalOptions {
   modality?: string;
   studyInstanceUid?: string;
+  keyPrefix?: string;
 }
 
 const CACHE_DIR = path.join(process.cwd(), 'storage', 'cache', 's3');
@@ -66,21 +67,14 @@ export async function getS3StudyKeys(
   let continuationToken: string | undefined = undefined;
   const matchedKeys: string[] = [];
   let pageCount = 0;
-  const maxPages = 20;
+  const maxPages = options?.keyPrefix ? 3 : 5;
+  const prefix = options?.keyPrefix || 'dicom/';
 
   try {
     do {
-      if (++pageCount > maxPages) {
-        console.warn('[S3_RETRIEVAL_KEYS_WARN] Max pagination limit reached:', maxPages);
-        break;
-      }
-      const queryParams: Record<string, string> = {
-        'list-type': '2',
-        prefix: 'dicom/',
-      };
-      if (continuationToken) {
-        queryParams['continuation-token'] = continuationToken;
-      }
+      if (++pageCount > maxPages) break;
+      const queryParams: Record<string, string> = { 'list-type': '2', prefix };
+      if (continuationToken) queryParams['continuation-token'] = continuationToken;
 
       const listUrl = buildS3Url(creds, '', queryParams);
       let headers: Record<string, string> = {};
@@ -88,7 +82,7 @@ export async function getS3StudyKeys(
         headers = getSigV4Headers('GET', listUrl, creds.region, creds.accessKeyId, creds.secretAccessKey);
       }
 
-      const res = await s3HttpGet(listUrl, headers, 2500);
+      const res = await s3HttpGet(listUrl, headers, 1500);
       if (!res.ok) {
         s3KeysCache.set(cacheKey, { keys: [], expires: Date.now() + 300 * 1000 });
         break;

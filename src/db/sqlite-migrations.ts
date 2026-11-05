@@ -20,6 +20,9 @@ export function runSqliteMigrations(sqlite: any): void {
       if (!auditCols.includes('timestamp')) {
         sqlite.exec('ALTER TABLE audit_log ADD COLUMN timestamp TEXT;');
       }
+      if (!auditCols.includes('tenant_id')) {
+        sqlite.exec('ALTER TABLE audit_log ADD COLUMN tenant_id TEXT DEFAULT "tnt_lgh";');
+      }
     }
 
     const patientCols = sqlite.prepare('PRAGMA table_info(patients)').all().map((c: any) => c.name);
@@ -30,6 +33,7 @@ export function runSqliteMigrations(sqlite: any): void {
       addPatientCol('cnic', 'TEXT DEFAULT ""');
       addPatientCol('guardian_name', 'TEXT DEFAULT ""');
       addPatientCol('clinical_notes', 'TEXT DEFAULT ""');
+      addPatientCol('tenant_id', 'TEXT NOT NULL DEFAULT "tnt_lgh"');
       addPatientCol('updated_at', 'TEXT');
       sqlite.exec("UPDATE patients SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = '';");
     }
@@ -40,6 +44,7 @@ export function runSqliteMigrations(sqlite: any): void {
         if (!reportCols.includes(name)) sqlite.exec(`ALTER TABLE reports ADD COLUMN ${name} ${def};`);
       };
       addReportCol('patient_id', 'TEXT');
+      addReportCol('tenant_id', 'TEXT NOT NULL DEFAULT "tnt_lgh"');
       addReportCol('recommendation', 'TEXT');
       addReportCol('content_json', 'TEXT');
       addReportCol('pending_reason', 'TEXT');
@@ -65,6 +70,7 @@ export function runSqliteMigrations(sqlite: any): void {
         if (!studyCols.includes(name)) sqlite.exec(`ALTER TABLE studies ADD COLUMN ${name} ${def};`);
       };
       addStudyCol('assigned_radiologist_id', 'TEXT');
+      addStudyCol('tenant_id', 'TEXT NOT NULL DEFAULT "tnt_lgh"');
       addStudyCol('claimed_at', 'TEXT');
       addStudyCol('hmis_status', 'TEXT DEFAULT "unknown"');
       addStudyCol('hmis_last_checked_at', 'TEXT');
@@ -115,6 +121,7 @@ export function runSqliteMigrations(sqlite: any): void {
       addUserCol('allowed_storage_sources', "TEXT DEFAULT '[\"local\",\"gdrive\"]'");
       addUserCol('invite_code_used', 'TEXT');
       addUserCol('invited_by', 'TEXT');
+      addUserCol('tenant_id', 'TEXT NOT NULL DEFAULT "tnt_lgh"');
       addUserCol('activated_at', 'TEXT');
       try {
         sqlite.exec("UPDATE users SET status = 'active' WHERE status IS NULL OR status = '';");
@@ -218,6 +225,13 @@ export function runSqliteMigrations(sqlite: any): void {
       addHotCol('gdrive_file_id', 'TEXT');
       addHotCol('gdrive_synced_at', 'TEXT');
       addHotCol('is_ephemeral_vps', 'INTEGER DEFAULT 0');
+    }
+
+    const vaultCols = sqlite.prepare('PRAGMA table_info(hmis_draft_vault)').all().map((c: any) => c.name);
+    if (vaultCols.length > 0 && !vaultCols.includes('tenant_id')) {
+      try {
+        sqlite.exec('ALTER TABLE hmis_draft_vault ADD COLUMN tenant_id TEXT NOT NULL DEFAULT "tnt_lgh";');
+      } catch {}
     }
 
     const templateSqlRow = sqlite.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='templates'").get();

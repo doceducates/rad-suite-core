@@ -22,6 +22,7 @@ export type PendingReason =
 
 export interface User {
   id: string;
+  tenantId?: string;
   email: string;
   name: string;
   role: UserRole;

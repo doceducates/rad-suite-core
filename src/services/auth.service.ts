@@ -73,6 +73,7 @@ function mapDbUserToUser(u: any): User {
 
   return {
     id: u.id,
+    tenantId: u.tenantId || 'tnt_lgh',
     email: u.email,
     name: u.name,
     role: u.role as UserRole,

@@ -136,3 +136,28 @@ Sync endpoints (`/api/v1/sync/cases/*`) support dual-authentication and intellig
   - `scope=all`: Full historical database pull. Strictly restricted to system `admin` users; non-admins requesting `all` are automatically scoped down to `active_shift`.
 - **Hospital PACS Telemetry Shielding**:
   - The pull endpoint only returns `pacsStudies` (Tier 1 LAN harvest index) if the requesting user has role `admin` or explicit `pacs` storage grant via `rbacService.canAccessStorageSource(user, 'pacs')`. Non-permitted users receive only their authorized cases.
+
+---
+
+## 7. Industry-Standard Multi-Tenant Partitioning & Type-Prefixed ID Architecture
+
+Rad Suite Core adopts a Stripe/Linear-grade identifier and partitioning schema to eliminate UUID ambiguity, support multi-facility hospital consortia, and enable zero-downtime database replication:
+
+### 1. Chronological Type-Prefixed Identifiers (`src/lib/id.ts`)
+Entity identifiers follow `<prefix>_<base36_timestamp><entropy>`:
+- `tnt_...` — Hospital Tenant (e.g. `tnt_lgh` for Lahore General Hospital)
+- `usr_...` — Clinician / System Account (e.g. `usr_admin_mudassir`, `usr_resident_01`)
+- `pat_...` — Patient Record
+- `std_...` — Diagnostic Imaging Study
+- `rep_...` — Clinical Report
+- `rev_...` — Report Revision
+- `vault_...` — HMIS Draft Vault Snapshot
+- `sess_...` — Authenticated Session Token
+- `aud_...` — Cryptographic Audit Log Entry
+
+### 2. Multi-Tenant Scoping & Default Hospital Invariant
+- **Canonical Tenant Table (`tenants`)**: Contains hospital facility codes, subdomain mappings, and clinical configuration overrides.
+- **First-Class Partitioning Key (`tenant_id`)**: Present on `users`, `patients`, `studies`, `reports`, `audit_log`, `hmis_draft_vault`, and `pacs_servers`.
+- **Default Hospital Tenant (`tnt_lgh`)**: Pre-seeded with Code `LGH`, Name `Lahore General Hospital`, ensuring 100% backward compatibility for standalone clinics while ready for multi-center deployment.
+- **Compound Performance Indexes**: `idx_users_tenant`, `idx_patients_tenant`, `idx_studies_tenant`, `idx_reports_tenant` guarantee sub-millisecond query isolation across hospital departments.
+

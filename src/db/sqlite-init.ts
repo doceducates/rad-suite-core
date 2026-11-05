@@ -1,15 +1,27 @@
-import type { Database as DatabaseType } from 'better-sqlite3';
 import { runSqliteMigrations } from './sqlite-migrations';
 import { seedInitialSqliteData } from './sqlite-seed';
 import { initHotCasesTable } from './sqlite-hot-cases';
 import { initTelemetryTables } from './sqlite-telemetry';
+import { initSqliteSyncTables } from './sqlite-sync-init';
 
 export function initSqliteTables(sqlite: any): void {
   try {
-    // 1. Core tables initialization
+    // 1. Core tables initialization (Tenants, Users, Patients, Studies, Reports)
     sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS tenants (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        code TEXT NOT NULL UNIQUE,
+        subdomain TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        settings_json TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
         name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
         role TEXT NOT NULL DEFAULT 'radiologist', status TEXT NOT NULL DEFAULT 'pending_invite',
         phone TEXT, hospital TEXT, allowed_screens TEXT DEFAULT '["my_cases","worklist","workstation"]',
@@ -47,6 +59,7 @@ export function initSqliteTables(sqlite: any): void {
 
       CREATE TABLE IF NOT EXISTS patients (
         id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
         mr_number TEXT NOT NULL UNIQUE,
         full_name TEXT NOT NULL,
         dob TEXT NOT NULL, age INTEGER NOT NULL, gender TEXT NOT NULL,
@@ -58,6 +71,7 @@ export function initSqliteTables(sqlite: any): void {
 
       CREATE TABLE IF NOT EXISTS studies (
         id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
         patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
         accession_number TEXT NOT NULL UNIQUE,
         modality TEXT NOT NULL,
@@ -93,6 +107,7 @@ export function initSqliteTables(sqlite: any): void {
 
       CREATE TABLE IF NOT EXISTS reports (
         id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
         study_id TEXT NOT NULL REFERENCES studies(id) ON DELETE CASCADE,
         patient_id TEXT,
         status TEXT NOT NULL DEFAULT 'draft',
@@ -130,6 +145,7 @@ export function initSqliteTables(sqlite: any): void {
 
       CREATE TABLE IF NOT EXISTS audit_log (
         id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
         timestamp TEXT DEFAULT (datetime('now')),
         user_id TEXT,
         user_name TEXT,
@@ -215,6 +231,7 @@ export function initSqliteTables(sqlite: any): void {
 
       CREATE TABLE IF NOT EXISTS hmis_draft_vault (
         id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
         accession TEXT NOT NULL,
         patient_mrn TEXT NOT NULL,
         patient_name TEXT DEFAULT '',
@@ -252,93 +269,35 @@ export function initSqliteTables(sqlite: any): void {
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
-      CREATE TABLE IF NOT EXISTS tombstoned_accessions (
-        accession TEXT PRIMARY KEY,
-        reason TEXT DEFAULT 'user_deleted',
-        deleted_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS report_sync_outbox (
+      CREATE TABLE IF NOT EXISTS agent_api_keys (
         id TEXT PRIMARY KEY,
-        report_id TEXT NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
-        accession_number TEXT NOT NULL,
-        provider_id TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pending',
-        target_ref TEXT,
-        error_message TEXT,
-        synced_at TEXT,
-        retry_count INTEGER DEFAULT 0,
+        tenant_id TEXT NOT NULL DEFAULT 'tnt_lgh',
+        user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        name TEXT NOT NULL,
+        key_prefix TEXT NOT NULL,
+        key_hash TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL DEFAULT 'radiologist',
+        scopes TEXT NOT NULL DEFAULT '["cases:read","reports:read","reports:draft_write","knowledge:read"]',
+        allowed_tools TEXT NOT NULL DEFAULT '["*"]',
+        is_read_only INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        expires_at TEXT,
+        last_used_at TEXT,
         created_at TEXT NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS idx_sync_outbox_report ON report_sync_outbox(report_id);
-      CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON report_sync_outbox(status);
-      CREATE INDEX IF NOT EXISTS idx_sync_outbox_provider ON report_sync_outbox(provider_id);
-
-      CREATE TABLE IF NOT EXISTS case_sync_outbox (
-        id TEXT PRIMARY KEY,
-        entity_type TEXT NOT NULL DEFAULT 'case_bundle',
-        entity_id TEXT NOT NULL,
-        action TEXT NOT NULL DEFAULT 'upsert',
-        payload_json TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pending',
-        retry_count INTEGER DEFAULT 0,
-        error_message TEXT,
-        last_attempt_at TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_case_sync_status ON case_sync_outbox(status);
-      CREATE INDEX IF NOT EXISTS idx_case_sync_entity ON case_sync_outbox(entity_type, entity_id);
-      CREATE INDEX IF NOT EXISTS idx_case_sync_created ON case_sync_outbox(created_at);
-
-      CREATE TABLE IF NOT EXISTS hospital_pacs_studies (
-        id TEXT PRIMARY KEY,
-        accession_number TEXT NOT NULL,
-        patient_name TEXT DEFAULT '',
-        patient_id TEXT DEFAULT '',
-        patient_mrn TEXT DEFAULT '',
-        modality TEXT NOT NULL DEFAULT 'MR',
-        study_description TEXT DEFAULT '',
-        study_date TEXT DEFAULT '',
-        study_time TEXT DEFAULT '',
-        study_instance_uid TEXT DEFAULT '',
-        num_series INTEGER DEFAULT 1,
-        num_instances INTEGER DEFAULT 1,
-        pacs_source TEXT DEFAULT 'HMIS_PACS',
-        s3_status TEXT DEFAULT 'not_uploaded',
-        s3_key_prefix TEXT,
-        s3_uploaded_at TEXT,
-        last_indexed_at TEXT NOT NULL,
-        raw_tags_json TEXT,
-        created_at TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_pacs_studies_acc ON hospital_pacs_studies(accession_number);
-      CREATE INDEX IF NOT EXISTS idx_pacs_studies_modality ON hospital_pacs_studies(modality);
-      CREATE INDEX IF NOT EXISTS idx_pacs_studies_date ON hospital_pacs_studies(study_date);
-      CREATE INDEX IF NOT EXISTS idx_pacs_studies_s3_status ON hospital_pacs_studies(s3_status);
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_pacs_studies_acc_modality ON hospital_pacs_studies(accession_number, modality);
-
-      CREATE TABLE IF NOT EXISTS sync_changelog (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        table_name TEXT NOT NULL,
-        entity_id TEXT NOT NULL,
-        operation TEXT NOT NULL,
-        data_json TEXT,
-        actor_id TEXT DEFAULT 'system',
-        changed_at TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_sync_changelog_table_entity ON sync_changelog(table_name, entity_id);
-      CREATE INDEX IF NOT EXISTS idx_sync_changelog_changed_at ON sync_changelog(changed_at);
     `);
 
-    // 2. Run column migrations for existing tables
+    // 2. Initialize sync outbox and PACS studies tables
+    initSqliteSyncTables(sqlite);
+
+    // 3. Run column migrations for existing databases
     runSqliteMigrations(sqlite);
 
-    // 3. Initialize VPS hot staging tables & telemetry
+    // 4. Initialize VPS hot staging tables & telemetry
     initHotCasesTable(sqlite);
     initTelemetryTables(sqlite);
 
-    // 4. Seed initial hospitals & admin user
+    // 5. Seed initial hospitals, default tenant & admin user
     seedInitialSqliteData(sqlite);
   } catch (err) {
     console.warn('[SQLITE_INIT_WARN] Non-fatal table init error:', err);

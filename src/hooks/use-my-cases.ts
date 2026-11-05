@@ -143,7 +143,12 @@ export function useMyCases({ initialCases = [], initialTotal = 0 }: UseMyCasesPr
         const data = await res.json();
         setCases(data.cases || []);
         setTotalCount(data.total || 0);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        console.warn('[MY_CASES] Failed fetching cases:', err);
       }
+    } catch (err) {
+      console.warn('[MY_CASES_NETWORK_ERR]', err);
     } finally {
       setLoading(false);
     }

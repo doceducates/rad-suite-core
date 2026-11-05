@@ -17,7 +17,6 @@ import { config } from '@/lib/config';
 import { WorklistEditPatientModal } from '@/components/worklist/worklist-edit-patient-modal';
 import { notify } from '@/services/notification.service';
 import { isSectionFilled } from './report-section-dots';
-
 import { executeReleaseCase } from '@/hooks/worklist-case-utils';
 import { useClinicianAttribution } from '@/hooks/use-clinician-attribution';
 import { useCaseLoadingProgress } from '@/hooks/use-case-loading-progress';
@@ -38,7 +37,6 @@ const DEFAULT_STUDY = { id: '', accessionNumber: '', modality: 'CT', studyDescri
 const DEFAULT_PATIENT = { id: '', fullName: 'No Study Loaded', mrNumber: '', age: '', gender: '' };
 
 export function ZenWorkstation({
-
   study, patient, initialReport, isLocalCase = false, localCaseId,
   localSeries = EMPTY_SERIES, recentCases = EMPTY_CASES, currentUser, initialMode,
 }: ZenWorkstationProps) {
@@ -245,11 +243,8 @@ export function ZenWorkstation({
   } = useReportEditorActions({
     report, setReport, studyId: activeStudy.id, modality: activeStudy.modality,
     initialReportId: initialReport?.id, initialGoogleDocUrl: initialReport?.googleDocUrl, study: activeStudy,
-    pgrName,
-    consultantName,
-    initialVersion: initialReport?.currentVersion,
-    isTakenUpByMe,
-    userRole: currentUser?.role,
+    pgrName, consultantName, initialVersion: initialReport?.currentVersion,
+    isTakenUpByMe, userRole: currentUser?.role,
   });
 
   const isHmisActive = Boolean(config.hmisGatewayUrl);
@@ -345,10 +340,7 @@ export function ZenWorkstation({
           onClose={() => setIsEditingPatient(false)}
           onPatientUpdated={(u) => {
             setCurrentStudy(u);
-            setCurrentPatient({
-              id: u.studyId || currentPatient.id, fullName: u.patientName,
-              mrNumber: u.patientMrn, mrn: u.patientMrn, age: String(u.age), gender: u.gender,
-            });
+            setCurrentPatient({ id: u.studyId || currentPatient.id, fullName: u.patientName, mrNumber: u.patientMrn, mrn: u.patientMrn, age: String(u.age), gender: u.gender });
           }}
         />
       )}

@@ -14,6 +14,7 @@ if (typeof Date !== 'undefined' && typeof Date.prototype.toISOString === 'functi
   };
 }
 
+export * from './tenants';
 export * from './users';
 export * from './patients';
 export * from './studies';
@@ -31,8 +32,10 @@ export * from './case-sync';
 export * from './sync-changelog';
 export * from './hot-cases';
 export * from './telemetry';
+export * from './agent-api-keys';
 
 // 2. Column-level driver safeguard for all schema timestamp columns
+import * as tenantModels from './tenants';
 import * as userModels from './users';
 import * as patientModels from './patients';
 import * as studyModels from './studies';
@@ -50,8 +53,10 @@ import * as caseSyncModels from './case-sync';
 import * as syncChangelogModels from './sync-changelog';
 import * as hotCasesModels from './hot-cases';
 import * as telemetryModels from './telemetry';
+import * as agentApiKeyModels from './agent-api-keys';
 
 const allModelGroups = [
+  tenantModels,
   userModels,
   patientModels,
   studyModels,
@@ -69,6 +74,7 @@ const allModelGroups = [
   syncChangelogModels,
   hotCasesModels,
   telemetryModels,
+  agentApiKeyModels,
 ];
 
 for (const group of allModelGroups) {

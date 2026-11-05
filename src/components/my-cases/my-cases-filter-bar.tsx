@@ -12,7 +12,7 @@ import { WorklistRegionDropdown } from '@/components/worklist/worklist-region-dr
 import { WorklistStatusDropdown } from '@/components/worklist/worklist-status-dropdown';
 import { WorklistDeptDropdown } from '@/components/worklist/worklist-dept-dropdown';
 
-export type ShiftDateRangeType = 'shift' | 'today' | 'week' | 'month' | 'all' | 'custom';
+export type ShiftDateRangeType = 'shift' | 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 
 interface MyCasesFilterBarProps {
   searchQuery: string;

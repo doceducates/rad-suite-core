@@ -5,7 +5,7 @@
  */
 
 export function parseDateSafely(raw?: unknown): Date {
-  if (!raw) return new Date();
+  if (!raw || raw === '0' || raw === 0) return new Date();
 
   if (raw instanceof Date) {
     return isNaN(raw.getTime()) ? new Date() : raw;
@@ -48,7 +48,7 @@ export function parseDateSafely(raw?: unknown): Date {
 }
 
 export function parseDateOrNull(raw?: unknown): Date | null {
-  if (raw === null || raw === undefined || raw === '') return null;
+  if (raw === null || raw === undefined || raw === '' || raw === '0' || raw === 0) return null;
 
   if (raw instanceof Date) {
     return isNaN(raw.getTime()) ? null : raw;
@@ -87,7 +87,9 @@ export function parseDateOrNull(raw?: unknown): Date | null {
   return null;
 }
 
-export function safeIsoString(raw?: unknown): string {
-  const d = parseDateSafely(raw);
-  return d.toISOString();
+export function safeIsoString(raw?: unknown, fallbackIso?: string): string {
+  const d = parseDateOrNull(raw);
+  if (d) return d.toISOString();
+  if (fallbackIso) return fallbackIso;
+  return new Date().toISOString();
 }

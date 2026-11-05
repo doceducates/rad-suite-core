@@ -5,6 +5,7 @@ import { users } from './users';
 
 export const reports = pgTable('reports', {
   id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   studyId: uuid('study_id').notNull().references(() => studies.id, { onDelete: 'cascade' }),
   patientId: uuid('patient_id').notNull().references(() => patients.id, { onDelete: 'cascade' }),
   authorId: uuid('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

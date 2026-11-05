@@ -17,6 +17,26 @@ export function seedInitialSqliteData(sqlite: any): void {
     }
   } catch {}
 
+  // 1b. Seed default hospital tenant if empty
+  try {
+    const tenantCount = sqlite.prepare('SELECT COUNT(*) as c FROM tenants').get()?.c ?? 0;
+    if (tenantCount === 0) {
+      sqlite.prepare(`
+        INSERT OR IGNORE INTO tenants (id, name, code, subdomain, status, settings_json, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        'tnt_lgh',
+        'Lahore General Hospital',
+        'LGH',
+        'lgh',
+        'active',
+        '{}',
+        new Date().toISOString(),
+        new Date().toISOString()
+      );
+    }
+  } catch {}
+
   // 2. Seed initial admin user if empty (for test databases and fresh installations)
   try {
     const userCount = sqlite.prepare('SELECT COUNT(*) as c FROM users').get()?.c ?? 0;

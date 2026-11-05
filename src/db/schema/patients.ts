@@ -2,6 +2,7 @@ import { pgTable, text, timestamp, integer, uuid } from 'drizzle-orm/pg-core';
 
 export const patients = pgTable('patients', {
   id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   mrNumber: text('mr_number').notNull().unique(),
   fullName: text('full_name').notNull(),
   dob: text('dob').default('1980-01-01'),

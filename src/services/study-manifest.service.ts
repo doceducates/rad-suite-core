@@ -94,10 +94,23 @@ export async function getStudyManifest(
     hotManifest = await getHotStudyManifest(cleanAccession, options?.modality);
   } catch {}
 
+  let pacsStudyRow: any = null;
+  try {
+    const { hospitalPacsStudies } = await import('@/db/schema');
+    const [pRow] = await db
+      .select()
+      .from(hospitalPacsStudies)
+      .where(eq(hospitalPacsStudies.accessionNumber, cleanAccession))
+      .limit(1);
+    if (pRow) pacsStudyRow = pRow;
+  } catch {}
+
   let s3SeriesList: S3SeriesInfo[] = [];
-  if (!options?.localOnly && (!hotManifest || hotManifest.series.length === 0)) {
+  const s3AlreadyMissing = pacsStudyRow?.s3Status === 'not_uploaded' && !pacsStudyRow?.s3KeyPrefix;
+  if (!options?.localOnly && !s3AlreadyMissing && (!hotManifest || hotManifest.series.length === 0)) {
     try {
-      s3SeriesList = await getS3StudySeries(cleanAccession, options);
+      const s3Opts = pacsStudyRow?.s3KeyPrefix ? { ...options, keyPrefix: pacsStudyRow.s3KeyPrefix } : options;
+      s3SeriesList = await getS3StudySeries(cleanAccession, s3Opts);
     } catch (err) {
       console.warn('[STUDY_MANIFEST_S3_WARN]', err);
     }
@@ -119,17 +132,6 @@ export async function getStudyManifest(
     } catch (err) {
       console.warn('[STUDY_MANIFEST_DB_WARN]', err);
     }
-
-    let pacsStudyRow: any = null;
-    try {
-      const { hospitalPacsStudies } = await import('@/db/schema');
-      const [pRow] = await db
-        .select()
-        .from(hospitalPacsStudies)
-        .where(eq(hospitalPacsStudies.accessionNumber, cleanAccession))
-        .limit(1);
-      if (pRow) pacsStudyRow = pRow;
-    } catch {}
 
     const finalModality =
       options?.modality ||

@@ -4,6 +4,7 @@ import { users } from './users';
 
 export const studies = pgTable('studies', {
   id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: text('tenant_id').notNull().default('tnt_lgh'),
   accessionNumber: text('accession_number').notNull().unique(),
   patientId: uuid('patient_id').notNull().references(() => patients.id, { onDelete: 'cascade' }),
   modality: text('modality').notNull().default('CT'), // CT, MRI, X-Ray, Ultrasound, etc.

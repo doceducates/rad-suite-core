@@ -96,11 +96,11 @@ export function WorklistRowItem({
 
       {/* 4. Date (Taken & Scan) */}
       <td className="py-2.5 px-4 min-w-[130px] whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-        {study.claimedAt ? (
+        {study.claimedAt || isMyCases ? (
           <div>
             <div className="text-on-surface font-medium text-[11px] font-mono flex items-center gap-1.5">
               <span className="text-[10px] font-semibold text-primary font-sans">Taken:</span>
-              <span>{formatDicomDateTime(study.claimedAt)}</span>
+              <span>{formatDicomDateTime(study.claimedAt || study.studyDate)}</span>
             </div>
             <div className="text-secondary text-[10px] font-mono mt-0.5 flex items-center gap-1.5" title="Original HMIS / Study Acquisition Date">
               <span className="text-[10px] text-secondary/70 font-sans">Scan:</span>
