@@ -48,7 +48,7 @@ export const GET = withAuth(
         return NextResponse.json(
           {
             success: false,
-            error: 'No DICOM files found in S3 cloud storage for the specified study/studies',
+            error: 'No DICOM files found in storage (Hot Staging or Cloud S3) for the specified study/studies',
           },
           { status: 404 }
         );

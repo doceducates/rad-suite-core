@@ -106,8 +106,8 @@ export function PacsRowActions({
         </>
       )}
 
-      {/* 3. RadiAnt DICOM ZIP Download: Available when archived in S3 */}
-      {isSynced && canDownloadZip && (
+      {/* 3. RadiAnt DICOM ZIP Download: Available when archived in S3 or Hot Staged */}
+      {(isSynced || isHotStaged) && canDownloadZip && (
         <a
           href={`/api/pacs/download?accession=${encodeURIComponent(st.accessionNumber)}`}
           download={`${st.accessionNumber}_RadiAnt.zip`}
