@@ -1,26 +1,28 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
-import * as THREE from 'three';
+import React, { useEffect, useRef, useState } from 'react';
 import { AtlasScene } from '../core/3d/AtlasScene';
 import { AnatomyNodeManager } from '../core/3d/AnatomyNodeManager';
+import { AnatomyModelLoader } from '../core/3d/AnatomyModelLoader';
 import { useAtlasStore } from '../state/atlasStore';
 import { AtlasNavBus } from '../vitrea/AtlasNavBus';
-import { AnatomicalDictionary } from '../data/dictionary';
-import { ANATOMICAL_SYSTEMS } from '../data/systems';
+import { Loader2, Layers } from 'lucide-react';
 
 interface Atlas3DViewportProps {
   className?: string;
+  activeCategory?: string;
   onStructureClick?: (id: string) => void;
 }
 
 export const Atlas3DViewport: React.FC<Atlas3DViewportProps> = ({
   className = 'w-full h-full',
+  activeCategory = 'skull_head',
   onStructureClick,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<AtlasScene | null>(null);
   const nodeMgrRef = useRef<AnatomyNodeManager | null>(null);
+  const [loadStatus, setLoadStatus] = useState<{ loaded: number; total: number } | null>(null);
 
   const {
     visibleSystems,
@@ -34,43 +36,37 @@ export const Atlas3DViewport: React.FC<Atlas3DViewportProps> = ({
     hoverStructure,
   } = useAtlasStore();
 
-  // Initialize Three.js Scene
+  // Initialize Three.js Scene and Load Real 3D Anatomical Meshes
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const atlasScene = new AtlasScene({ canvas });
     const nodeManager = new AnatomyNodeManager(atlasScene.scene);
+    const modelLoader = new AnatomyModelLoader();
+
     sceneRef.current = atlasScene;
     nodeMgrRef.current = nodeManager;
 
-    // Load representative anatomical system geometries
-    AnatomicalDictionary.initialize();
-    const sampleStructures = AnatomicalDictionary.getAll().slice(0, 150);
-
-    sampleStructures.forEach((struct, idx) => {
-      const radius = 25 + (idx % 5) * 6;
-      const geometry = new THREE.CylinderGeometry(radius * 0.8, radius, 120, 16);
-      const sysMeta = ANATOMICAL_SYSTEMS[struct.system];
-      const material = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(sysMeta.colorHex),
-        roughness: 0.4,
-        metalness: 0.15,
+    // Load Real Anatomical 3D Models
+    setLoadStatus({ loaded: 0, total: 1 });
+    modelLoader
+      .loadCategoryModels(
+        activeCategory,
+        nodeManager,
+        atlasScene.clippingManager,
+        (loaded, total) => setLoadStatus({ loaded, total })
+      )
+      .then((count) => {
+        setLoadStatus(null);
+        if (count > 0) {
+          atlasScene.fitCameraToObject(nodeManager.getRootGroup());
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load 3D anatomical models:', err);
+        setLoadStatus(null);
       });
-
-      const mesh = nodeManager.registerStructureMesh(
-        struct,
-        geometry,
-        material,
-        atlasScene.clippingManager
-      );
-
-      // Distribute meshes along anatomical human proportions
-      const yOffset = 400 - (idx * 6) % 900;
-      const xOffset = ((idx * 37) % 300) - 150;
-      const zOffset = ((idx * 23) % 180) - 90;
-      mesh.position.set(xOffset, yOffset, zOffset);
-    });
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -86,7 +82,7 @@ export const Atlas3DViewport: React.FC<Atlas3DViewportProps> = ({
       sceneRef.current = null;
       nodeMgrRef.current = null;
     };
-  }, []);
+  }, [activeCategory]);
 
   // Update visibility & opacities
   useEffect(() => {
@@ -121,14 +117,11 @@ export const Atlas3DViewport: React.FC<Atlas3DViewportProps> = ({
     selectStructure(hitId);
     if (hitId) {
       onStructureClick?.(hitId);
-      const struct = AnatomicalDictionary.getById(hitId);
-      if (struct) {
-        AtlasNavBus.emitStructureSelect({
-          structureId: hitId,
-          name: struct.name,
-          source: 'atlas_3d',
-        });
-      }
+      AtlasNavBus.emitStructureSelect({
+        structureId: hitId,
+        name: hitId.replace(/_/g, ' '),
+        source: 'atlas_3d',
+      });
     }
   };
 
@@ -150,6 +143,16 @@ export const Atlas3DViewport: React.FC<Atlas3DViewportProps> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
       />
+
+      {/* Loading Overlay */}
+      {loadStatus && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 border border-cyan-500/40 text-cyan-300 px-4 py-2 rounded-xl shadow-2xl flex items-center gap-2.5 backdrop-blur-md text-xs font-mono">
+          <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+          <span>
+            Streaming 3D Anatomy Meshes ({loadStatus.loaded} / {loadStatus.total})...
+          </span>
+        </div>
+      )}
     </div>
   );
 };

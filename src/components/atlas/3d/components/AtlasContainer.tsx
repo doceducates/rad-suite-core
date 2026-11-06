@@ -1,32 +1,64 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Atlas3DViewport } from './Atlas3DViewport';
 import { SystemsTray } from './SystemsTray';
 import { VitreaClippingPanel } from './VitreaClippingPanel';
 import { AnatomicalInfoBox } from './AnatomicalInfoBox';
 import { useAtlasStore } from '../state/atlasStore';
-import { Layers, Slice, Maximize2 } from 'lucide-react';
+import { Layers } from 'lucide-react';
 
 interface AtlasContainerProps {
   className?: string;
   showControls?: boolean;
 }
 
+const REGION_CATEGORIES = [
+  { id: 'skull_head', label: 'Cranium & Skull' },
+  { id: 'teeth', label: 'Complete Dentition' },
+  { id: 'upper_limb', label: 'Upper Limb & Hand' },
+  { id: 'lower_limb', label: 'Lower Limb & Foot' },
+  { id: 'muscles', label: 'Musculature & Tendons' },
+  { id: 'nephron_micro', label: 'Nephron Microanatomy' },
+  { id: 'oral_sensory', label: 'Oral & Sensory' },
+  { id: 'all', label: 'All Regions' },
+];
+
 export const AtlasContainer: React.FC<AtlasContainerProps> = ({
   className = 'w-full h-full min-h-[600px]',
   showControls = true,
 }) => {
   const { viewportMode, setViewportMode } = useAtlasStore();
+  const [activeCategory, setActiveCategory] = useState<string>('skull_head');
 
   return (
     <div className={`relative overflow-hidden bg-slate-950 font-sans select-none ${className}`}>
-      {/* 3D Viewport */}
-      <Atlas3DViewport className="w-full h-full" />
+      {/* Real 3D Viewport with loaded anatomical meshes */}
+      <Atlas3DViewport className="w-full h-full" activeCategory={activeCategory} />
 
       {/* Floating HUD Controls */}
       {showControls && (
         <>
+          {/* Top Bar: Anatomical Region / Preset Selector */}
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-800 shadow-2xl overflow-x-auto max-w-2xl">
+            <span className="text-[11px] font-semibold text-cyan-400 px-2 flex items-center gap-1 flex-shrink-0">
+              <Layers className="w-3.5 h-3.5" /> Region:
+            </span>
+            {REGION_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                className={`text-[11px] px-2.5 py-1 rounded-lg font-medium transition whitespace-nowrap ${
+                  activeCategory === cat.id
+                    ? 'bg-cyan-500 text-slate-950 font-bold shadow-md'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
           {/* Top-Right Mode Bar */}
           <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-800 shadow-xl">
             <button
@@ -52,7 +84,7 @@ export const AtlasContainer: React.FC<AtlasContainerProps> = ({
           </div>
 
           {/* Left HUD: Systems Tray */}
-          <div className="absolute top-4 left-4 z-20">
+          <div className="absolute top-16 left-4 z-20">
             <SystemsTray />
           </div>
 

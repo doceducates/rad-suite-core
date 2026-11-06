@@ -103,6 +103,10 @@ export class AnatomyNodeManager {
     return null;
   }
 
+  public getRootGroup(): THREE.Group {
+    return this.rootGroup;
+  }
+
   public dispose(scene: THREE.Scene): void {
     this.nodeMap.forEach((meta) => {
       meta.mesh.geometry.dispose();
