@@ -109,4 +109,41 @@ describe('HMIS Background Queue Service', () => {
     );
     expect(warningToast).toBeDefined();
   });
+
+  it('forwards hmisInvestigationId and hmisCpt correctly to /api/hmis/draft', async () => {
+    let capturedPayload: any = null;
+    global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/hmis/draft')) {
+        capturedPayload = JSON.parse(init?.body as string);
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { status: 'DRAFT_SAVED' } }),
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    });
+
+    const items: HmisDraftItem[] = [
+      {
+        accessionNumber: '192611001162',
+        patientMrn: '48202416809549',
+        patientName: 'M HAYAT',
+        scanType: 'MRI Lumbosacral Spine Without Contrast',
+        modality: 'MRI',
+        bodyPart: 'Spine',
+        hmisCpt: '99214',
+        hmisInvestigationId: '62342593',
+        findings: 'Normal lumbar alignment and disc heights.',
+        impression: 'No significant lumbar disc herniation.',
+      },
+    ];
+
+    enqueueHmisDrafts(items, { doctorName: 'Dr. Radiologist' });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(capturedPayload).toBeDefined();
+    expect(capturedPayload.investigationId).toBe('62342593');
+    expect(capturedPayload.cpt).toBe('99214');
+    expect(capturedPayload.accessionNumber).toBe('192611001162');
+  });
 });

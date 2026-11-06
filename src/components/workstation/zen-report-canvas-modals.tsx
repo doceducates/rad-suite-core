@@ -3,6 +3,7 @@
 import React from 'react';
 import { ReportRevisionDrawer } from './report-revision-drawer';
 import { ZenSaveTemplateModal } from './zen-save-template-modal';
+import { HmisSubmitConfirmModal } from './hmis-submit-confirm-modal';
 import { ReportEditorState } from '@/hooks/use-report-editor-actions';
 
 interface ZenReportCanvasModalsProps {
@@ -19,6 +20,16 @@ interface ZenReportCanvasModalsProps {
   modality: string;
   studyDescription?: string;
   report: ReportEditorState;
+  isSubmitConfirmOpen?: boolean;
+  onCloseSubmitConfirm?: () => void;
+  onConfirmSubmit?: () => void;
+  submittingHmis?: boolean;
+  patientName?: string;
+  patientAge?: string | number;
+  patientGender?: string;
+  patientMrn?: string;
+  pgrName?: string;
+  consultantName?: string;
 }
 
 export function ZenReportCanvasModals({
@@ -35,6 +46,16 @@ export function ZenReportCanvasModals({
   modality,
   studyDescription,
   report,
+  isSubmitConfirmOpen = false,
+  onCloseSubmitConfirm,
+  onConfirmSubmit,
+  submittingHmis = false,
+  patientName,
+  patientAge,
+  patientGender,
+  patientMrn,
+  pgrName,
+  consultantName,
 }: ZenReportCanvasModalsProps) {
   return (
     <>
@@ -66,6 +87,25 @@ export function ZenReportCanvasModals({
         initialFindings={report.findings}
         initialImpression={report.impression}
       />
+
+      {isSubmitConfirmOpen && onCloseSubmitConfirm && onConfirmSubmit && (
+        <HmisSubmitConfirmModal
+          isOpen={isSubmitConfirmOpen}
+          onClose={onCloseSubmitConfirm}
+          onConfirm={onConfirmSubmit}
+          isSubmitting={submittingHmis}
+          patientName={patientName}
+          patientAge={patientAge}
+          patientGender={patientGender}
+          patientMrn={patientMrn}
+          accessionNumber={accessionNumber}
+          modality={modality}
+          studyDescription={studyDescription}
+          pgrName={pgrName}
+          consultantName={consultantName}
+          impression={report.impression}
+        />
+      )}
     </>
   );
 }

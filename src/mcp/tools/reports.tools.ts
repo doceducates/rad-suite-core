@@ -8,7 +8,8 @@ import { db } from '@/db';
 import { studies, reports, patients } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { saveReport, getReportRevisions } from '@/services/report.service';
-import { generateReportSuggestion, generateDifferentialDiagnosis } from '@/services/clinical-ai-hub.service';
+import { generateReportSuggestion } from '@/services/ai-suggestion.service';
+import { generateDifferentialDiagnosis } from '@/services/ai-differential.service';
 import type { McpToolDefinition, McpRequestContext } from '../types';
 
 export const getReportTool: McpToolDefinition = {
@@ -140,10 +141,10 @@ export const suggestReportTool: McpToolDefinition = {
   }),
   handler: async (args, _ctx: McpRequestContext) => {
     const suggestion = await generateReportSuggestion({
+      draftText: args.preliminaryNotes || `${args.modality} ${args.bodyPart}`,
       modality: args.modality,
-      studyDescription: `${args.modality} ${args.bodyPart}`,
       clinicalHistory: args.indication || '',
-      preliminaryFindings: args.preliminaryNotes,
+      activeSection: 'findings',
     });
     return suggestion;
   },
@@ -157,17 +158,15 @@ export const generateDifferentialTool: McpToolDefinition = {
   isMutating: false,
   parameters: z.object({
     findings: z.string().min(1).describe('The observed radiology findings'),
-    patientAge: z.number().optional().describe('Patient age in years'),
-    patientGender: z.enum(['Male', 'Female', 'Other']).optional().describe('Patient gender'),
+    modality: z.string().default('CT').describe('Study modality (CT, MRI, etc.)'),
     clinicalHistory: z.string().optional().describe('Clinical history and symptoms'),
   }),
   handler: async (args, _ctx: McpRequestContext) => {
-    const differential = await generateDifferentialDiagnosis({
-      findings: args.findings,
-      patientAge: args.patientAge,
-      patientGender: args.patientGender,
-      clinicalHistory: args.clinicalHistory,
-    });
+    const differential = await generateDifferentialDiagnosis(
+      args.findings,
+      args.modality,
+      args.clinicalHistory
+    );
     return differential;
   },
 };

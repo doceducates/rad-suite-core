@@ -30,7 +30,7 @@ export function createRadSuiteMcpServer(ctx: McpRequestContext): McpServer {
   const tools = McpToolRegistry.getVisibleTools(ctx);
   for (const tool of tools) {
     const shape = (tool.parameters as z.ZodObject<any>).shape || {};
-    server.tool(tool.name, tool.description, shape, async (args) => {
+    server.tool(tool.name, tool.description, shape, async (args: any) => {
       const res = await McpToolRegistry.executeTool(tool.name, args, ctx);
       return {
         content: res.content as any,
@@ -48,8 +48,7 @@ export function createRadSuiteMcpServer(ctx: McpRequestContext): McpServer {
         contents: [
           {
             uri: data.uri,
-            text: data.text,
-            blob: data.blob,
+            text: data.text || '',
             mimeType: data.mimeType || 'application/json',
           },
         ],

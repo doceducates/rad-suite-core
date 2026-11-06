@@ -1,7 +1,7 @@
 // Layer 2 (Domain/Services): 3-Tier Clinical Case Lifecycle & HMIS Tracking Engine (<170 lines)
 import { db } from '@/db';
 import { studies, reports, patients } from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, or, like } from 'drizzle-orm';
 import {
   trackHmisReport,
   fetchHmisPublishedReports,
@@ -42,7 +42,12 @@ export async function syncCaseTrackingStatus(
     })
     .from(studies)
     .leftJoin(patients, eq(studies.patientId, patients.id))
-    .where(eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()))
+    .where(
+      or(
+        eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()),
+        like(studies.accessionNumber, `%${cleanAcc}`)
+      )
+    )
     .limit(1);
 
   let mappedHmisStatus = 'unknown';
@@ -139,28 +144,23 @@ export async function syncCaseTrackingStatus(
     hmisLastCheckedAt: now,
   };
 
-  // Check if clinician manually overrode status of a published case to preliminary/pending
-  const isUserReviewing =
-    (existingStudy?.status === 'preliminary' || existingStudy?.status === 'pending') &&
-    existingStudy?.hmisStatus === 'published';
-
   if (isPublished) {
-    if (!isUserReviewing) {
-      updateFields.status = 'final';
-    }
+    updateFields.status = 'final';
+    mappedHmisStatus = 'published';
   } else if (isVerified) {
-    if (existingStudy?.status !== 'final' && !isUserReviewing) {
+    if (existingStudy?.status !== 'final') {
       updateFields.status = 'preliminary';
     }
+    mappedHmisStatus = 'verified';
   }
 
-  await db
-    .update(studies)
-    .set(updateFields)
-    .where(eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()));
+  if (existingStudy?.id) {
+    await db
+      .update(studies)
+      .set(updateFields)
+      .where(eq(studies.id, existingStudy.id));
 
-  if ((isPublished || isVerified) && !isUserReviewing) {
-    if (existingStudy?.id) {
+    if (isPublished || isVerified) {
       await db
         .update(reports)
         .set({
@@ -169,6 +169,16 @@ export async function syncCaseTrackingStatus(
         } as any)
         .where(eq(reports.studyId, existingStudy.id));
     }
+  } else {
+    await db
+      .update(studies)
+      .set(updateFields)
+      .where(
+        or(
+          eq(sql`lower(${studies.accessionNumber})`, cleanAcc.toLowerCase()),
+          like(studies.accessionNumber, `%${cleanAcc}`)
+        )
+      );
   }
 
   await logAudit({

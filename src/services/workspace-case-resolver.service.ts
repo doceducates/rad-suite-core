@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { db } from '@/db';
 import { studies, patients, reports, reportRevisions, hospitalPacsStudies } from '@/db/schema';
-import { eq, and, ne, desc } from 'drizzle-orm';
+import { eq, and, ne, desc, or, like } from 'drizzle-orm';
 import { getLocalCaseById } from '@/services/local-cases.service';
 import { getReportByStudyOrAccession } from '@/services/report.service';
 import { resolvePatientByMrn } from '@/services/mrn-resolution.service';
@@ -26,8 +26,11 @@ export async function resolveWorkspaceCase(
   accession: string,
   currentUser?: any
 ): Promise<ResolvedWorkspaceCase | null> {
+  const cleanAcc = (accession || '').trim();
+  if (!cleanAcc) return null;
+
   // 1. Check physical local DICOM folder in E:\Cases
-  const localCase = getLocalCaseById(accession);
+  const localCase = getLocalCaseById(cleanAcc) || getLocalCaseById(cleanAcc.toUpperCase());
   if (localCase) {
     const accNumber = localCase.accessionNumber || localCase.patientId;
     const dbRecord = await getReportByStudyOrAccession(accNumber);
@@ -37,7 +40,8 @@ export async function resolveWorkspaceCase(
         id: dbRecord?.study?.id || localCase.id,
         accessionNumber: accNumber,
         modality: localCase.modality,
-        studyDescription: localCase.studyDescription,
+        studyDescription: localCase.studyDescription || dbRecord?.study?.scanType || 'Clinical Examination',
+        scanType: localCase.studyDescription || dbRecord?.study?.scanType || 'Clinical Examination',
         patientId: dbRecord?.patient?.id || localCase.id,
         clinicalHistory: dbRecord?.study?.clinicalHistory || '',
         assignedRadiologistId: dbRecord?.study?.assignedRadiologistId,
@@ -67,7 +71,7 @@ export async function resolveWorkspaceCase(
     };
   }
 
-  // 2. Query database for standard accession
+  // 2. Query database for standard accession (casing & short-accession support)
   let [row] = await db
     .select({
       study: studies,
@@ -75,23 +79,60 @@ export async function resolveWorkspaceCase(
       report: reports,
     })
     .from(studies)
-    .innerJoin(patients, eq(patients.id, studies.patientId))
+    .leftJoin(patients, eq(patients.id, studies.patientId))
     .leftJoin(reports, eq(reports.studyId, studies.id))
-    .where(eq(studies.accessionNumber, accession))
+    .where(
+      or(
+        eq(studies.accessionNumber, cleanAcc),
+        eq(studies.accessionNumber, cleanAcc.toUpperCase()),
+        eq(studies.accessionNumber, cleanAcc.toLowerCase())
+      )
+    )
     .limit(1);
+
+  // 2.5 Fallback: Suffix match if cleanAcc is a short accession (e.g. 5 digits)
+  if (!row && cleanAcc.length >= 4) {
+    [row] = await db
+      .select({
+        study: studies,
+        patient: patients,
+        report: reports,
+      })
+      .from(studies)
+      .leftJoin(patients, eq(patients.id, studies.patientId))
+      .leftJoin(reports, eq(reports.studyId, studies.id))
+      .where(like(studies.accessionNumber, `%${cleanAcc}`))
+      .limit(1);
+  }
+
+  // Self-heal patient if study exists but patient record was unlinked
+  if (row?.study && !row.patient) {
+    const healed = await resolvePatientByMrn({
+      mrn: row.study.patientId || cleanAcc,
+      fullName: `Patient ${cleanAcc}`,
+    });
+    await db.update(studies).set({ patientId: healed.id }).where(eq(studies.id, row.study.id));
+    const [pRec] = await db.select().from(patients).where(eq(patients.id, healed.id)).limit(1);
+    row.patient = pRec;
+  }
 
   // 3. Fallback: Query Indexed Hospital PACS table (Instant SQLite query, <1ms)
   if (!row) {
     const [pacsRow] = await db
       .select()
       .from(hospitalPacsStudies)
-      .where(eq(hospitalPacsStudies.accessionNumber, accession))
+      .where(
+        or(
+          eq(hospitalPacsStudies.accessionNumber, cleanAcc),
+          like(hospitalPacsStudies.accessionNumber, `%${cleanAcc}`)
+        )
+      )
       .limit(1);
 
     if (pacsRow) {
       row = await registerStudyFromExternalSource({
         accession: pacsRow.accessionNumber,
-        mrn: pacsRow.patientMrn || pacsRow.patientId || accession,
+        mrn: pacsRow.patientMrn || pacsRow.patientId || cleanAcc,
         fullName: pacsRow.patientName || 'PATIENT',
         modality: pacsRow.modality || 'MR',
         studyDescription: pacsRow.studyDescription,
@@ -102,11 +143,11 @@ export async function resolveWorkspaceCase(
 
   // 4. Fast path: Check local manifest cache (<1ms, zero remote network calls)
   if (!row) {
-    const manifest = await getStudyManifest(accession, { localOnly: true });
+    const manifest = await getStudyManifest(cleanAcc, { localOnly: true });
     if (manifest) {
       row = await registerStudyFromExternalSource({
-        accession,
-        mrn: manifest.patientId || accession,
+        accession: cleanAcc,
+        mrn: manifest.patientId || cleanAcc,
         fullName: manifest.patientName || 'PATIENT',
         modality: manifest.modality || 'MR',
         studyDescription: manifest.studyDescription,
@@ -117,11 +158,10 @@ export async function resolveWorkspaceCase(
 
   // 5. Fallback: Auto-register study from accession so clinician can report immediately
   if (!row) {
-    if (!accession || !accession.trim()) return null;
     row = await registerStudyFromExternalSource({
-      accession: accession.trim(),
-      mrn: accession.trim(),
-      fullName: `Patient ${accession.trim()}`,
+      accession: cleanAcc,
+      mrn: cleanAcc,
+      fullName: `Patient ${cleanAcc}`,
       modality: 'CT',
       studyDescription: 'Clinical Examination',
       currentUser,
@@ -133,17 +173,20 @@ export async function resolveWorkspaceCase(
   const { study, patient, report } = row;
 
   // Discover companion studies for this patient (excluding billing film charges)
-  const rawCompanions = await db
-    .select({
-      accessionNumber: studies.accessionNumber,
-      studyDescription: studies.scanType,
-      status: studies.status,
-      modality: studies.modality,
-    })
-    .from(studies)
-    .where(and(eq(studies.patientId, patient.id), ne(studies.id, study.id)));
+  let companionStudies: any[] = [];
+  if (patient?.id) {
+    const rawCompanions = await db
+      .select({
+        accessionNumber: studies.accessionNumber,
+        studyDescription: studies.scanType,
+        status: studies.status,
+        modality: studies.modality,
+      })
+      .from(studies)
+      .where(and(eq(studies.patientId, patient.id), ne(studies.id, study.id)));
 
-  const companionStudies = rawCompanions.filter((cs) => !isFilmChargesStudy(cs.studyDescription));
+    companionStudies = rawCompanions.filter((cs) => !isFilmChargesStudy(cs.studyDescription));
+  }
 
   let reportCurrentVersion = 1;
   if (report?.id) {
@@ -169,14 +212,24 @@ export async function resolveWorkspaceCase(
   };
 
   // Discover remote series via Unified Manifest (Hot Staging + S3 + PACS + Edge)
-  const { hasRemoteSeries, mappedRemoteSeries } = await discoverRemoteSeries(accession, study.modality);
+  const { hasRemoteSeries, mappedRemoteSeries } = await discoverRemoteSeries(study.accessionNumber || cleanAcc, study.modality);
 
   return {
-    study: { ...study, companionStudies },
-    patient,
+    study: {
+      ...study,
+      studyDescription: study.scanType || (study as any).studyDescription || 'Clinical Examination',
+      companionStudies,
+    },
+    patient: patient || {
+      id: study.patientId || study.id,
+      fullName: `Patient ${cleanAcc}`,
+      mrNumber: cleanAcc,
+      age: 45,
+      gender: 'Male',
+    },
     initialReport: initialReportWithHistory,
     isLocalCase: hasRemoteSeries,
-    localCaseId: hasRemoteSeries ? accession : undefined,
+    localCaseId: hasRemoteSeries ? (study.accessionNumber || cleanAcc) : undefined,
     localSeries: mappedRemoteSeries,
   };
 }
@@ -189,6 +242,26 @@ async function registerStudyFromExternalSource(opts: {
   studyDescription?: string | null;
   currentUser?: any;
 }) {
+  const targetAcc = opts.accession.trim().toUpperCase();
+
+  // Guard against duplicate study insert
+  const [existing] = await db
+    .select({ study: studies, patient: patients, report: reports })
+    .from(studies)
+    .leftJoin(patients, eq(patients.id, studies.patientId))
+    .leftJoin(reports, eq(reports.studyId, studies.id))
+    .where(
+      or(
+        eq(studies.accessionNumber, targetAcc),
+        eq(studies.accessionNumber, opts.accession.trim())
+      )
+    )
+    .limit(1);
+
+  if (existing) {
+    return existing;
+  }
+
   const patientRec = await resolvePatientByMrn({
     mrn: opts.mrn,
     fullName: opts.fullName,
@@ -197,27 +270,32 @@ async function registerStudyFromExternalSource(opts: {
   });
 
   const newStudyId = crypto.randomUUID();
-  const targetAcc = opts.accession.trim().toUpperCase();
+  const desc = opts.studyDescription || `${opts.modality} Examination`;
 
   await db.insert(studies).values({
     id: newStudyId,
     patientId: patientRec.id,
     accessionNumber: targetAcc,
-    modality: opts.modality,
-    scanType: opts.studyDescription || `${opts.modality} Examination`,
+    modality: opts.modality || 'MR',
+    scanType: desc,
+    bodyPart: desc,
     status: 'scheduled',
+    priority: 'routine',
+    scheduledAt: new Date().toISOString(),
     assignedRadiologistId: opts.currentUser?.id || null,
     assignedRadiologistName: opts.currentUser?.name || null,
     claimedAt: opts.currentUser?.id ? new Date() : null,
     createdAt: new Date(),
+    updatedAt: new Date(),
+    tenantId: 'tnt_lgh',
   } as any);
 
   const [reloaded] = await db
     .select({ study: studies, patient: patients, report: reports })
     .from(studies)
-    .innerJoin(patients, eq(patients.id, studies.patientId))
+    .leftJoin(patients, eq(patients.id, studies.patientId))
     .leftJoin(reports, eq(reports.studyId, studies.id))
-    .where(eq(studies.accessionNumber, opts.accession))
+    .where(eq(studies.accessionNumber, targetAcc))
     .limit(1);
 
   return reloaded;

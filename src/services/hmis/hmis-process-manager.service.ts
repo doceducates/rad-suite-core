@@ -154,9 +154,38 @@ export async function startGatewayProcess(force = false): Promise<{
   }
 }
 
+function findPortPid(port: number): number | null {
+  try {
+    const { execSync } = require('child_process');
+    const out = execSync(`netstat -ano | findstr :${port}`, { encoding: 'utf8' });
+    for (const line of out.split('\n')) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length >= 5 && parts[1]?.endsWith(`:${port}`) && parts[3] === 'LISTENING') {
+        const pid = parseInt(parts[4], 10);
+        if (!isNaN(pid) && pid > 0) return pid;
+      }
+    }
+  } catch {}
+  return null;
+}
+
 export async function stopGatewayProcess(): Promise<{ success: boolean; message: string }> {
   try {
-    const targetPid = activeChild?.pid || state.pid;
+    // 1. Graceful remote logout of all HMIS sessions before process termination
+    try {
+      const health = await checkGatewayHealth();
+      if (health.online) {
+        await fetch('http://127.0.0.1:3788/api/system/shutdown', {
+          method: 'POST',
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => {});
+        // Wait up to 1.5 seconds for browser contexts to submit logout forms
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    } catch {}
+
+    // 2. Terminate background process if still lingering
+    const targetPid = activeChild?.pid || state.pid || (process.platform === 'win32' ? findPortPid(3788) : null);
     if (targetPid) {
       if (process.platform === 'win32') {
         try {
@@ -169,11 +198,12 @@ export async function stopGatewayProcess(): Promise<{ success: boolean; message:
         } catch {}
       }
     }
+
     activeChild = null;
     state.pid = null;
     state.starting = false;
     state.startedAt = null;
-    return { success: true, message: 'HMIS Gateway process stopped.' };
+    return { success: true, message: 'HMIS Gateway sessions logged out and service stopped.' };
   } catch (err: any) {
     return { success: false, message: `Failed to stop gateway: ${err.message}` };
   }

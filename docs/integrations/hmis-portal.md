@@ -193,22 +193,21 @@ This document details the Punjab HMIS portal gateway integration, strict clinica
 
 ## 14. HMIS Locked Final Submission & Backend Pipeline Architecture
 - **Multi-Layer Clinical Safety Lock**:
-  - In strict compliance with Punjab HMIS Safety Invariants (AGENTS.md Rule 5), final report submission on the external HMIS portal (`action: 'submit'`) is **permanently locked by default**.
-  - **Layer 1 (Presentation / DOM)**: `ZenReportFooter` renders the `HMIS Submit` button immediately next to `HMIS Draft` with a `Lock` icon, an explicit `LOCKED` badge, and styling (`cursor-not-allowed`, `opacity-60`, `pointer-events-none`). A safety tooltip clearly explains that final submission is disabled until manual clinical verification gates are passed.
-  - **Layer 2 (Transport Controller)**: `POST /api/hmis/submit` interrogates `config.hmisAllowFinalSubmit`. When disabled (`false`), the endpoint fails closed immediately with HTTP `423 Locked`:
-    ```json
-    {
-      "success": false,
-      "locked": true,
-      "error": "HMIS Final Submission is locked by clinical safety policy. Only draft saves are currently permitted."
-    }
-    ```
-  - **Layer 3 (Domain / Service)**: `dispatchHmisSubmit()` in `src/services/hmis/hmis-report-dispatch.service.ts` verifies `config.hmisAllowFinalSubmit` before touching the network or database. If `false`, execution terminates and returns a typed clinical rejection.
+  - In strict compliance with Punjab HMIS Safety Invariants (AGENTS.md Rule 5), final report submission on the external HMIS portal (`action: 'submit'`) is locked by default and enabled via `HMIS_ALLOW_FINAL_SUBMIT=true`.
+  - **Layer 1 (Presentation / DOM)**: `ZenReportFooter` renders the `HMIS Submit` button immediately next to `HMIS Draft`. When unlocked, clicking the button invokes the mandatory pre-flight confirmation modal (`HmisSubmitConfirmModal`), preventing accidental one-click submissions.
+  - **Pre-Flight Confirmation Modal (`HmisSubmitConfirmModal`)**: Conforms strictly to Rule 8 canonical `<Modal>` primitives. It presents:
+    1. Patient demographic & exam summary (Name, Age, Gender, MRN, Accession, Modality, Scan Type).
+    2. Clinician attribution details (Reporting PGR Resident and Supervising Consultant Radiologist).
+    3. Impression preview with stripped attributions and clean clinical formatting.
+    4. Permanent medical record publication warning banner emphasizing that submission permanently writes to `hmis.punjab.gov.pk`.
+    5. Action buttons ("Cancel" and emerald "Confirm & Submit to HMIS" with spinner loading states).
+  - **Layer 2 (Transport Controller)**: `POST /api/hmis/submit` interrogates `config.hmisAllowFinalSubmit`. When disabled (`false`), the endpoint fails closed immediately with HTTP `423 Locked`. When enabled, it verifies case ownership, loads user credentials, and dispatches to the gateway.
+  - **Layer 3 (Domain / Service)**: `dispatchHmisSubmit()` in `src/services/hmis/hmis-report-dispatch.service.ts` verifies `config.hmisAllowFinalSubmit` before touching the network or database.
+  - **Layer 4 (Gateway Engine & Submit Guard)**: In `plugins/hmis-gateway`, `env.ALLOW_FINAL_SUBMIT` enables `safety.middleware.js` to allow `action: 'submit'`. `submit-guard.js` allows clicking `button[wire:click="save('submit')"]` while permanently enforcing anti-rejection (`/reject/i` remains strictly blocked). `radiology.service.js` clicks `SELECTORS.RADIOLOGY.SUBMIT_FINAL_BTN`, verifies completion, and captures an indelible audit screenshot (`submit-${mrn}-${Date.now()}.png`).
 - **Environment Toggle**:
-  - The feature gate is configured via `HMIS_ALLOW_FINAL_SUBMIT` (backend) and `NEXT_PUBLIC_HMIS_ALLOW_FINAL_SUBMIT` (client UI) in `.env` / runtime config.
-  - Defaults to `false` in all environments.
+  - The feature gate is configured via `HMIS_ALLOW_FINAL_SUBMIT=true` (backend and gateway `.env`) and `NEXT_PUBLIC_HMIS_ALLOW_FINAL_SUBMIT=true` (client UI) in `.env.local`.
 - **Durable Local Vault First Invariant**:
-  - When unlocked, any submit dispatch persists an indelible audit snapshot in `hmis_draft_vault` with `status: 'pending_submit'` BEFORE dispatching network packets to the gateway.
+  - Any submit dispatch persists an indelible audit snapshot in `hmis_draft_vault` with `status: 'pending_submit'` BEFORE dispatching network packets to the gateway.
   - The upstream payload dispatches to `${getGatewayBase()}/api/radiology/submit-result` with `action: 'submit'`.
   - Upon verified 200 OK from the gateway, the vault record is updated to `status: 'submitted'` and the local study `hmisStatus` is updated to `'submitted'`.
 
@@ -296,6 +295,45 @@ This document details the Punjab HMIS portal gateway integration, strict clinica
   - Column 2 contains full patient biographical information including **Patient Phone Number (Contact)** and **CNIC**, enabling radiologists and receptionists to coordinate directly with patients for follow-ups, recall scans, or contrast checks.
   - Column 5 extracts CPT procedure name alongside clinical urgency badges (`routine`, `urgent`, `emergency`).
   - Column 6 extracts all 9 lifecycle milestone timestamps along with the responsible doctor, radiographer, or staff member.
+
+---
+
+## 19. HMIS Single-Device Concurrency & Mandatory Pre-Shutdown Logout
+- **Punjab HMIS Single-Device Concurrency Restriction**:
+  - The Punjab HMIS portal strictly forbids concurrent active sessions for the same user credentials.
+  - If a session is left dangling in background browser instances or if the workstation is stopped abruptly (e.g. `taskkill /F`), the portal server keeps the session lock active, preventing the radiologist from logging in on other clinical workstations, mobile devices, or during app restart.
+- **Graceful Shutdown & Remote Portal Logout Endpoint (`POST /api/system/shutdown`)**:
+  - `POST /api/system/shutdown` and `POST /api/auth/shutdown` trigger `sessionManager.closeAll()`.
+  - The gateway submits `#logout-form` or clicks logout on `https://hmis.punjab.gov.pk` for every active user context.
+  - Waits for portal redirection to `/login` to ensure the remote cookie and session are officially invalidated by Punjab HMIS servers.
+  - Closes all Playwright browser contexts, unlinks local session storage states, and terminates the Node.js process with `process.exit(0)`.
+- **Automatic Gateway Stop on User Logout**:
+  - Calling `POST /api/hmis/logout` in Rad Suite now automatically executes remote portal logout, clears storage states, and stops the HMIS Gateway microservice via `stopGatewayProcess()`.
+  - The UI immediately updates to `HMIS Offline (Launch)` and frees the account for immediate login on external devices.
+- **Tauri Desktop & Node Process Lifecycle Hooks**:
+  - Tauri desktop app (`src-tauri/src/lib.rs`) executes `shutdown_hmis_gateway_if_running()` during window close events (`WindowEvent::CloseRequested`, `RunEvent::ExitRequested`), releasing the portal session before shutting down the local backend server.
+  - `scripts/stop-radsuite.ps1` provides a clean 1-command shutdown script that gracefully logs out HMIS before stopping Rad Suite.
+
+---
+
+## 20. Proceeded Patients Worklist Extraction Robustness Invariants (`/radiology/proceeded-patients`)
+- **Combined Add-Result Link Matching**:
+  - In HMIS `proceeded-patients`, examination links are formatted as `a[href*="combine-add-result"]` which frequently lack the `accession=` query parameter (supplying only `mrn` and `patient_investigation_id`).
+  - The scraper selects `a[href*="combine-add-result"], a[href*="accession="], a[href*="patient_investigation_id="]` and falls back to Column 6 investigation cell text, ensuring no study is dropped when `accession=` is omitted in the anchor href.
+- **Multi-Line Accession Un-wrapping**:
+  - On narrow screens and responsive table viewports, HMIS wraps accessions into multiple lines (e.g. `Accession# 192611\n001205`).
+  - Scraper strips all whitespace (`replace(/\s+/g, '')`) before regex evaluation, ensuring full 12-digit accession numbers (`192611001205`) are recovered rather than truncated 6-digit prefixes.
+- **Single-Digit Day Timestamp Parsing**:
+  - HMIS date formatting alternates between two-digit days (`05/Nov/2026`) and single-digit days (`5/Nov/2026`).
+  - Datetime parser pattern `([0-9]{1,2})\/([A-Za-z]{3})\/([0-9]{4})` normalizes days with `padStart(2, '0')`, ensuring days 1 through 9 of each month parse into valid ISO date objects (`YYYY-MM-DD`).
+- **Span Lookahead Delimiters**:
+  - Inline span tags without separating whitespace (`Name: Ali RazaCNIC: 3520120502201Gender: M`) use regex lookaheads `(?=\s*CNIC[:\s]|\s*Gender[:\s]|[\r\n]|$)` and exact 13-digit CNIC extractors `([0-9-]{13,15}|\d+)` to prevent bio string corruption.
+- **Bootstrap DateTimePicker Input Targeting & 48h Preset Selection**:
+  - Bootstrap datetime pickers wrap `<input>` elements inside `<div id="from-date-datetimepicker">`. Setting `.value` on the container div fails to populate the input.
+  - Automation targets `#from-date-datetimepicker input` directly and synchronizes both jQuery `$(div).data('DateTimePicker').date(...)` and native DOM `input`/`change` events.
+  - For standard shift intervals (within 48 hours), the handler natively detects and selects the portal's built-in 48-hour preset option, preserving native portal worklist stability.
+
+
 
 
 

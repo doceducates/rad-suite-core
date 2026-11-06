@@ -18,6 +18,7 @@ import {
   ExternalLink,
   FileText,
   Blocks,
+  Bot,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicianProfileSettings } from './clinician-profile-settings';
@@ -29,9 +30,10 @@ import { AdminClinicNodeSettings } from './admin-clinic-node-settings';
 import { SystemStorageSettings } from './system-storage-settings';
 import { AiProviderCockpit } from './ai-provider-cockpit';
 import { PluginManagerSettings } from './plugin-manager-settings';
+import { AdminMcpSettings } from './admin-mcp-settings';
 import type { User as UserType } from '@/types';
 
-type SettingsTab = 'profile' | 'hmis' | 'google' | 'display' | 'ai' | 'pacs' | 'clinic-node' | 'storage' | 'plugins';
+type SettingsTab = 'profile' | 'hmis' | 'google' | 'display' | 'ai' | 'pacs' | 'clinic-node' | 'storage' | 'plugins' | 'mcp';
 
 interface SettingsTabbedContainerProps {
   user: UserType | null;
@@ -102,6 +104,7 @@ export function SettingsTabbedContainer({
 
   const adminTabs: { id: SettingsTab; label: string; icon: any; badge?: string }[] = isAdmin
     ? [
+        { id: 'mcp', label: 'AI Agents & MCP', icon: Bot, badge: 'Admin' },
         { id: 'pacs', label: 'PACS & DICOM Routing', icon: Server, badge: 'Admin' },
         { id: 'clinic-node', label: 'Clinic PC Node', icon: HardDrive, badge: 'Admin' },
         { id: 'storage', label: 'Storage & Architecture', icon: Database, badge: 'Admin' },
@@ -119,7 +122,7 @@ export function SettingsTabbedContainer({
         .toUpperCase()
     : 'DR';
 
-  const isCurrentTabAdminOnly = ['pacs', 'clinic-node', 'storage'].includes(activeTab);
+  const isCurrentTabAdminOnly = ['pacs', 'clinic-node', 'storage', 'mcp'].includes(activeTab);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto text-xs font-sans">
@@ -295,6 +298,8 @@ export function SettingsTabbedContainer({
             {activeTab === 'clinic-node' && <AdminClinicNodeSettings />}
 
             {activeTab === 'storage' && <SystemStorageSettings />}
+
+            {activeTab === 'mcp' && <AdminMcpSettings isAdmin={isAdmin} />}
 
             {activeTab === 'plugins' && (
               <PluginManagerSettings

@@ -66,6 +66,7 @@ export function useReportExternalSync({
               modality: study?.modality || modality,
               bodyPart: study?.bodyPart,
               hmisCpt: study?.hmisCpt,
+              hmisInvestigationId: study?.hmisInvestigationId || (study as any)?.investigationId,
               technique: report.technique,
               findings: report.findings,
               impression: report.impression,

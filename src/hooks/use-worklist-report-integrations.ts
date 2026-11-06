@@ -62,6 +62,8 @@ export function useWorklistReportIntegrations({
             scanType: study.studyDescription,
             modality: study.modality,
             bodyPart: study.bodyPart,
+            hmisCpt: study.hmisCpt,
+            hmisInvestigationId: study.hmisInvestigationId || (study as any).investigationId,
             technique,
             findings: clinicalTextToHtml(findings),
             impression: clinicalTextToHtml(impression),

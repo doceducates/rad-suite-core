@@ -30,17 +30,26 @@ export {
   getIconImageBuffer,
 } from './anatomy-assets.service';
 
-const RESOURCE_DIR = process.env.VOXEN_ANATOMY_DIR || path.join(process.cwd(), 'anatomy');
-const DB_PATH = path.join(RESOURCE_DIR, 'database', 'anatomy_clean.db');
+function resolveDbPath(): string | null {
+  const candidates: string[] = [
+    ...(process.env.VOXEN_ANATOMY_DIR ? [path.join(process.env.VOXEN_ANATOMY_DIR, 'database', 'anatomy_clean.db')] : []),
+    path.join(process.cwd(), 'anatomy', 'database', 'anatomy_clean.db'),
+    path.join(process.cwd(), 'radatlas', 'radatlas_complete.radatlas'),
+    ...(process.env.RADATLAS_DIR ? [path.join(process.env.RADATLAS_DIR, 'radatlas_complete.radatlas')] : []),
+    'D:\\Projects\\Rad-Reporting\\IMAIOS\\eAnatomy_Resource\\database\\anatomy_clean.db',
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
 
 let dbInstance: DatabaseType | null = null;
 let layersCache: Record<string, AnatomyLayerMask[]> | null = null;
 
 function getDb(): DatabaseType | null {
   if (dbInstance) return dbInstance;
-  if (!fs.existsSync(DB_PATH)) return null;
+  const dbPath = resolveDbPath();
+  if (!dbPath) return null;
   try {
-    dbInstance = new Database(DB_PATH, { readonly: true, fileMustExist: true });
+    dbInstance = new Database(dbPath, { readonly: true, fileMustExist: true });
     return dbInstance;
   } catch (err) {
     console.error('[AnatomyService] Failed to open database:', err);
@@ -64,17 +73,18 @@ function getLayersCatalog(): Record<string, AnatomyLayerMask[]> {
 }
 
 export function isAnatomyAvailable(): boolean {
-  return fs.existsSync(DB_PATH);
+  return resolveDbPath() !== null;
 }
 
 export function getAnatomyStatus(): { available: boolean; modulesCount: number; dbPath: string } {
+  const dbPath = resolveDbPath() || '';
   const db = getDb();
-  if (!db) return { available: false, modulesCount: 0, dbPath: DB_PATH };
+  if (!db) return { available: false, modulesCount: 0, dbPath };
   try {
     const row = db.prepare('SELECT COUNT(*) as count FROM module').get() as { count: number } | undefined;
-    return { available: true, modulesCount: row?.count ?? 0, dbPath: DB_PATH };
+    return { available: true, modulesCount: row?.count ?? 0, dbPath };
   } catch {
-    return { available: false, modulesCount: 0, dbPath: DB_PATH };
+    return { available: false, modulesCount: 0, dbPath };
   }
 }
 

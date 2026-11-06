@@ -31,6 +31,7 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **Strict Zero-Submit & Zero-Reject**: ONLY draft saves (`action: 'save'`) are permitted. Final submission and Reject links MUST be hard-locked at DOM, network, and controller layers.
 - **Durable Local Vault First**: Every report MUST be saved in Rad Suite's `hmis_draft_vault` before any network packet is dispatched to HMIS.
 - **Deferred Livewire Sync**: Updating TinyMCE iframe requires updating underlying textarea and dispatching native DOM `input` and `change` events.
+- **Single-Device Session Concurrency & Mandatory Pre-Shutdown Logout**: HMIS blocks multiple active logins for the same account. Whenever a user logs out of HMIS or the workstation/Tauri stops, the system MUST gracefully log out of the HMIS portal (`#logout-form` / `/logout`) and terminate the gateway process (`POST /api/system/shutdown`). Hard-killing the gateway (`taskkill /F`) without remote portal logout is strictly prohibited to prevent account lockouts on other devices.
 
 ## 6. Database Safety (`radsuite.db`), Multi-Tenant Architecture & Backup Invariant
 - **Canonical Database (`radsuite.db`)**: Workstation database is strictly `./radsuite.db` (do not rename in core; it houses all clinical cases, reports, and schema migrations).
@@ -113,5 +114,11 @@ When working on specific features, refer to the authoritative documentation file
 | **Google Docs & Drive Sync** | [`docs/integrations/google-docs-drive.md`](docs/integrations/google-docs-drive.md) | Restricted OAuth (`drive.file`), clinical folder tree, native doc upload, auto-sync |
 | **Anatomy Atlas & Self-Quiz** | [`docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md`](docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md) | 49 eAnatomy modules, normalized cross-section pins, scout lines, Latin/English TA, self-quiz engine |
 | **Vitrea 3D VRT & GIR Raymarcher** | [`docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md`](docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md) | 6-tap normal gradient, Blinn-Phong GIR specular, stochastic jitter, early ray exit, Vitrea presets |
+| **MCP & AI Agent Connectivity** | [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md) | Universal Stdio/SSE MCP server, tenant isolation, RBAC scopes, extensible tool registry |
 | **Full Documentation Index** | [`docs/INDEX.md`](docs/INDEX.md) | Master table of contents and complete map of all documentation |
+
+## 17. Model Context Protocol (MCP) & AI Agent Invariant
+- **Universal Tool Registry & RBAC**: All AI agent interactions MUST register via `McpToolRegistry` with default-deny RBAC scopes.
+- **Tenant Isolation & Zero-Submit**: Every tool enforces row-level `tenantId`. Mutations are strictly confined to draft state (`status: 'draft'`).
+- **Tamper-Evident Audit**: Every tool execution triggers `auditService.log()`. Reference: [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md).
 

@@ -59,6 +59,7 @@ export function ZenReportCanvas({
   const [templateRev, setTemplateRev] = useState(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false);
+  const [isSubmitConfirmOpen, setIsSubmitConfirmOpen] = useState(false);
   const [reportingTab, setReportingTab] = useState<'standard' | 'discussion'>('standard');
 
   const { isPolishingWholeReport, polishNotice, handleQuickPolishWholeReport } = useQuickPolishReport({
@@ -291,7 +292,7 @@ export function ZenReportCanvas({
           authorName: pgrName, consultantName,
         })}
         onSendToHmis={onSendToHmis} sendingHmis={sendingHmis}
-        onSubmitToHmis={onSubmitToHmis} submittingHmis={submittingHmis} isFinalSubmitAllowed={isFinalSubmitAllowed}
+        onSubmitToHmis={onSubmitToHmis ? () => setIsSubmitConfirmOpen(true) : undefined} submittingHmis={submittingHmis} isFinalSubmitAllowed={isFinalSubmitAllowed}
         onRevertHmis={onRevertHmis} revertingHmis={revertingHmis}
         onSyncGoogleDoc={onSyncGoogleDoc} syncingGoogleDoc={syncingGoogleDoc} googleDocUrl={googleDocUrl}
         onExportPdf={handleExportPdf} onExportDocx={handleExportDocx} exportingPdf={isExporting} exportingDocx={isExporting}
@@ -312,6 +313,19 @@ export function ZenReportCanvas({
         modality={modality}
         studyDescription={studyDescription}
         report={report}
+        isSubmitConfirmOpen={isSubmitConfirmOpen}
+        onCloseSubmitConfirm={() => setIsSubmitConfirmOpen(false)}
+        onConfirmSubmit={() => {
+          setIsSubmitConfirmOpen(false);
+          onSubmitToHmis?.({ deepVerify: true });
+        }}
+        submittingHmis={submittingHmis}
+        patientName={patientName}
+        patientAge={patientAge}
+        patientGender={patientGender}
+        patientMrn={patientMrn}
+        pgrName={pgrName}
+        consultantName={consultantName}
       />
     </div>
   );

@@ -11,7 +11,10 @@ import Database from 'better-sqlite3';
 import type { Database as DatabaseType } from 'better-sqlite3';
 
 const DEFAULT_RADATLAS_DIR =
-  process.env.RADATLAS_DIR || 'D:\\Projects\\Rad-Reporting\\IMAIOS\\dist\\radatlas';
+  process.env.RADATLAS_DIR ||
+  (fs.existsSync(path.join(process.cwd(), 'radatlas'))
+    ? path.join(process.cwd(), 'radatlas')
+    : 'D:\\Projects\\Rad-Reporting\\IMAIOS\\dist\\radatlas');
 const DEFAULT_PASSPHRASE = 'RadSuite-Universal-Anatomy-Core-v1';
 const DEFAULT_SALT = 'RadAtlas-Vault-Salt-2026';
 

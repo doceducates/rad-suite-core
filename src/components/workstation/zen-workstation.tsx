@@ -316,6 +316,7 @@ export function ZenWorkstation({
             report={report} setReport={setReport} onOpenCommandPalette={() => { setPacsSearchInitialFilter('all'); setIsPacsSearchOpen(true); }}
             onStructure={handleStructureWithMedGemma} structuring={structuring} onSave={() => handleSave()} syncStatus={syncStatus} savedTime={savedTime}
             onSendToHmis={isHmisActive && !isClaimedByOther ? handleSendToHmisWithAutoClaim : undefined} sendingHmis={sendingHmis} onSubmitToHmis={isHmisActive && !isClaimedByOther ? handleSubmitToHmisWithAutoClaim : undefined} submittingHmis={submittingHmis}
+            isFinalSubmitAllowed={Boolean(config.hmisAllowFinalSubmit)}
             onRevertHmis={isHmisActive && !isClaimedByOther ? handleRevertHmis : undefined} revertingHmis={revertingHmis} onSyncGoogleDoc={handleSyncGoogleDoc} syncingGoogleDoc={syncingGoogleDoc} googleDocUrl={googleDocUrl}
             isTakenUpByMe={isTakenUpByMe} isClaimedByOther={isClaimedByOther} claimedByName={claimedByName} claimingCase={claimingCase}
             onClaimCase={hasStudy && !isTakenUpByMe && !isClaimedByOther ? handleClaimCurrentStudy : undefined} hasStudy={hasStudy} recentCases={recentCases}
@@ -335,9 +336,7 @@ export function ZenWorkstation({
 
       {hasStudy && (
         <WorklistEditPatientModal
-          isOpen={isEditingPatient}
-          study={currentStudy}
-          onClose={() => setIsEditingPatient(false)}
+          isOpen={isEditingPatient} study={currentStudy} onClose={() => setIsEditingPatient(false)}
           onPatientUpdated={(u) => {
             setCurrentStudy(u);
             setCurrentPatient({ id: u.studyId || currentPatient.id, fullName: u.patientName, mrNumber: u.patientMrn, mrn: u.patientMrn, age: String(u.age), gender: u.gender });

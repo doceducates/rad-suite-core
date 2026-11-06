@@ -61,7 +61,7 @@ function createInstances(seriesId: string, count: number, thickness = 5.0): Dico
 
 export function getSyntheticStudyDetail(accession: string, modality: string = 'CT'): StudyDetail {
   const modUpper = modality.toUpperCase();
-  const isMR = modUpper === 'MRI';
+  const isMR = modUpper === 'MRI' || modUpper === 'MR';
   const isXR = modUpper === 'CR' || modUpper === 'DX';
 
   let series: DicomSeries[] = [];

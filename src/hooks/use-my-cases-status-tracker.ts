@@ -91,15 +91,23 @@ export function useMyCasesStatusTracker({
                 }
                 // Instant optimistic live update for this case in the table!
                 setCases((prev) =>
-                  prev.map((c) =>
-                    c.accessionNumber.toLowerCase() === acc.toLowerCase()
+                  prev.map((c) => {
+                    const cAcc = c.accessionNumber.toLowerCase();
+                    const targetAcc = acc.toLowerCase();
+                    const isMatch =
+                      cAcc === targetAcc ||
+                      cAcc.endsWith(targetAcc) ||
+                      targetAcc.endsWith(cAcc) ||
+                      (syncedStudy.accession && cAcc === syncedStudy.accession.toLowerCase());
+
+                    return isMatch
                       ? {
                           ...c,
                           status: syncedStudy.status || c.status,
                           hmisStatus: syncedStudy.hmisStatus || c.hmisStatus,
                         }
-                      : c
-                  )
+                      : c;
+                  })
                 );
               }
 

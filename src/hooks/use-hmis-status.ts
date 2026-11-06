@@ -143,12 +143,18 @@ export function useHmisStatus(pollIntervalMs: number = 12000) {
     try {
       const res = await fetch('/api/hmis/logout', { method: 'POST' });
       const data = await res.json().catch(() => ({}));
-      await fetch('/api/hmis/force-release', { method: 'POST' }).catch(() => {});
+      setStatus((prev) => ({
+        ...prev,
+        online: false,
+        activeSessions: 0,
+        hasActiveSession: false,
+        loading: false,
+      }));
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('hmis-status-changed'));
       }
       await checkStatus();
-      return { success: Boolean(res.ok && data.success), message: data.message };
+      return { success: Boolean(res.ok && data.success), message: data.message || 'HMIS session logged out and gateway stopped.' };
     } catch (err: any) {
       return { success: false, message: err.message };
     }

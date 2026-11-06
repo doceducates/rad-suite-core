@@ -35,7 +35,7 @@ export const getWorklistTool: McpToolDefinition = {
         clinicalHistory: studies.clinicalHistory,
         assignedRadiologistId: studies.assignedRadiologistId,
         patientName: patients.fullName,
-        patientMrn: patients.mrn,
+        patientMrn: patients.mrNumber,
         patientAge: patients.age,
         patientGender: patients.gender,
         reportStatus: reports.status,
@@ -99,7 +99,7 @@ export const getCaseTool: McpToolDefinition = {
       numInstances: study.numInstances,
       assignedRadiologistId: study.assignedRadiologistId,
       patient: {
-        mrn: patient.mrn,
+        mrn: patient.mrNumber,
         fullName: patient.fullName,
         age: patient.age,
         gender: patient.gender,

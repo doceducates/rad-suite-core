@@ -266,7 +266,24 @@ fn wait_for_backend_and_navigate(app: tauri::AppHandle) {
     log::error!("Rad Suite backend did not respond on port {} after 24 seconds.", port);
 }
 
+fn shutdown_hmis_gateway_if_running() {
+    if is_port_reachable(3788) {
+        use std::io::Write;
+        use std::net::SocketAddr;
+        use std::time::Duration;
+        log::info!("Releasing HMIS portal session and shutting down HMIS gateway (port 3788)...");
+        let addr = SocketAddr::from(([127, 0, 0, 1], 3788));
+        if let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
+            let req = "POST /api/system/shutdown HTTP/1.1\r\nHost: 127.0.0.1:3788\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+            let _ = stream.write_all(req.as_bytes());
+            let _ = stream.flush();
+            std::thread::sleep(Duration::from_millis(800));
+        }
+    }
+}
+
 fn stop_backend_server() {
+    shutdown_hmis_gateway_if_running();
     if let Ok(mut lock) = SERVER_CHILD.lock() {
         if let Some(mut child) = lock.take() {
             log::info!("Stopping background backend server (PID {})...", child.id());

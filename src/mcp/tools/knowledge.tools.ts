@@ -26,11 +26,9 @@ export const anatomyLookupTool: McpToolDefinition = {
         count: structures.length,
         structures: structures.map((s) => ({
           id: s.id,
-          name: s.name,
-          latinName: s.latinName,
-          categoryName: s.categoryName,
-          moduleTitle: s.moduleTitle,
-          moduleCode: s.moduleCode,
+          name: s.name_en,
+          latinName: s.name_la || null,
+          sliceCount: s.slice_count,
         })),
       };
     } catch (err: any) {
@@ -65,11 +63,13 @@ export const radiopaediaSearchTool: McpToolDefinition = {
       cases: result.cases.slice(0, 10).map((c) => ({
         id: c.id,
         title: c.title,
-        diagnosis: c.diagnosis,
         modality: c.modality,
-        system: c.system,
-        findingsSummary: c.findingsSummary,
-        url: c.url,
+        bodyPart: c.bodyPart,
+        demographics: c.demographics,
+        url: c.radiopaediaUrl,
+        keyFindings: c.keyFindings,
+        diagnosticPearls: c.diagnosticPearls,
+        differentialDiagnoses: c.differentialDiagnoses,
       })),
     };
   },
