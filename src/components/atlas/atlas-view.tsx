@@ -1,14 +1,14 @@
 'use client';
 
-// Layer 4: Atlas View Master Orchestrator (<315 lines)
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+// Layer 4: Atlas View Master Orchestrator (<280 lines)
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AtlasHeader } from './atlas-header';
 import { AtlasModuleSelector } from './atlas-module-selector';
 import { AtlasSliceViewer } from './atlas-slice-viewer';
 import { AtlasStructureSidebar } from './atlas-structure-sidebar';
 import { useAtlasQuiz } from '@/hooks/use-atlas-quiz';
+import { useAtlasNavSync } from '@/hooks/use-atlas-nav-sync';
 import { notify } from '@/services/notification.service';
-import { broadcastAtlasNavState } from '@/lib/atlas-nav-bus';
 import type { AtlasThemeId } from '@/lib/atlas-icon-map';
 import type {
   AnatomyModuleSummary,
@@ -44,68 +44,11 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
   const [selectedStructureId, setSelectedStructureId] = useState<number | null>(null);
   const [atlasTheme, setAtlasTheme] = useState<AtlasThemeId>('clay');
 
-  // Load persisted theme & last module
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('radsuite.atlas_theme') as AtlasThemeId | null;
-      if (saved && ['clay', 'wax', 'kintsugi'].includes(saved)) {
-        setAtlasTheme(saved);
-      }
-      const lastMod = localStorage.getItem('radsuite.atlas_last_module');
-      if (lastMod && modules.some((m) => m.code === lastMod)) {
-        setActiveCode(lastMod);
-      }
-    } catch {}
-  }, [modules]);
-
-  useEffect(() => {
-    if (activeCode) {
-      try {
-        localStorage.setItem('radsuite.atlas_last_module', activeCode);
-      } catch {}
-    }
-  }, [activeCode]);
-
-  // Synchronize state with top workstation navbar
-  useEffect(() => {
-    broadcastAtlasNavState({
-      activeModuleTitle: moduleDetails?.title || null,
-      activeModuleCode: activeCode,
-      isSelectorOpen,
-      currentTheme: atlasTheme,
-    });
-  }, [moduleDetails, activeCode, isSelectorOpen, atlasTheme]);
-
-  // Listen for Continue event from top header
-  useEffect(() => {
-    const handleContinue = () => {
-      if (moduleDetails) setIsSelectorOpen(false);
-    };
-    window.addEventListener('radsuite:atlas-continue', handleContinue);
-    return () => window.removeEventListener('radsuite:atlas-continue', handleContinue);
-  }, [moduleDetails]);
-
-  // Listen for History Back event from top DesktopHistoryControls
-  useEffect(() => {
-    const handleHistoryBack = (e: Event) => {
-      if (!isSelectorOpen) {
-        e.preventDefault();
-        setIsSelectorOpen(true);
-      }
-    };
-    window.addEventListener('radsuite:history-back', handleHistoryBack);
-    return () => window.removeEventListener('radsuite:history-back', handleHistoryBack);
-  }, [isSelectorOpen]);
-
-  // Listen for Theme Change event from top WorkstationThemeDropdown
-  useEffect(() => {
-    const handleThemeEvent = (e: Event) => {
-      const custom = e as CustomEvent<{ theme: AtlasThemeId }>;
-      if (custom.detail?.theme) setAtlasTheme(custom.detail.theme);
-    };
-    window.addEventListener('radsuite:atlas-theme-change', handleThemeEvent);
-    return () => window.removeEventListener('radsuite:atlas-theme-change', handleThemeEvent);
-  }, []);
+  // Synchronize top workstation navbar, history controls & persisted preferences
+  useAtlasNavSync({
+    modules, activeCode, setActiveCode, moduleDetails,
+    isSelectorOpen, setIsSelectorOpen, atlasTheme, setAtlasTheme,
+  });
 
   // Load Module Details
   useEffect(() => {
@@ -147,33 +90,69 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
     );
   }, [moduleDetails, activeSeriesId]);
 
-  // Load Slice Annotations
+  // Series-wide annotation cache for 0ms instantaneous slice lookups
+  const seriesAnnotationsCache = useRef<Map<number, Record<number, AnatomySliceAnnotations>>>(new Map());
+
+  // Load Batch Series Annotations in 1 single HTTP request
   useEffect(() => {
-    if (!currentSeries || !currentSeries.slices[currentSliceIndex]) return;
-    const sliceId = currentSeries.slices[currentSliceIndex].id;
+    if (!activeSeriesId) return;
     let cancelled = false;
 
-    async function loadSlice() {
+    async function loadSeriesAnnotations() {
+      if (seriesAnnotationsCache.current.has(activeSeriesId)) {
+        const cached = seriesAnnotationsCache.current.get(activeSeriesId)!;
+        const currentSlice = currentSeries?.slices[currentSliceIndex];
+        if (currentSlice && cached[currentSlice.id]) {
+          setAnnotations(cached[currentSlice.id]);
+        }
+        return;
+      }
+
       try {
-        const res = await fetch(`/api/anatomy/slice/${sliceId}`);
-        if (!res.ok) throw new Error('Failed to load slice');
+        const res = await fetch(`/api/anatomy/series/${activeSeriesId}/annotations`);
+        if (!res.ok) throw new Error('Failed to load series annotations');
         const json = await res.json();
-        if (!cancelled) {
-          setAnnotations({
-            points: json.points || [],
-            scout_lines: json.scout_lines || [],
-          });
+        if (!cancelled && json.success && json.annotations) {
+          seriesAnnotationsCache.current.set(activeSeriesId, json.annotations);
+          const currentSlice = currentSeries?.slices[currentSliceIndex];
+          if (currentSlice && json.annotations[currentSlice.id]) {
+            setAnnotations(json.annotations[currentSlice.id]);
+          }
         }
       } catch (err) {
         console.error(err);
       }
     }
 
-    loadSlice();
+    loadSeriesAnnotations();
     return () => {
       cancelled = true;
     };
-  }, [currentSeries, currentSliceIndex]);
+  }, [activeSeriesId, currentSeries, currentSliceIndex]);
+
+  // Synchronize Annotations on Slice Change (0ms Instant RAM Lookup)
+  useEffect(() => {
+    if (!currentSeries || !currentSeries.slices[currentSliceIndex]) return;
+    const sliceId = currentSeries.slices[currentSliceIndex].id;
+    const seriesMap = seriesAnnotationsCache.current.get(activeSeriesId);
+    if (seriesMap && seriesMap[sliceId]) {
+      setAnnotations(seriesMap[sliceId]);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/anatomy/slice/${sliceId}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!cancelled && json.points) {
+          setAnnotations({ points: json.points, scout_lines: json.scout_lines || [] });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentSeries, currentSliceIndex, activeSeriesId]);
 
   // Category Filter Handlers
   const handleToggleFilter = useCallback((filterId: number) => {
@@ -243,10 +222,7 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
                 moduleCode={activeCode}
                 series={currentSeries}
                 seriesList={moduleDetails?.series || []}
-                onSelectSeries={(id) => {
-                  setActiveSeriesId(id);
-                  setCurrentSliceIndex(0);
-                }}
+                onSelectSeries={(id) => { setActiveSeriesId(id); setCurrentSliceIndex(0); }}
                 currentSliceIndex={currentSliceIndex}
                 onSliceChange={setCurrentSliceIndex}
                 annotations={{ points: visiblePoints, scout_lines: annotations.scout_lines }}
@@ -305,9 +281,7 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
               onNextQuizQuestion={selectNextQuizTarget}
               modules={modules}
               activeModuleCode={activeCode}
-              onSelectModule={(code) => {
-                setActiveCode(code);
-              }}
+              onSelectModule={(code) => setActiveCode(code)}
               currentTheme={atlasTheme}
               isOpen={isSidebarOpen}
               onClose={() => setIsSidebarOpen(false)}

@@ -6,6 +6,7 @@ import {
   getModules,
   getModuleDetails,
   getSliceAnnotations,
+  getSeriesAnnotations,
   searchStructures,
   resolveSliceImagePath,
   resolveIconPath,
@@ -146,6 +147,21 @@ describe('Anatomy Service (IMAIOS eAnatomy Integration)', () => {
       expect(maskBuf[1]).toBe(0x50);
       expect(maskBuf[2]).toBe(0x4e);
       expect(maskBuf[3]).toBe(0x47);
+    }
+  });
+
+  it('retrieves series-wide batch annotations for instantaneous RAM caching', () => {
+    if (!isAnatomyAvailable()) return;
+    const details = getModuleDetails('brain3dmri');
+    const seriesId = details?.series[0]?.id;
+    if (seriesId) {
+      const batch = getSeriesAnnotations(seriesId);
+      expect(typeof batch).toBe('object');
+      const sliceIds = Object.keys(batch);
+      expect(sliceIds.length).toBeGreaterThanOrEqual(10);
+      const firstSliceAnn = batch[Number(sliceIds[0])];
+      expect(firstSliceAnn).toHaveProperty('points');
+      expect(firstSliceAnn).toHaveProperty('scout_lines');
     }
   });
 });

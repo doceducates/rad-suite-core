@@ -1,5 +1,6 @@
 // Layer 2/4 Helper: Isolated Worklist Report Persistence
-import { clinicalTextToHtml } from '@/lib/clinical-format';
+import { clinicalTextToHtml, formatFullClinicalReport } from '@/lib/clinical-format';
+import { copyToClipboard } from '@/lib/clipboard';
 import type { PacsStudyResult } from '@/types/pacs';
 import type { ReportStatus } from '@/types';
 
@@ -68,4 +69,17 @@ export async function saveWorklistReportPayload({
   }
 
   return { reportId: data.reportId };
+}
+
+export async function fetchWorklistReportData(targetStudy: PacsStudyResult) {
+  const q = targetStudy.studyId || targetStudy.accessionNumber;
+  const res = await fetch(`/api/reports?studyId=${encodeURIComponent(q)}`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.report || null;
+}
+
+export async function copyFullReportText(params: Parameters<typeof formatFullClinicalReport>[0]): Promise<boolean> {
+  const reportText = formatFullClinicalReport(params);
+  return copyToClipboard(reportText);
 }

@@ -77,7 +77,8 @@ export const POST = withAuth(
             const isUpdated =
               syncRes.hmisStatus === 'published' ||
               syncRes.status === 'final' ||
-              syncRes.status !== st.status;
+              syncRes.hmisStatus === 'verified' ||
+              (syncRes.status !== st.status && syncRes.status !== 'draft' && syncRes.status !== 'scheduled');
             if (isUpdated) updatedCount++;
             results.push({ ...syncRes, isUpdated });
           }

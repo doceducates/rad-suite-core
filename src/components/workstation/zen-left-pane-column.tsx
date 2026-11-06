@@ -141,6 +141,15 @@ export function ZenLeftPaneColumn(props: ZenLeftPaneColumnProps) {
 
       {/* 3. DICOM Panes Viewport / 3D Studio */}
       <div className="flex-1 min-h-0 relative overflow-hidden">
+        {/* Awaiting PACS DICOM Transfer Badge */}
+        {!isLocalCase && (!localSeries || localSeries.length === 0) && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container/90 border border-outline-variant/80 text-[10px] text-secondary shadow-md backdrop-blur-xs">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              <span>Awaiting PACS DICOM transfer &bull; Reporting mode active</span>
+            </div>
+          </div>
+        )}
         {is3D ? (
           <Zen3DVolumeStage
             localCaseId={localCaseId}

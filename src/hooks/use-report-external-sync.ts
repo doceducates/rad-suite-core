@@ -55,33 +55,54 @@ export function useReportExternalSync({
     setSendingHmis(true);
     import('@/services/hmis/hmis-background-queue.service')
       .then(({ enqueueHmisDrafts }) => {
-        enqueueHmisDrafts(
-          [
-            {
-              studyId,
-              accessionNumber: accession || 'UNKNOWN',
-              patientMrn: mrn,
-              patientName: patient?.fullName || patient?.name || study?.patientName,
-              scanType: study?.scanType || study?.studyDescription,
-              modality: study?.modality || modality,
-              bodyPart: study?.bodyPart,
-              hmisCpt: study?.hmisCpt,
-              hmisInvestigationId: study?.hmisInvestigationId || (study as any)?.investigationId,
-              technique: report.technique,
-              findings: report.findings,
-              impression: report.impression,
-              clinicalHistory: report.clinicalHistory || study?.clinicalHistory,
-            },
-          ],
+        const draftItems: any[] = [
           {
-            doctorName: pgrName,
-            deepVerify: options?.deepVerify,
-            originPath: typeof window !== 'undefined' ? window.location.pathname : '',
-            onComplete: () => {
-              setSendingHmis(false);
-            },
+            studyId,
+            accessionNumber: accession || 'UNKNOWN',
+            patientMrn: mrn,
+            patientName: patient?.fullName || patient?.name || study?.patientName,
+            scanType: study?.scanType || study?.studyDescription,
+            modality: study?.modality || modality,
+            bodyPart: study?.bodyPart,
+            hmisCpt: study?.hmisCpt,
+            hmisInvestigationId: study?.hmisInvestigationId || (study as any)?.investigationId,
+            technique: report.technique,
+            findings: report.findings,
+            impression: report.impression,
+            clinicalHistory: report.clinicalHistory || study?.clinicalHistory,
+          },
+        ];
+
+        if (options?.dispatchCompanions && Array.isArray(study?.companionStudies)) {
+          for (const cs of study.companionStudies) {
+            if (cs.accessionNumber && cs.accessionNumber !== accession) {
+              draftItems.push({
+                studyId: cs.studyId,
+                accessionNumber: cs.accessionNumber,
+                patientMrn: mrn,
+                patientName: patient?.fullName || patient?.name || study?.patientName,
+                scanType: cs.studyDescription || study?.studyDescription,
+                modality: cs.modality || study?.modality || modality,
+                bodyPart: cs.bodyPart || study?.bodyPart,
+                hmisCpt: cs.hmisCpt,
+                hmisInvestigationId: cs.hmisInvestigationId || (cs as any)?.investigationId,
+                technique: report.technique,
+                findings: report.findings,
+                impression: report.impression,
+                clinicalHistory: report.clinicalHistory || study?.clinicalHistory,
+              });
+            }
           }
-        );
+        }
+
+        enqueueHmisDrafts(draftItems, {
+          doctorName: pgrName,
+          deepVerify: options?.deepVerify,
+          originPath: typeof window !== 'undefined' ? window.location.pathname : '',
+          onComplete: () => {
+            setSendingHmis(false);
+          },
+        });
       })
       .catch(() => {
         setSendingHmis(false);

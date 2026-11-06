@@ -1,6 +1,6 @@
 'use client';
 
-// Layer 4: Atlas Callout Overlay with Active Z-Order & Zero Scout Lines (<190 lines)
+// Layer 4: Atlas Callout Overlay with Cached Sub-pixel Geometry (<200 lines)
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   pickTopPrioritized,
@@ -25,8 +25,17 @@ interface AtlasCalloutOverlayProps {
   isQuizMode: boolean;
   quizTargetStructureId?: number | null;
   onQuizPinClick?: (id: number) => void;
+  zoom?: number;
+  pan?: { x: number; y: number };
   transformKey?: string;
   textSize?: 'sm' | 'md' | 'lg';
+}
+
+interface ViewportGeo {
+  cWidth: number;
+  cHeight: number;
+  iw: number;
+  ih: number;
 }
 
 export function AtlasCalloutOverlay({
@@ -40,11 +49,13 @@ export function AtlasCalloutOverlay({
   showPins,
   isQuizMode,
   onQuizPinClick,
+  zoom = 1.0,
+  pan = { x: 0, y: 0 },
   transformKey,
   textSize = 'md',
 }: AtlasCalloutOverlayProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
-  const [layoutTick, setLayoutTick] = useState(0);
+  const [geo, setGeo] = useState<ViewportGeo>({ cWidth: 0, cHeight: 0, iw: 0, ih: 0 });
 
   // When active structure is deselected, purge residual hover state
   useEffect(() => {
@@ -53,47 +64,60 @@ export function AtlasCalloutOverlay({
     }
   }, [selectedStructureId]);
 
+  // Measure base container and image layout boxes via ResizeObserver (Zero Forced Reflows)
   const updateDimensions = useCallback(() => {
-    setLayoutTick((t) => t + 1);
-  }, []);
+    const cEl = containerRef.current;
+    const imgEl = imageRef.current;
+    if (!cEl || !imgEl) return;
+    const cWidth = cEl.clientWidth;
+    const cHeight = cEl.clientHeight;
+    const iw = imgEl.clientWidth || (imgEl.naturalWidth ? Math.min(cWidth - 80, imgEl.naturalWidth) : 0);
+    const ih = imgEl.clientHeight || (imgEl.naturalHeight ? Math.min(cHeight - 80, imgEl.naturalHeight) : 0);
+    if (cWidth && cHeight && iw && ih) {
+      setGeo((prev) => (prev.cWidth === cWidth && prev.cHeight === cHeight && prev.iw === iw && prev.ih === ih ? prev : { cWidth, cHeight, iw, ih }));
+    }
+  }, [containerRef, imageRef]);
 
   useEffect(() => {
     updateDimensions();
+    const cEl = containerRef.current;
+    const imgEl = imageRef.current;
     window.addEventListener('resize', updateDimensions);
-    const ro = window.ResizeObserver ? new ResizeObserver(updateDimensions) : null;
-    if (containerRef.current && ro) ro.observe(containerRef.current);
-    if (imageRef.current && ro) ro.observe(imageRef.current);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateDimensions) : null;
+    if (cEl && ro) ro.observe(cEl);
+    if (imgEl && ro) ro.observe(imgEl);
+    if (imgEl) imgEl.addEventListener('load', updateDimensions);
     return () => {
       window.removeEventListener('resize', updateDimensions);
+      if (imgEl) imgEl.removeEventListener('load', updateDimensions);
       ro?.disconnect();
     };
   }, [containerRef, imageRef, updateDimensions]);
 
-  // Compute callout coordinates, leader paths, and brackets (Zero Scout Lines)
+  // Compute callout coordinates, leader paths, and brackets (Zero Layout Thrashing)
   const callouts = useMemo(() => {
-    if (!containerRef.current || !imageRef.current) return [];
-
-    const cRect = containerRef.current.getBoundingClientRect();
-    const imgRect = imageRef.current.getBoundingClientRect();
-    if (!imgRect.width || !imgRect.height) return [];
-
-    const leftOff = imgRect.left - cRect.left;
-    const topOff = imgRect.top - cRect.top;
-    const iw = imgRect.width;
-    const ih = imgRect.height;
-    const cWidth = cRect.width;
-    const cHeight = cRect.height;
-
     if (!showPins || !points.length) return [];
 
-    // Vertical boundaries utilizing full vertical space on smaller/portrait screens
+    let { cWidth, cHeight, iw, ih } = geo;
+    if (!cWidth || !iw) {
+      if (containerRef.current && imageRef.current) {
+        cWidth = containerRef.current.clientWidth;
+        cHeight = containerRef.current.clientHeight;
+        iw = imageRef.current.clientWidth;
+        ih = imageRef.current.clientHeight;
+      }
+    }
+    if (!cWidth || !cHeight || !iw || !ih) return [];
+
+    const leftOff = (cWidth - iw) / 2;
+    const topOff = (cHeight - ih) / 2;
+    const cx = cWidth / 2;
+    const cy = cHeight / 2;
+
     const isNarrow = cWidth < 640;
     const topMin = isNarrow ? 20 : Math.max(32, topOff + 8);
-    const bottomMax = isNarrow
-      ? Math.max(cHeight - 36, topOff + ih)
-      : Math.min(cHeight - 32, topOff + ih - 8);
+    const bottomMax = isNarrow ? Math.max(cHeight - 36, topOff + ih) : Math.min(cHeight - 32, topOff + ih - 8);
     const availableHeight = Math.max(120, bottomMax - topMin);
-
     const maxPerSide = isNarrow
       ? Math.min(9, Math.max(3, Math.floor(availableHeight / 34)))
       : Math.min(13, Math.max(5, Math.floor(availableHeight / 28)));
@@ -102,6 +126,12 @@ export function AtlasCalloutOverlay({
     let rightList: LayoutPoint[] = [];
 
     for (const pt of points) {
+      const px0 = leftOff + pt.x_norm * iw;
+      const py0 = topOff + pt.y_norm * ih;
+      // Mathematical sub-pixel projection matching CSS transform matrix
+      const px = cx + (px0 - cx) * zoom + pan.x;
+      const py = cy + (py0 - cy) * zoom + pan.y;
+
       const item: LayoutPoint = {
         id: pt.point_id,
         structure_id: pt.structure_id,
@@ -109,8 +139,8 @@ export function AtlasCalloutOverlay({
         name_en: pt.name_en,
         name_la: pt.name_la,
         priority: pt.priority,
-        px: leftOff + pt.x_norm * iw,
-        py: topOff + pt.y_norm * ih,
+        px,
+        py,
         isLeft: pt.x_norm < 0.5,
         color: brightenAnatomyColor(pt.color),
       };
@@ -130,37 +160,30 @@ export function AtlasCalloutOverlay({
 
     const leftMarginX = isNarrow
       ? Math.max(14, Math.min(leftOff + 18, cWidth * 0.22))
-      : leftMarginSpace >= 70
-      ? Math.max(16, leftOff - 14)
-      : Math.max(16, leftOff + 14);
+      : leftMarginSpace >= 70 ? Math.max(16, leftOff - 14) : Math.max(16, leftOff + 14);
 
     const rightMarginX = isNarrow
       ? Math.min(cWidth - 14, Math.max(leftOff + iw - 18, cWidth * 0.78))
-      : rightMarginSpace >= 70
-      ? Math.min(cWidth - 16, leftOff + iw + 14)
-      : Math.min(cWidth - 16, leftOff + iw - 14);
+      : rightMarginSpace >= 70 ? Math.min(cWidth - 16, leftOff + iw + 14) : Math.min(cWidth - 16, leftOff + iw - 14);
 
     return [...leftList, ...rightList].map((item) => {
       const marginX = item.isLeft ? leftMarginX : rightMarginX;
-      const paths = computeCalloutPaths(
-        item,
-        marginX,
-        item.isLeft,
-        language,
-        isNarrow ? 18 : 24
-      );
+      const paths = computeCalloutPaths(item, marginX, item.isLeft, language, isNarrow ? 18 : 24);
       return { item, paths };
     });
   }, [
     showPins,
     points,
+    geo,
     containerRef,
     imageRef,
     selectedStructureId,
     focusedStructureId,
     language,
+    zoom,
+    pan.x,
+    pan.y,
     transformKey,
-    layoutTick,
   ]);
 
   const activeStructure = selectedStructureId ?? focusedStructureId ?? hoveredId;
@@ -178,7 +201,6 @@ export function AtlasCalloutOverlay({
 
   return (
     <svg className="absolute inset-0 h-full w-full pointer-events-none select-none z-20">
-      {/* Callouts with Pinpoints, Leader Lines, Brackets, and Margin Text */}
       {sortedCallouts.map(({ item, paths }) => {
         const isSelected = selectedStructureId === item.structure_id;
         const isHovered = hoveredId === item.structure_id || focusedStructureId === item.structure_id;
@@ -193,7 +215,7 @@ export function AtlasCalloutOverlay({
             isHovered={isHovered}
             isDimmed={isDimmed}
             isQuizMode={isQuizMode}
-            containerWidth={containerRef.current?.clientWidth || 360}
+            containerWidth={geo.cWidth || containerRef.current?.clientWidth || 360}
             textSize={textSize}
             onSelectStructure={onSelectStructure}
             onQuizPinClick={onQuizPinClick}

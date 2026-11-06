@@ -16,6 +16,13 @@ export const GET = withAuth<{ code: string }>(
     if (!mod) {
       return NextResponse.json({ success: false, error: 'Module not found' }, { status: 404 });
     }
-    return NextResponse.json({ success: true, module: mod });
+    return NextResponse.json(
+      { success: true, module: mod },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+        },
+      }
+    );
   }
 );

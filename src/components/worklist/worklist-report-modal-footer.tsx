@@ -1,9 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2, Save, CloudUpload, RotateCcw, FileText, ExternalLink, UserCheck, Lock, Loader2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Save,
+  CloudUpload,
+  RotateCcw,
+  FileText,
+  ExternalLink,
+  UserCheck,
+  Lock,
+  Loader2,
+  Send,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HmisDispatchOptionsModal } from '@/components/hmis/hmis-dispatch-options-modal';
+import { HmisFinalSubmitModal } from '@/components/hmis/hmis-final-submit-modal';
 import type { ReportStatus } from '@/types';
 
 interface WorklistReportModalFooterProps {
@@ -24,9 +36,17 @@ interface WorklistReportModalFooterProps {
   claimingCase?: boolean;
   onSyncGoogleDoc: () => void;
   onRevertHmis: () => void;
-  onSendToHmis: (options?: { deepVerify: boolean }) => void;
+  onSendToHmis: (options?: { deepVerify?: boolean; dispatchCompanions?: boolean }) => void;
   onSaveDraft: () => void;
   onFinalize: () => void;
+  isFinalSubmitAllowed?: boolean;
+  onSubmitFinalToHmis?: (options?: { deepVerify?: boolean }) => Promise<void> | void;
+  submittingHmis?: boolean;
+  patientName?: string;
+  patientMrn?: string;
+  accessionNumber?: string;
+  studyDescription?: string;
+  companionStudies?: any[];
 }
 
 export function WorklistReportModalFooter({
@@ -50,11 +70,21 @@ export function WorklistReportModalFooter({
   onSendToHmis,
   onSaveDraft,
   onFinalize,
+  isFinalSubmitAllowed = false,
+  onSubmitFinalToHmis,
+  submittingHmis = false,
+  patientName,
+  patientMrn,
+  accessionNumber,
+  studyDescription,
+  companionStudies = [],
 }: WorklistReportModalFooterProps) {
   const [isHmisOptionsOpen, setIsHmisOptionsOpen] = useState(false);
+  const [isFinalSubmitModalOpen, setIsFinalSubmitModalOpen] = useState(false);
+
   return (
     <div className="px-5 py-3 border-t border-outline-variant/60 bg-surface-container flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[11px] text-secondary font-medium">Status:</span>
         <select
           value={status}
@@ -106,6 +136,7 @@ export function WorklistReportModalFooter({
           <FileText className={`w-3.5 h-3.5 ${syncingGoogleDoc ? 'animate-bounce' : ''}`} />
           <span>{syncingGoogleDoc ? 'Syncing...' : googleDocUrl ? 'Update Doc' : 'Google Doc'}</span>
         </Button>
+
         {/* HMIS Actions strictly gated to taken-up cases */}
         {isTakenUpByMe ? (
           <>
@@ -133,15 +164,6 @@ export function WorklistReportModalFooter({
               <CloudUpload className={`w-3.5 h-3.5 ${sendingHmis ? 'animate-bounce' : ''}`} />
               <span>{sendingHmis ? 'Syncing...' : 'HMIS Draft'}</span>
             </Button>
-            <HmisDispatchOptionsModal
-              isOpen={isHmisOptionsOpen}
-              onClose={() => setIsHmisOptionsOpen(false)}
-              caseCount={1}
-              onConfirm={(opts) => {
-                setIsHmisOptionsOpen(false);
-                onSendToHmis(opts);
-              }}
-            />
           </>
         ) : isClaimedByOther ? (
           <div
@@ -171,6 +193,7 @@ export function WorklistReportModalFooter({
             <span>{claimingCase ? 'Claiming...' : 'Take Up Case'}</span>
           </Button>
         ) : null}
+
         <Button
           type="button"
           variant="outline"
@@ -182,6 +205,7 @@ export function WorklistReportModalFooter({
           <Save className="w-3.5 h-3.5" />
           <span>{saving ? 'Saving...' : 'Save Draft'}</span>
         </Button>
+
         <Button
           type="button"
           size="sm"
@@ -192,7 +216,51 @@ export function WorklistReportModalFooter({
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>Finalize & Sign</span>
         </Button>
+
+        {/* Guarded Final Submission Button (Only when enabled & case is claimed by current user) */}
+        {onSubmitFinalToHmis && isTakenUpByMe && isFinalSubmitAllowed && (
+          <Button
+            type="button"
+            size="sm"
+            disabled={submittingHmis || loading}
+            onClick={() => setIsFinalSubmitModalOpen(true)}
+            title="Submit permanently to Punjab HMIS Portal"
+            className="gap-1.5 text-xs bg-rose-600 text-white font-bold hover:bg-rose-700 shadow-xs"
+          >
+            {submittingHmis ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Send className="w-3.5 h-3.5" />
+            )}
+            <span>{submittingHmis ? 'Submitting...' : 'HMIS Submit'}</span>
+          </Button>
+        )}
       </div>
+
+      <HmisDispatchOptionsModal
+        isOpen={isHmisOptionsOpen}
+        onClose={() => setIsHmisOptionsOpen(false)}
+        caseCount={companionStudies.length > 0 ? companionStudies.length + 1 : 1}
+        companionStudies={companionStudies}
+        onConfirm={(opts) => {
+          setIsHmisOptionsOpen(false);
+          onSendToHmis(opts);
+        }}
+      />
+
+      <HmisFinalSubmitModal
+        isOpen={isFinalSubmitModalOpen}
+        onClose={() => setIsFinalSubmitModalOpen(false)}
+        patientName={patientName}
+        patientMrn={patientMrn}
+        accessionNumber={accessionNumber}
+        studyDescription={studyDescription}
+        onConfirm={async (opts) => {
+          setIsFinalSubmitModalOpen(false);
+          await onSubmitFinalToHmis?.(opts);
+        }}
+        submitting={submittingHmis}
+      />
     </div>
   );
 }

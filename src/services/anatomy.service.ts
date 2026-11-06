@@ -197,6 +197,43 @@ export function getSliceAnnotations(sliceId: number): AnatomySliceAnnotations {
   }
 }
 
+export function getSeriesAnnotations(seriesId: number): Record<number, AnatomySliceAnnotations> {
+  const db = getDb();
+  if (!db || !seriesId) return {};
+  try {
+    const points = db.prepare(`
+      SELECT slice_id, point_id, structure_id, filter_id, name_en, name_la, patronym,
+             x_pixel, y_pixel, x_norm, y_norm, color, priority
+      FROM v_slice_annotations
+      WHERE series_id = ?
+      ORDER BY priority DESC, point_id ASC
+    `).all(seriesId) as (AnatomyAnnotationPoint & { slice_id: number })[];
+
+    const scouts = db.prepare(`
+      SELECT sc.slice_id, sc.sort_order, sc.pt1x, sc.pt1y, sc.pt2x, sc.pt2y,
+             sc.pt1x_norm, sc.pt1y_norm, sc.pt2x_norm, sc.pt2y_norm
+      FROM scout_line sc
+      INNER JOIN slice sl ON (sl.id = sc.slice_id)
+      WHERE sl.series_id = ?
+      ORDER BY sc.sort_order ASC
+    `).all(seriesId) as (AnatomyScoutLine & { slice_id: number })[];
+
+    const map: Record<number, AnatomySliceAnnotations> = {};
+    for (const pt of points) {
+      if (!map[pt.slice_id]) map[pt.slice_id] = { points: [], scout_lines: [] };
+      map[pt.slice_id].points.push(pt);
+    }
+    for (const sc of scouts) {
+      if (!map[sc.slice_id]) map[sc.slice_id] = { points: [], scout_lines: [] };
+      map[sc.slice_id].scout_lines?.push(sc);
+    }
+    return map;
+  } catch (err) {
+    console.error('[AnatomyService] getSeriesAnnotations error:', err);
+    return {};
+  }
+}
+
 export function searchStructures(query: string, limit = 50): AnatomyStructureSearchResult[] {
   const db = getDb();
   const cleanQ = query.trim();

@@ -35,6 +35,7 @@ export function useWorklistReportIntegrations({
   const [syncingGoogleDoc, setSyncingGoogleDoc] = useState(false);
   const [googleDocUrl, setGoogleDocUrl] = useState<string | null>(null);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const [submittingHmis, setSubmittingHmis] = useState(false);
 
   const resetNotices = () => {
     setHmisNotice(null);
@@ -42,7 +43,7 @@ export function useWorklistReportIntegrations({
     setGoogleDocUrl(null);
   };
 
-  const handleSendToHmis = async (options?: { deepVerify?: boolean }) => {
+  const handleSendToHmis = async (options?: { deepVerify?: boolean; dispatchCompanions?: boolean }) => {
     if (!study) return;
     const mrn = study.patientMrn || study.patientId;
     if (!mrn) {
@@ -52,29 +53,50 @@ export function useWorklistReportIntegrations({
     }
 
     import('@/services/hmis/hmis-background-queue.service').then(({ enqueueHmisDrafts }) => {
-      enqueueHmisDrafts(
-        [
-          {
-            studyId: study.studyId,
-            accessionNumber: study.accessionNumber || 'UNKNOWN',
-            patientMrn: mrn,
-            patientName: study.patientName,
-            scanType: study.studyDescription,
-            modality: study.modality,
-            bodyPart: study.bodyPart,
-            hmisCpt: study.hmisCpt,
-            hmisInvestigationId: study.hmisInvestigationId || (study as any).investigationId,
-            technique,
-            findings: clinicalTextToHtml(findings),
-            impression: clinicalTextToHtml(impression),
-            clinicalHistory: history,
-          },
-        ],
+      const draftItems: any[] = [
         {
-          deepVerify: options?.deepVerify,
-          originPath: typeof window !== 'undefined' ? window.location.pathname : '',
+          studyId: study.studyId,
+          accessionNumber: study.accessionNumber || 'UNKNOWN',
+          patientMrn: mrn,
+          patientName: study.patientName,
+          scanType: study.studyDescription,
+          modality: study.modality,
+          bodyPart: study.bodyPart,
+          hmisCpt: study.hmisCpt,
+          hmisInvestigationId: study.hmisInvestigationId || (study as any).investigationId,
+          technique,
+          findings: clinicalTextToHtml(findings),
+          impression: clinicalTextToHtml(impression),
+          clinicalHistory: history,
+        },
+      ];
+
+      if (options?.dispatchCompanions && Array.isArray(study.companionStudies)) {
+        for (const cs of study.companionStudies) {
+          if (cs.accessionNumber && cs.accessionNumber !== study.accessionNumber) {
+            draftItems.push({
+              studyId: cs.studyId,
+              accessionNumber: cs.accessionNumber,
+              patientMrn: mrn,
+              patientName: study.patientName,
+              scanType: cs.studyDescription || study.studyDescription,
+              modality: cs.modality || study.modality,
+              bodyPart: cs.bodyPart || study.bodyPart,
+              hmisCpt: cs.hmisCpt,
+              hmisInvestigationId: cs.hmisInvestigationId || (cs as any).investigationId,
+              technique,
+              findings: clinicalTextToHtml(findings),
+              impression: clinicalTextToHtml(impression),
+              clinicalHistory: history,
+            });
+          }
         }
-      );
+      }
+
+      enqueueHmisDrafts(draftItems, {
+        deepVerify: options?.deepVerify,
+        originPath: typeof window !== 'undefined' ? window.location.pathname : '',
+      });
     });
   };
 
@@ -142,8 +164,73 @@ export function useWorklistReportIntegrations({
     }
   };
 
+  const handleSubmitFinalToHmis = async (options?: { deepVerify?: boolean }) => {
+    if (!study) return;
+    const mrn = study.patientMrn || study.patientId;
+    if (!mrn) {
+      setErrorMessage('Patient MRN is missing');
+      notify.error('HMIS Error: Patient MRN is missing');
+      return;
+    }
+    if (!findings || findings.trim().length === 0) {
+      notify.warning('Please record findings before submitting report to HMIS.');
+      return;
+    }
+
+    setSubmittingHmis(true);
+    try {
+      const res = await fetch('/api/hmis/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientMrn: mrn,
+          accessionNumber: study.accessionNumber,
+          scanType: study.studyDescription,
+          modality: study.modality,
+          bodyPart: study.bodyPart,
+          hmisCpt: study.hmisCpt,
+          technique,
+          findings: clinicalTextToHtml(findings),
+          impression: clinicalTextToHtml(impression),
+          clinicalHistory: history,
+          deepVerify: options?.deepVerify,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.status === 423 || data.locked) {
+        notify.warning('HMIS Final Submission is locked by safety policy.', {
+          description: data.error || 'Only draft saves are currently permitted.',
+        });
+        return;
+      }
+
+      if (res.ok && data.success) {
+        setHmisNotice('Report successfully submitted to HMIS portal!');
+        notify.success('Report successfully submitted to HMIS portal!');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('radsuite:case-updated', {
+              detail: { accessionNumber: study.accessionNumber, hmisStatus: 'submitted' },
+            })
+          );
+        }
+      } else {
+        const err = data.error || 'Failed to submit report to HMIS';
+        setErrorMessage(err);
+        notify.error(`HMIS Submit Error: ${err}`);
+      }
+    } catch (err: any) {
+      setErrorMessage(`HMIS Error: ${err.message}`);
+      notify.error(`HMIS Error: ${err.message}`);
+    } finally {
+      setSubmittingHmis(false);
+    }
+  };
+
   return {
     sendingHmis,
+    submittingHmis,
     revertingHmis,
     hmisNotice,
     syncingGoogleDoc,
@@ -152,6 +239,7 @@ export function useWorklistReportIntegrations({
     googleNotice,
     resetNotices,
     handleSendToHmis,
+    handleSubmitFinalToHmis,
     handleRevertHmis,
     handleSyncGoogleDoc,
   };

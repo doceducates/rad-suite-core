@@ -73,7 +73,7 @@ test-radsuite-ai-settings.json
 # Anatomy Atlas Containers & Data
 radatlas/
 *.radatlas
-anatomy/
+/anatomy/
 
 # Diagnostic & Audit Reports
 audit_report.json

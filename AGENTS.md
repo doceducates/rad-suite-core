@@ -26,6 +26,7 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 ## 4. Multi-Platform Hardware Isolation & Theming
 - Hardware APIs (Web Speech, Camera QR, Canvas WebGL, Audio) must be wrapped inside safe hooks (`src/hooks/*`) with `typeof window !== 'undefined'` guards so the codebase can compile seamlessly to Desktop (Tauri) and Mobile (Capacitor/PWA).
 - Use semantic Tailwind classes mapped to CSS variables (`bg-background`, `bg-card`, `text-foreground`, `border-border`). Always test in both Dark and Light modes.
+- **High-Performance Viewports & Zero Layout Thrashing**: Canvas viewports (DICOM & Anatomy Atlas) MUST never invoke `getBoundingClientRect()` inside pointer/touch move or animation loops. Cache geometry via `ResizeObserver`, decode off-thread (`img.decode()`), and coalesce gesture events with `requestAnimationFrame` for 60–120 FPS. Reference: [`docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md`](docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md).
 
 ## 5. Punjab HMIS Critical Safety Invariants
 - **Strict Zero-Submit & Zero-Reject**: ONLY draft saves (`action: 'save'`) are permitted. Final submission and Reject links MUST be hard-locked at DOM, network, and controller layers.
@@ -112,7 +113,7 @@ When working on specific features, refer to the authoritative documentation file
 | **Local AI & Smart Dictation** | [`docs/features/local-ai-and-dictation.md`](docs/features/local-ai-and-dictation.md) | Llama-server runner, port 8090, clinical dictation parser, regional prompts |
 | **Patient Records & Clipboard** | [`docs/features/patient-and-case-management.md`](docs/features/patient-and-case-management.md) | Mandatory MRN/accession rule, manual entry, granular clinical copy suite |
 | **Google Docs & Drive Sync** | [`docs/integrations/google-docs-drive.md`](docs/integrations/google-docs-drive.md) | Restricted OAuth (`drive.file`), clinical folder tree, native doc upload, auto-sync |
-| **Anatomy Atlas & Self-Quiz** | [`docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md`](docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md) | 49 eAnatomy modules, normalized cross-section pins, scout lines, Latin/English TA, self-quiz engine |
+| **Anatomy Atlas & High-Speed Rendering** | [`docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md`](docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md) | 49 eAnatomy modules, 60–120 FPS RAF cine scrub, off-thread img.decode ring buffer, zero-reflow SVG projection |
 | **Vitrea 3D VRT & GIR Raymarcher** | [`docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md`](docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md) | 6-tap normal gradient, Blinn-Phong GIR specular, stochastic jitter, early ray exit, Vitrea presets |
 | **MCP & AI Agent Connectivity** | [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md) | Universal Stdio/SSE MCP server, tenant isolation, RBAC scopes, extensible tool registry |
 | **Full Documentation Index** | [`docs/INDEX.md`](docs/INDEX.md) | Master table of contents and complete map of all documentation |

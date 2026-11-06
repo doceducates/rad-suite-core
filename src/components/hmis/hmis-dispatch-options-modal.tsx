@@ -14,7 +14,8 @@ export interface HmisDispatchOptionsModalProps {
   onClose: () => void;
   caseCount: number;
   caseLabels?: string[];
-  onConfirm: (options: { deepVerify: boolean }) => void;
+  companionStudies?: { accessionNumber: string; studyDescription?: string; modality?: string }[];
+  onConfirm: (options: { deepVerify: boolean; dispatchCompanions?: boolean }) => void;
 }
 
 export function HmisDispatchOptionsModal({
@@ -22,14 +23,16 @@ export function HmisDispatchOptionsModal({
   onClose,
   caseCount,
   caseLabels = [],
+  companionStudies = [],
   onConfirm,
 }: HmisDispatchOptionsModalProps) {
   const [deepVerify, setDeepVerify] = useState(false);
+  const [dispatchCompanions, setDispatchCompanions] = useState(false);
 
   if (!isOpen) return null;
 
   const handleStart = () => {
-    onConfirm({ deepVerify });
+    onConfirm({ deepVerify, dispatchCompanions });
     onClose();
   };
 
@@ -124,6 +127,28 @@ export function HmisDispatchOptionsModal({
             {deepVerify && <Check className="w-4 h-4 text-primary shrink-0" />}
           </button>
         </div>
+
+        {/* Companion Studies Combined Dispatch Option */}
+        {companionStudies.length > 0 && (
+          <div className="p-2.5 rounded-xl border border-primary/25 bg-primary/5 space-y-1">
+            <label className="flex items-start gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={dispatchCompanions}
+                onChange={(e) => setDispatchCompanions(e.target.checked)}
+                className="mt-0.5 rounded border-outline-variant text-primary focus:ring-primary h-3.5 w-3.5"
+              />
+              <div className="text-xs">
+                <span className="font-semibold text-on-surface">
+                  Also dispatch draft to {companionStudies.length > 1 ? 'companion studies' : 'companion study'}
+                </span>
+                <div className="text-[11px] text-secondary mt-0.5 font-mono">
+                  {companionStudies.map((cs) => `${cs.studyDescription || 'Study'} (${cs.accessionNumber.slice(-5)})`).join(' · ')}
+                </div>
+              </div>
+            </label>
+          </div>
+        )}
       </ModalBody>
 
       <ModalFooter className="py-2.5 px-4 flex items-center justify-end gap-2 bg-surface-container-low border-t border-outline-variant/40">

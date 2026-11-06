@@ -7,6 +7,7 @@ import { AtlasCalloutOverlay } from './atlas-callout-overlay';
 import { AtlasCanvasHud } from './atlas-canvas-hud';
 import { AtlasSequenceDock } from './atlas-sequence-dock';
 import { useAtlasViewportGestures } from '@/hooks/use-atlas-viewport-gestures';
+import { useAtlasSlicePreloader } from '@/hooks/use-atlas-slice-preloader';
 import type {
   AnatomySeries,
   AnatomyAnnotationPoint,
@@ -43,31 +44,14 @@ interface AtlasSliceViewerProps {
 }
 
 export function AtlasSliceViewer({
-  moduleCode,
-  series,
-  seriesList,
-  onSelectSeries,
-  currentSliceIndex,
-  onSliceChange,
-  annotations,
-  layers = [],
-  activeLayerName,
-  onSelectLayer,
-  maskOpacity = 65,
-  onMaskOpacityChange,
-  focusedStructureId,
-  selectedStructureId,
-  onSelectStructure,
-  language,
-  onToggleLanguage,
-  showPins,
-  onTogglePins,
-  isQuizMode,
-  onToggleQuiz,
-  quizTargetStructureId,
-  onQuizPinClick,
-  quizFeedback,
-  onToggleSidebar,
+  moduleCode, series, seriesList, onSelectSeries,
+  currentSliceIndex, onSliceChange, annotations,
+  layers = [], activeLayerName, onSelectLayer,
+  maskOpacity = 65, onMaskOpacityChange,
+  focusedStructureId, selectedStructureId, onSelectStructure,
+  language, onToggleLanguage, showPins, onTogglePins,
+  isQuizMode, onToggleQuiz, quizTargetStructureId,
+  onQuizPinClick, quizFeedback, onToggleSidebar,
 }: AtlasSliceViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -109,18 +93,42 @@ export function AtlasSliceViewer({
     ? `/api/anatomy/mask?module=${moduleCode}&layer=${activeLayerName}&slice=${sliceSort}&globalSlice=${sliceSort}`
     : null;
 
+  // Off-thread preloader for instant zero-latency scrub switching
+  const { isSliceReady } = useAtlasSlicePreloader({
+    moduleCode,
+    seriesId: series.id,
+    currentSliceSort: sliceSort,
+    totalSlices,
+    activeLayerName,
+  });
+
   useEffect(() => {
     setMaskError(false);
   }, [sliceSort, activeLayerName]);
 
-  // Cine Playback Loop
+  // RequestAnimationFrame Cine Playback Loop (drift-free 60fps-synced timing)
+  const currentIndexRef = useRef(currentSliceIndex);
+  currentIndexRef.current = currentSliceIndex;
+
   useEffect(() => {
     if (!isPlaying) return;
-    const interval = setInterval(() => {
-      onSliceChange((currentSliceIndex + 1) % totalSlices);
-    }, 120);
-    return () => clearInterval(interval);
-  }, [isPlaying, currentSliceIndex, totalSlices, onSliceChange]);
+    let animId: number;
+    let lastTime = performance.now();
+    const frameInterval = 120; // ~8.3 fps clinical cine rate
+
+    const loop = (now: number) => {
+      const elapsed = now - lastTime;
+      if (elapsed >= frameInterval) {
+        lastTime = now - (elapsed % frameInterval);
+        const next = (currentIndexRef.current + 1) % totalSlices;
+        onSliceChange(next);
+      }
+      animId = requestAnimationFrame(loop);
+    };
+
+    animId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(animId);
+  }, [isPlaying, totalSlices, onSliceChange]);
 
   const handleToggleMask = () => {
     if (activeLayerName) {
@@ -209,7 +217,8 @@ export function AtlasSliceViewer({
           isQuizMode={isQuizMode}
           quizTargetStructureId={quizTargetStructureId}
           onQuizPinClick={onQuizPinClick}
-          transformKey={`${zoom}-${pan.x}-${pan.y}`}
+          zoom={zoom}
+          pan={pan}
           textSize={textSize}
         />
 

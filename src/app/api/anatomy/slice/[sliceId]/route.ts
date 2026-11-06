@@ -17,6 +17,13 @@ export const GET = withAuth<{ sliceId: string }>(
       return NextResponse.json({ success: false, error: 'Invalid slice ID' }, { status: 400 });
     }
     const data = getSliceAnnotations(idNum);
-    return NextResponse.json({ success: true, ...data });
+    return NextResponse.json(
+      { success: true, ...data },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
+      }
+    );
   }
 );

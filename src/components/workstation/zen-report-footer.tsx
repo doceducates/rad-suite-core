@@ -6,6 +6,7 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { LottieWaveform } from '@/components/ui/lottie-waveform';
 import { ZenReportFooterMenu } from './zen-report-footer-menu';
 import { HmisDispatchOptionsModal } from '@/components/hmis/hmis-dispatch-options-modal';
+import { HmisFinalSubmitModal } from '@/components/hmis/hmis-final-submit-modal';
 
 interface ZenReportFooterProps {
   dictationActive: boolean;
@@ -55,6 +56,7 @@ export function ZenReportFooter({
   wordCount,
 }: ZenReportFooterProps) {
   const [isHmisOptionsOpen, setIsHmisOptionsOpen] = useState(false);
+  const [isFinalSubmitModalOpen, setIsFinalSubmitModalOpen] = useState(false);
   const hasSecondaryActions = Boolean(onRevertHmis || onSyncGoogleDoc || googleDocUrl || onExportPdf || onExportDocx || onSendToHmis);
 
   return (
@@ -156,7 +158,7 @@ export function ZenReportFooter({
             type="button"
             disabled={!isFinalSubmitAllowed || submittingHmis}
             aria-disabled={!isFinalSubmitAllowed || submittingHmis}
-            onClick={isFinalSubmitAllowed ? () => onSubmitToHmis?.() : undefined}
+            onClick={isFinalSubmitAllowed ? () => setIsFinalSubmitModalOpen(true) : undefined}
             title={
               isFinalSubmitAllowed
                 ? 'Finalize and submit report directly to Punjab HMIS Gateway'
@@ -205,6 +207,18 @@ export function ZenReportFooter({
             onSave();
             onSendToHmis(opts);
           }}
+        />
+      )}
+
+      {onSubmitToHmis && (
+        <HmisFinalSubmitModal
+          isOpen={isFinalSubmitModalOpen}
+          onClose={() => setIsFinalSubmitModalOpen(false)}
+          onConfirm={async (opts) => {
+            setIsFinalSubmitModalOpen(false);
+            await onSubmitToHmis?.(opts);
+          }}
+          submitting={submittingHmis}
         />
       )}
 

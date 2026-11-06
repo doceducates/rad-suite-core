@@ -1,9 +1,9 @@
 'use client';
 
 // Layer 4 (Presentation): Quick In-Place Report Modal with Case Assignment Gating
-// Strict File Size Invariant: Target < 250 lines
+// Strict File Size Invariant: Target < 250 lines, max 350 lines
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { WorklistReportModalHeader } from './worklist-report-modal-header';
 import { WorklistReportModalBody } from './worklist-report-modal-body';
 import { WorklistReportModalReader } from './worklist-report-modal-reader';
@@ -12,10 +12,11 @@ import { WorklistEditPatientModal } from './worklist-edit-patient-modal';
 import { LghReportModal } from '@/components/reports/lgh-report-modal';
 import { WORKLIST_TEMPLATES, findBestTemplateForStudy } from './worklist-templates';
 import { htmlToClinicalText, clinicalTextToHtml, formatFullClinicalReport } from '@/lib/clinical-format';
-import { saveWorklistReportPayload } from './worklist-report-save';
+import { saveWorklistReportPayload, fetchWorklistReportData, copyFullReportText } from './worklist-report-save';
 import { copyToClipboard } from '@/lib/clipboard';
 import { notify } from '@/services/notification.service';
 import { useWorklistReportIntegrations } from '@/hooks/use-worklist-report-integrations';
+import { config } from '@/lib/config';
 import type { PacsStudyResult } from '@/types/pacs';
 import type { ReportStatus } from '@/types';
 
@@ -58,17 +59,9 @@ export function WorklistReportModal({
   const [consultantName, setConsultantName] = useState('');
 
   const {
-    sendingHmis,
-    revertingHmis,
-    hmisNotice,
-    syncingGoogleDoc,
-    googleDocUrl,
-    setGoogleDocUrl,
-    googleNotice,
-    resetNotices,
-    handleSendToHmis,
-    handleRevertHmis,
-    handleSyncGoogleDoc,
+    sendingHmis, submittingHmis, revertingHmis, hmisNotice,
+    syncingGoogleDoc, googleDocUrl, setGoogleDocUrl, googleNotice,
+    resetNotices, handleSendToHmis, handleSubmitFinalToHmis, handleRevertHmis, handleSyncGoogleDoc,
   } = useWorklistReportIntegrations({
     study: activeStudy,
     technique,
@@ -83,75 +76,84 @@ export function WorklistReportModal({
     setErrorMessage,
   });
 
+  const loadData = useCallback(async (targetStudy: PacsStudyResult) => {
+    setLoading(true);
+    try {
+      const rep = await fetchWorklistReportData(targetStudy);
+      if (rep) {
+        setReportId(rep.id);
+        setHistory(rep.clinicalHistory || '');
+        setTechnique(rep.technique || `${targetStudy.modality} examination performed according to standard protocol.`);
+        setFindingsHtml(rep.findings || '');
+        setImpressionHtml(rep.impression || '');
+        const rawFindings = htmlToClinicalText(rep.findings);
+        const rawImpression = htmlToClinicalText(rep.impression);
+
+        if (!rawFindings.trim()) {
+          const bestTpl = findBestTemplateForStudy(targetStudy.modality, targetStudy.studyDescription);
+          if (bestTpl) {
+            if (!rep.technique && bestTpl.template.technique) setTechnique(bestTpl.template.technique);
+            setFindings(bestTpl.template.findings);
+            setImpression(bestTpl.template.impression);
+            setFindingsHtml(clinicalTextToHtml(bestTpl.template.findings));
+            setImpressionHtml(clinicalTextToHtml(bestTpl.template.impression));
+          } else {
+            setFindings('');
+            setImpression('');
+          }
+        } else {
+          setFindings(rawFindings);
+          setImpression(rawImpression);
+        }
+
+        setStatus(rep.status || 'draft');
+        setCriticalFinding(Boolean(rep.criticalFinding));
+        if (rep.googleDocUrl) setGoogleDocUrl(rep.googleDocUrl);
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Error loading report');
+    } finally {
+      setLoading(false);
+    }
+  }, [setGoogleDocUrl]);
+
   useEffect(() => {
     if (!study || !isOpen) return;
     setActiveStudy(study);
     setReportId(study.reportId);
     resetNotices();
     const s = study.status || 'draft';
-    const initialStatus: ReportStatus = ['final', 'finalized', 'reported'].includes(s) ? 'final' : ['preliminary', 'submitted', 'amended'].includes(s) ? (s as ReportStatus) : 'draft';
-    setStatus(initialStatus);
+    setStatus(['final', 'finalized', 'reported'].includes(s) ? 'final' : ['preliminary', 'submitted', 'amended'].includes(s) ? (s as ReportStatus) : 'draft');
     setCriticalFinding(Boolean(study.criticalFinding));
     setErrorMessage(null);
     setSavedTime(null);
     setCopied(false);
     setViewMode('read');
+    loadData(study);
+  }, [study, isOpen, resetNotices, loadData]);
 
-    const loadData = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/reports?studyId=${encodeURIComponent(study.studyId || study.accessionNumber)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.report) {
-            setReportId(data.report.id);
-            setHistory(data.report.clinicalHistory || data.study?.clinicalHistory || '');
-            setTechnique(data.report.technique || `${study.modality} examination performed according to standard protocol.`);
-            setFindingsHtml(data.report.findings || '');
-            setImpressionHtml(data.report.impression || '');
-            const rawFindings = htmlToClinicalText(data.report.findings);
-            const rawImpression = htmlToClinicalText(data.report.impression);
-
-            if (!rawFindings.trim()) {
-              const bestTpl = findBestTemplateForStudy(study.modality, study.studyDescription);
-              if (bestTpl) {
-                if (!data.report.technique && bestTpl.template.technique) {
-                  setTechnique(bestTpl.template.technique);
-                }
-                setFindings(bestTpl.template.findings);
-                setImpression(bestTpl.template.impression);
-                setFindingsHtml(clinicalTextToHtml(bestTpl.template.findings));
-                setImpressionHtml(clinicalTextToHtml(bestTpl.template.impression));
-              } else {
-                setFindings('');
-                setImpression('');
-              }
-            } else {
-              setFindings(rawFindings);
-              setImpression(rawImpression);
-            }
-
-            setStatus(data.report.status || 'draft');
-            setCriticalFinding(Boolean(data.report.criticalFinding));
-            if (data.report.googleDocUrl) {
-              setGoogleDocUrl(data.report.googleDocUrl);
-            }
-          }
-        }
-      } catch (err: any) {
-        setErrorMessage(err.message || 'Error loading report');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, [study, isOpen]);
+  // Keyboard Escape listener
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !study) return null;
 
   const isTakenUpByMe = Boolean(currentUserId && activeStudy?.assignedRadiologistId === currentUserId);
   const isClaimedByOther = Boolean(activeStudy?.assignedRadiologistId && (!currentUserId || activeStudy.assignedRadiologistId !== currentUserId));
+
+  const handleSelectCompanion = (acc: string) => {
+    if (!study || acc === activeStudy?.accessionNumber) return;
+    const companion = study.companionStudies?.find((cs) => cs.accessionNumber === acc);
+    const target: PacsStudyResult = companion
+      ? { ...study, accessionNumber: companion.accessionNumber, studyDescription: companion.studyDescription, modality: companion.modality || study.modality, status: companion.status || 'draft' }
+      : study;
+    setActiveStudy(target);
+    loadData(target);
+  };
 
   const handleClaimCurrentCase = async () => {
     if (!activeStudy?.accessionNumber || !onClaimCase) return;
@@ -179,19 +181,19 @@ export function WorklistReportModal({
   };
 
   const handleCopyReport = async () => {
-    const reportText = formatFullClinicalReport({
-      patientName: study.patientName,
-      patientMrn: study.patientMrn || study.patientId,
-      accessionNumber: study.accessionNumber,
-      modality: study.modality,
-      studyDescription: study.studyDescription,
-      studyDate: study.studyDate,
+    const target = activeStudy || study;
+    const success = await copyFullReportText({
+      patientName: target.patientName,
+      patientMrn: target.patientMrn || target.patientId,
+      accessionNumber: target.accessionNumber,
+      modality: target.modality,
+      studyDescription: target.studyDescription,
+      studyDate: target.studyDate,
       clinicalHistory: history,
       technique,
       findings,
       impression,
     });
-    const success = await copyToClipboard(reportText);
     if (success) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -201,12 +203,13 @@ export function WorklistReportModal({
   const handleSave = async (targetStatus?: ReportStatus) => {
     setSaving(true);
     setErrorMessage(null);
+    const target = activeStudy || study;
     const newStatus = targetStatus || status;
 
     try {
       const { reportId: newReportId } = await saveWorklistReportPayload({
         reportId,
-        study,
+        study: target,
         history,
         technique,
         findings,
@@ -219,11 +222,11 @@ export function WorklistReportModal({
       setStatus(newStatus);
       setSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       onReportSaved?.({
-        ...study,
+        ...target,
         reportId: newReportId,
         status: newStatus,
         criticalFinding,
-        priority: criticalFinding ? 'stat' : study.priority,
+        priority: criticalFinding ? 'stat' : target.priority,
       });
     } catch (err: any) {
       setErrorMessage(err.message || 'Error saving report');
@@ -233,8 +236,14 @@ export function WorklistReportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-surface border border-outline-variant rounded-2xl shadow-2xl max-w-4xl w-full flex flex-col max-h-[92vh] overflow-hidden">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-outline-variant rounded-none sm:rounded-2xl shadow-2xl w-full max-w-full sm:max-w-4xl h-full sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden"
+      >
         <WorklistReportModalHeader
           study={activeStudy || study}
           copied={copied}
@@ -244,6 +253,9 @@ export function WorklistReportModal({
           onClose={onClose}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          companionStudies={study.companionStudies}
+          activeAccession={activeStudy?.accessionNumber}
+          onSelectStudy={handleSelectCompanion}
         />
 
         {viewMode === 'read' ? (
@@ -261,22 +273,16 @@ export function WorklistReportModal({
           />
         ) : (
           <WorklistReportModalBody
-            modality={study.modality}
+            modality={(activeStudy || study).modality}
             errorMessage={errorMessage}
             history={history}
             setHistory={setHistory}
             technique={technique}
             setTechnique={setTechnique}
             findings={findings}
-            setFindings={(val) => {
-              setFindings(val);
-              if (typeof val === 'string') setFindingsHtml(clinicalTextToHtml(val));
-            }}
+            setFindings={(val) => { setFindings(val); if (typeof val === 'string') setFindingsHtml(clinicalTextToHtml(val)); }}
             impression={impression}
-            setImpression={(val) => {
-              setImpression(val);
-              if (typeof val === 'string') setImpressionHtml(clinicalTextToHtml(val));
-            }}
+            setImpression={(val) => { setImpression(val); if (typeof val === 'string') setImpressionHtml(clinicalTextToHtml(val)); }}
             criticalFinding={criticalFinding}
             setCriticalFinding={setCriticalFinding}
             savedTime={savedTime}
@@ -305,9 +311,16 @@ export function WorklistReportModal({
           onSendToHmis={handleSendToHmis}
           onSaveDraft={() => handleSave(status)}
           onFinalize={() => handleSave('final')}
+          isFinalSubmitAllowed={Boolean(config.hmisAllowFinalSubmit)}
+          onSubmitFinalToHmis={handleSubmitFinalToHmis}
+          submittingHmis={submittingHmis}
+          patientName={(activeStudy || study).patientName}
+          patientMrn={(activeStudy || study).patientMrn || (activeStudy || study).patientId}
+          accessionNumber={(activeStudy || study).accessionNumber}
+          studyDescription={(activeStudy || study).studyDescription}
+          companionStudies={study.companionStudies}
         />
 
-        {/* Edit Patient & Study Details Modal */}
         <WorklistEditPatientModal
           isOpen={isEditingPatient}
           study={activeStudy || study}
@@ -318,24 +331,14 @@ export function WorklistReportModal({
           }}
         />
 
-        {/* Official Hospital Stationery Print Modal */}
         {showOfficialModal && (
           <LghReportModal
-            isOpen={showOfficialModal}
-            onClose={() => setShowOfficialModal(false)}
+            isOpen={showOfficialModal} onClose={() => setShowOfficialModal(false)}
             study={activeStudy || study}
-            patient={{
-              fullName: (activeStudy || study)?.patientName,
-              age: (activeStudy || study)?.age,
-              gender: (activeStudy || study)?.gender,
-              mrNumber: (activeStudy || study)?.patientMrn || (activeStudy || study)?.patientId,
-              clinicalHistory: history,
-            }}
+            patient={{ fullName: (activeStudy || study)?.patientName, age: (activeStudy || study)?.age, gender: (activeStudy || study)?.gender, mrNumber: (activeStudy || study)?.patientMrn || (activeStudy || study)?.patientId, clinicalHistory: history }}
             report={{ id: reportId, findings, impression, technique, clinicalHistory: history, status }}
             pgrName={activeStudy?.assignedRadiologistName || 'Resident Radiologist'}
-            onPgrNameChange={() => {}}
-            consultantName={consultantName}
-            onConsultantNameChange={setConsultantName}
+            onPgrNameChange={() => {}} consultantName={consultantName} onConsultantNameChange={setConsultantName}
           />
         )}
       </div>

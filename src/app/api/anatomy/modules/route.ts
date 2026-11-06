@@ -8,5 +8,12 @@ export const GET = withAuth(async (_req, { user }) => {
     return NextResponse.json({ success: false, error: 'Forbidden: Atlas access required' }, { status: 403 });
   }
   const modules = getModules();
-  return NextResponse.json({ success: true, modules });
+  return NextResponse.json(
+    { success: true, modules },
+    {
+      headers: {
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+      },
+    }
+  );
 });
