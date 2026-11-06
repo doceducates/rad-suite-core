@@ -6,8 +6,10 @@ import { AtlasHeader } from './atlas-header';
 import { AtlasModuleSelector } from './atlas-module-selector';
 import { AtlasSliceViewer } from './atlas-slice-viewer';
 import { AtlasStructureSidebar } from './atlas-structure-sidebar';
+import { AtlasGlobalSearchDialog } from './atlas-global-search-dialog';
 import { useAtlasQuiz } from '@/hooks/use-atlas-quiz';
 import { useAtlasNavSync } from '@/hooks/use-atlas-nav-sync';
+import { useAtlasNavigation } from '@/hooks/use-atlas-navigation';
 import { notify } from '@/services/notification.service';
 import type { AtlasThemeId } from '@/lib/atlas-icon-map';
 import type {
@@ -54,6 +56,34 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
     }
   }, []);
 
+  const currentSeries = useMemo(() => {
+    if (!moduleDetails) return null;
+    return (
+      moduleDetails.series.find((s) => s.id === activeSeriesId) ||
+      moduleDetails.series[0] ||
+      null
+    );
+  }, [moduleDetails, activeSeriesId]);
+
+  // Global & In-study navigation orchestrator
+  const {
+    isGlobalSearchOpen,
+    setIsGlobalSearchOpen,
+    handleNavigateToSlice,
+    handleGlobalNavigate,
+  } = useAtlasNavigation({
+    activeCode,
+    setActiveCode,
+    activeSeriesId,
+    setActiveSeriesId,
+    currentSeries,
+    moduleDetails,
+    setCurrentSliceIndex,
+    setSelectedStructureId,
+    setShowPins,
+    setIsSelectorOpen,
+  });
+
   // Synchronize top workstation navbar, history controls & persisted preferences
   useAtlasNavSync({
     modules, activeCode, setActiveCode, moduleDetails,
@@ -90,15 +120,6 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
       cancelled = true;
     };
   }, [activeCode]);
-
-  const currentSeries = useMemo(() => {
-    if (!moduleDetails) return null;
-    return (
-      moduleDetails.series.find((s) => s.id === activeSeriesId) ||
-      moduleDetails.series[0] ||
-      null
-    );
-  }, [moduleDetails, activeSeriesId]);
 
   // Series-wide annotation cache for 0ms instantaneous slice lookups
   const seriesAnnotationsCache = useRef<Map<number, Record<number, AnatomySliceAnnotations>>>(new Map());
@@ -209,6 +230,7 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
           activePinsCount={visiblePoints.length}
           isFullscreen={isFullscreen}
           onToggleFullscreen={handleToggleFullscreen}
+          onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
         />
       )}
 
@@ -290,10 +312,18 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
               onSelectModule={(code) => setActiveCode(code)}
               currentTheme={atlasTheme} isOpen={isSidebarOpen}
               onClose={() => setIsSidebarOpen(false)}
+              onNavigateToSlice={handleNavigateToSlice}
             />
           </>
         )}
       </div>
+
+      <AtlasGlobalSearchDialog
+        isOpen={isGlobalSearchOpen}
+        onClose={() => setIsGlobalSearchOpen(false)}
+        onNavigateToTarget={handleGlobalNavigate}
+        currentLanguage={language}
+      />
     </div>
   );
 }

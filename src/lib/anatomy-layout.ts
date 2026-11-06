@@ -112,7 +112,8 @@ export function computeCalloutPaths(
   bracketX: number,
   isLeft: boolean,
   language: 'en' | 'la' = 'en',
-  maxChars = 24
+  maxChars = 24,
+  bracketHalfHeight = 10
 ): CalloutPaths {
   const targetY = item.targetY ?? item.py;
   const elbowX = isLeft
@@ -121,7 +122,7 @@ export function computeCalloutPaths(
 
   const text = language === 'la' && item.name_la ? item.name_la : item.name_en;
   const lines = splitLabel(text || '', maxChars);
-  const bHalf = lines.length > 2 ? 14 : lines.length > 1 ? 10 : 7;
+  const bHalf = bracketHalfHeight;
   const tickX = isLeft ? bracketX - 3 : bracketX + 3;
   const textX = isLeft ? bracketX - 6 : bracketX + 6;
   const anchor = isLeft ? 'end' : 'start';
@@ -130,6 +131,87 @@ export function computeCalloutPaths(
   const bracketD = `M ${tickX} ${targetY - bHalf} L ${bracketX} ${targetY - bHalf} L ${bracketX} ${targetY + bHalf} L ${tickX} ${targetY + bHalf}`;
 
   return { leaderD, bracketD, textX, anchor, lines };
+}
+
+export interface ResponsiveLayoutConfig {
+  fontSizePx: number;
+  fontClass: string;
+  charWidth: number;
+  lineHeight: number;
+  h1: number;
+  h2: number;
+  h3: number;
+  y1: number;
+  y2: number;
+  y3: number;
+  maxCharsPerLine: number;
+  strokeLeaderNormal: number;
+  strokeLeaderActive: number;
+  strokeHaloNormal: number;
+  strokeHaloActive: number;
+  pinRadiusNormal: number;
+  pinRadiusActive: number;
+  minGap: number;
+  bracketHalfHeight: (linesCount: number) => number;
+}
+
+export function getResponsiveLayoutConfig(
+  containerWidth = 1000,
+  userSize: 'sm' | 'md' | 'lg' = 'md'
+): ResponsiveLayoutConfig {
+  let baseScale = 1.0;
+  if (containerWidth >= 1600) baseScale = 1.35;
+  else if (containerWidth >= 1280) baseScale = 1.20;
+  else if (containerWidth >= 1024) baseScale = 1.08;
+  else if (containerWidth >= 640) baseScale = 1.0;
+  else baseScale = 0.88;
+
+  const userMult = userSize === 'sm' ? 0.88 : userSize === 'lg' ? 1.18 : 1.0;
+  const scale = +(baseScale * userMult).toFixed(2);
+
+  const fontSizePx = Math.round(11 * scale * 10) / 10;
+  const charWidth = +(fontSizePx * 0.58).toFixed(2);
+  const lineHeight = Math.round(fontSizePx * 1.25);
+  const h1 = Math.round(16 * scale);
+  const h2 = Math.round(27 * scale);
+  const h3 = Math.round(38 * scale);
+
+  const y1 = +(fontSizePx * 0.35).toFixed(1);
+  const y2 = +(-fontSizePx * 0.25).toFixed(1);
+  const y3 = +(-fontSizePx * 0.70).toFixed(1);
+
+  const maxCharsPerLine = containerWidth < 640 ? 20 : containerWidth < 1024 ? 26 : containerWidth < 1440 ? 30 : 36;
+  const minGap = Math.max(24, Math.round(h1 * 1.35));
+
+  let fontClass = 'text-[11px]';
+  if (fontSizePx >= 15) fontClass = 'text-[15px]';
+  else if (fontSizePx >= 13.5) fontClass = 'text-[13.5px]';
+  else if (fontSizePx >= 12) fontClass = 'text-[12px]';
+  else if (fontSizePx >= 10.5) fontClass = 'text-[10.5px]';
+  else fontClass = 'text-[9.5px]';
+
+  return {
+    fontSizePx,
+    fontClass,
+    charWidth,
+    lineHeight,
+    h1,
+    h2,
+    h3,
+    y1,
+    y2,
+    y3,
+    maxCharsPerLine,
+    strokeLeaderNormal: +(1.4 * scale).toFixed(1),
+    strokeLeaderActive: +(2.4 * scale).toFixed(1),
+    strokeHaloNormal: +(2.6 * scale).toFixed(1),
+    strokeHaloActive: +(4.2 * scale).toFixed(1),
+    pinRadiusNormal: Math.max(3.5, Math.round(4.0 * scale)),
+    pinRadiusActive: Math.max(5.0, Math.round(6.0 * scale)),
+    minGap,
+    bracketHalfHeight: (lines: number) =>
+      lines > 2 ? Math.round(14 * scale) : lines > 1 ? Math.round(10 * scale) : Math.round(7 * scale),
+  };
 }
 
 /**

@@ -92,7 +92,7 @@ describe('Anatomy Service (IMAIOS eAnatomy Integration)', () => {
     }
   });
 
-  it('performs indexed text search across anatomical structures', () => {
+  it('performs indexed text search across anatomical structures with navigation metadata', () => {
     if (!isAnatomyAvailable()) return;
     const results = searchStructures('aorta', 5);
     expect(Array.isArray(results)).toBe(true);
@@ -102,6 +102,16 @@ describe('Anatomy Service (IMAIOS eAnatomy Integration)', () => {
     expect(aorta.name_en.toLowerCase()).toContain('aorta');
     expect(aorta).toHaveProperty('slice_count');
     expect(aorta.slice_count).toBeGreaterThanOrEqual(1);
+    expect(aorta).toHaveProperty('module_code');
+    expect(aorta).toHaveProperty('series_id');
+    expect(aorta).toHaveProperty('slice_sort');
+
+    // Scoped search to specific module
+    const brainResults = searchStructures('cerebr', 5, 'brain3dmri');
+    expect(Array.isArray(brainResults)).toBe(true);
+    if (brainResults.length > 0) {
+      expect(brainResults[0].module_code).toBe('brain3dmri');
+    }
   });
 
   it('resolves actual slice image paths on disk if modules are populated', () => {

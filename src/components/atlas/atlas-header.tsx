@@ -2,7 +2,7 @@
 
 // Layer 4: Compact Atlas Slice View Header (<100 lines)
 import React from 'react';
-import { ArrowLeft, Menu, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, Menu, Maximize2, Minimize2, Search } from 'lucide-react';
 import type { AnatomyModuleDetails } from '@/types';
 
 interface AtlasHeaderProps {
@@ -21,6 +21,7 @@ interface AtlasHeaderProps {
   activePinsCount?: number;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  onOpenGlobalSearch?: () => void;
 }
 
 export function AtlasHeader({
@@ -31,6 +32,7 @@ export function AtlasHeader({
   activePinsCount,
   isFullscreen,
   onToggleFullscreen,
+  onOpenGlobalSearch,
 }: AtlasHeaderProps) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 bg-background/95 px-3 py-1.5 backdrop-blur-md shrink-0">
@@ -64,8 +66,23 @@ export function AtlasHeader({
         </div>
       </div>
 
-      {/* Right: Controls & Mobile Structures Panel Toggle */}
+      {/* Right: Controls, Global Search & Mobile Structures Panel Toggle */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {onOpenGlobalSearch && (
+          <button
+            onClick={onOpenGlobalSearch}
+            className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:bg-muted/70 hover:text-foreground transition cursor-pointer"
+            title="Search all cross-sectional anatomy (Ctrl+K / /)"
+          >
+            <Search className="h-3.5 w-3.5 text-primary" />
+            <span className="hidden md:inline">Search all anatomy...</span>
+            <span className="inline md:hidden text-[11px]">Search</span>
+            <kbd className="hidden sm:inline-block rounded border border-border/60 bg-background/80 px-1 py-0.2 text-[9px] font-mono text-muted-foreground">
+              Ctrl+K
+            </kbd>
+          </button>
+        )}
+
         {onToggleFullscreen && (
           <button
             onClick={onToggleFullscreen}

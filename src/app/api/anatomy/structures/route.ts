@@ -11,7 +11,8 @@ export const GET = withAuth(
     const { searchParams } = new URL(req.url);
     const q = searchParams.get('q') || '';
     const limit = parseInt(searchParams.get('limit') || '50', 10);
-    const structures = searchStructures(q, limit);
+    const moduleFilter = searchParams.get('module') || undefined;
+    const structures = searchStructures(q, limit, moduleFilter);
     return NextResponse.json({ success: true, structures });
   }
 );

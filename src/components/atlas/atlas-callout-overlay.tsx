@@ -7,7 +7,9 @@ import {
   relaxVerticalPositions,
   computeCalloutPaths,
   brightenAnatomyColor,
+  getResponsiveLayoutConfig,
   type LayoutPoint,
+  type ResponsiveLayoutConfig,
 } from '@/lib/anatomy-layout';
 import { AtlasCalloutItem } from './atlas-callout-item';
 import type { AnatomyAnnotationPoint, AnatomyScoutLine } from '@/types';
@@ -114,13 +116,14 @@ export function AtlasCalloutOverlay({
     const cx = cWidth / 2;
     const cy = cHeight / 2;
 
+    const responsiveConfig = getResponsiveLayoutConfig(cWidth || 1000, textSize);
     const isNarrow = cWidth < 640;
-    const topMin = isNarrow ? 20 : Math.max(32, topOff + 8);
-    const bottomMax = isNarrow ? Math.max(cHeight - 36, topOff + ih) : Math.min(cHeight - 32, topOff + ih - 8);
+    const topMin = Math.max(20, Math.round(18 * (cWidth >= 1600 ? 1.35 : 1.0)));
+    const bottomMax = Math.min(cHeight - 20, cHeight - Math.round(18 * (cWidth >= 1600 ? 1.35 : 1.0)));
     const availableHeight = Math.max(120, bottomMax - topMin);
     const maxPerSide = isNarrow
-      ? Math.min(9, Math.max(3, Math.floor(availableHeight / 34)))
-      : Math.min(13, Math.max(5, Math.floor(availableHeight / 28)));
+      ? Math.min(9, Math.max(3, Math.floor(availableHeight / responsiveConfig.minGap)))
+      : Math.min(14, Math.max(5, Math.floor(availableHeight / responsiveConfig.minGap)));
 
     let leftList: LayoutPoint[] = [];
     let rightList: LayoutPoint[] = [];
@@ -152,24 +155,50 @@ export function AtlasCalloutOverlay({
     leftList = pickTopPrioritized(leftList, maxPerSide, sel);
     rightList = pickTopPrioritized(rightList, maxPerSide, sel);
 
-    relaxVerticalPositions(leftList, topMin, bottomMax, isNarrow ? 32 : 28);
-    relaxVerticalPositions(rightList, topMin, bottomMax, isNarrow ? 32 : 28);
+    relaxVerticalPositions(leftList, topMin, bottomMax, responsiveConfig.minGap);
+    relaxVerticalPositions(rightList, topMin, bottomMax, responsiveConfig.minGap);
 
     const leftMarginSpace = leftOff;
     const rightMarginSpace = cWidth - (leftOff + iw);
 
-    const leftMarginX = isNarrow
-      ? Math.max(14, Math.min(leftOff + 18, cWidth * 0.22))
-      : leftMarginSpace >= 70 ? Math.max(16, leftOff - 14) : Math.max(16, leftOff + 14);
+    // Dynamic responsive margin placement utilizing available canvas space
+    let leftMarginX = leftOff - 14;
+    let rightMarginX = leftOff + iw + 14;
 
-    const rightMarginX = isNarrow
-      ? Math.min(cWidth - 14, Math.max(leftOff + iw - 18, cWidth * 0.78))
-      : rightMarginSpace >= 70 ? Math.min(cWidth - 16, leftOff + iw + 14) : Math.min(cWidth - 16, leftOff + iw - 14);
+    if (isNarrow) {
+      leftMarginX = Math.max(14, Math.min(leftOff + 18, cWidth * 0.22));
+      rightMarginX = Math.min(cWidth - 14, Math.max(leftOff + iw - 18, cWidth * 0.78));
+    } else {
+      if (leftMarginSpace >= 140) {
+        const offset = Math.min(leftMarginSpace * 0.35, 75);
+        leftMarginX = Math.max(50, leftOff - offset);
+      } else if (leftMarginSpace >= 70) {
+        leftMarginX = Math.max(20, leftOff - 16);
+      } else {
+        leftMarginX = Math.max(20, leftOff + 16);
+      }
+
+      if (rightMarginSpace >= 140) {
+        const offset = Math.min(rightMarginSpace * 0.35, 75);
+        rightMarginX = Math.min(cWidth - 50, leftOff + iw + offset);
+      } else if (rightMarginSpace >= 70) {
+        rightMarginX = Math.min(cWidth - 20, leftOff + iw + 16);
+      } else {
+        rightMarginX = Math.min(cWidth - 20, leftOff + iw - 16);
+      }
+    }
 
     return [...leftList, ...rightList].map((item) => {
       const marginX = item.isLeft ? leftMarginX : rightMarginX;
-      const paths = computeCalloutPaths(item, marginX, item.isLeft, language, isNarrow ? 18 : 24);
-      return { item, paths };
+      const paths = computeCalloutPaths(
+        item,
+        marginX,
+        item.isLeft,
+        language,
+        responsiveConfig.maxCharsPerLine,
+        responsiveConfig.bracketHalfHeight(2)
+      );
+      return { item, paths, responsiveConfig };
     });
   }, [
     showPins,
@@ -184,6 +213,7 @@ export function AtlasCalloutOverlay({
     pan.x,
     pan.y,
     transformKey,
+    textSize,
   ]);
 
   const activeStructure = selectedStructureId ?? focusedStructureId ?? hoveredId;
@@ -201,7 +231,7 @@ export function AtlasCalloutOverlay({
 
   return (
     <svg className="absolute inset-0 h-full w-full pointer-events-none select-none z-20">
-      {sortedCallouts.map(({ item, paths }) => {
+      {sortedCallouts.map(({ item, paths, responsiveConfig }) => {
         const isSelected = selectedStructureId === item.structure_id;
         const isHovered = hoveredId === item.structure_id || focusedStructureId === item.structure_id;
         const isDimmed = hasActiveSelection && !isSelected && !isHovered;
@@ -217,6 +247,7 @@ export function AtlasCalloutOverlay({
             isQuizMode={isQuizMode}
             containerWidth={geo.cWidth || containerRef.current?.clientWidth || 360}
             textSize={textSize}
+            responsiveConfig={responsiveConfig}
             onSelectStructure={onSelectStructure}
             onQuizPinClick={onQuizPinClick}
             onHover={setHoveredId}

@@ -234,19 +234,54 @@ export function getSeriesAnnotations(seriesId: number): Record<number, AnatomySl
   }
 }
 
-export function searchStructures(query: string, limit = 50): AnatomyStructureSearchResult[] {
+export function searchStructures(
+  query: string,
+  limit = 50,
+  moduleCodeOrId?: string | number
+): AnatomyStructureSearchResult[] {
   const db = getDb();
   const cleanQ = query.trim();
   if (!db || !cleanQ) return [];
   try {
     const param = `%${cleanQ}%`;
+    if (moduleCodeOrId) {
+      const isId = typeof moduleCodeOrId === 'number' || /^\d+$/.test(String(moduleCodeOrId));
+      const modFilter = isId ? 'm.id = ?' : 'm.code = ?';
+      const modVal = isId ? Number(moduleCodeOrId) : String(moduleCodeOrId);
+      const rows = db.prepare(`
+        SELECT st.id, st.parent_id, st.name_en, st.name_la, st.name_fr, st.patronym, st.icon,
+               m.code as module_code, m.title as module_title, m.region as module_region,
+               se.id as series_id, se.title as series_title,
+               MIN(sl.id) as slice_id, MIN(sl.sort_order) as slice_sort,
+               COUNT(DISTINCT sl.id) as slice_count,
+               p.color, p.filter_id
+        FROM structure st
+        JOIN annotation_point p ON (p.structure_id = st.id)
+        JOIN slice sl ON (sl.id = p.slice_id)
+        JOIN series se ON (se.id = sl.series_id)
+        JOIN module m ON (m.id = se.module_id)
+        WHERE ${modFilter} AND (st.name_en LIKE ? OR st.name_la LIKE ? OR st.patronym LIKE ?)
+        GROUP BY st.id, se.id
+        ORDER BY slice_count DESC, st.name_en ASC
+        LIMIT ?
+      `).all(modVal, param, param, param, limit) as AnatomyStructureSearchResult[];
+      return rows;
+    }
+
     const rows = db.prepare(`
       SELECT st.id, st.parent_id, st.name_en, st.name_la, st.name_fr, st.patronym, st.icon,
-             COUNT(DISTINCT p.slice_id) as slice_count
+             m.code as module_code, m.title as module_title, m.region as module_region,
+             se.id as series_id, se.title as series_title,
+             MIN(sl.id) as slice_id, MIN(sl.sort_order) as slice_sort,
+             COUNT(DISTINCT sl.id) as slice_count,
+             p.color, p.filter_id
       FROM structure st
-      LEFT JOIN annotation_point p ON (p.structure_id = st.id)
-      WHERE st.name_en LIKE ? OR st.name_la LIKE ? OR st.patronym LIKE ?
-      GROUP BY st.id
+      JOIN annotation_point p ON (p.structure_id = st.id)
+      JOIN slice sl ON (sl.id = p.slice_id)
+      JOIN series se ON (se.id = sl.series_id)
+      JOIN module m ON (m.id = se.module_id)
+      WHERE (st.name_en LIKE ? OR st.name_la LIKE ? OR st.patronym LIKE ?)
+      GROUP BY st.id, m.id, se.id
       ORDER BY slice_count DESC, st.name_en ASC
       LIMIT ?
     `).all(param, param, param, limit) as AnatomyStructureSearchResult[];

@@ -104,4 +104,14 @@ export interface AnatomyStructureSearchResult {
   patronym?: string | null;
   icon?: string | null;
   slice_count: number;
+  // Navigation & location metadata
+  module_code?: string;
+  module_title?: string;
+  module_region?: string;
+  series_id?: number;
+  series_title?: string;
+  slice_id?: number;
+  slice_sort?: number;
+  color?: string | null;
+  filter_id?: number | null;
 }

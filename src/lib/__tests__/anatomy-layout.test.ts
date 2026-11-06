@@ -5,6 +5,7 @@ import {
   pickTopPrioritized,
   computeCalloutPaths,
   brightenAnatomyColor,
+  getResponsiveLayoutConfig,
   type LayoutPoint,
 } from '../anatomy-layout';
 
@@ -132,6 +133,35 @@ describe('Anatomy Callout Geometry Engine (anatomy-layout)', () => {
       expect(brightenAnatomyColor('#00e5ff')).toBe('#00e5ff');
       expect(brightenAnatomyColor(null)).toBe('#38bdf8');
       expect(brightenAnatomyColor('')).toBe('#38bdf8');
+    });
+  });
+
+  describe('getResponsiveLayoutConfig', () => {
+    it('scales font size, char width, and line wrapping dynamically based on screen width', () => {
+      const mobile = getResponsiveLayoutConfig(480, 'md');
+      const standard = getResponsiveLayoutConfig(1100, 'md');
+      const ultrawide = getResponsiveLayoutConfig(1920, 'md');
+
+      expect(mobile.fontSizePx).toBeLessThan(standard.fontSizePx);
+      expect(standard.fontSizePx).toBeLessThan(ultrawide.fontSizePx);
+      expect(ultrawide.fontSizePx).toBeGreaterThanOrEqual(14);
+
+      // Verify char wrapping limits grow with screen width
+      expect(mobile.maxCharsPerLine).toBeLessThanOrEqual(20);
+      expect(ultrawide.maxCharsPerLine).toBeGreaterThanOrEqual(32);
+
+      // Verify line thicknesses and pin radii scale with space
+      expect(ultrawide.strokeLeaderNormal).toBeGreaterThan(mobile.strokeLeaderNormal);
+      expect(ultrawide.pinRadiusActive).toBeGreaterThan(mobile.pinRadiusActive);
+    });
+
+    it('respects user textSize modifier preference', () => {
+      const sm = getResponsiveLayoutConfig(1200, 'sm');
+      const md = getResponsiveLayoutConfig(1200, 'md');
+      const lg = getResponsiveLayoutConfig(1200, 'lg');
+
+      expect(sm.fontSizePx).toBeLessThan(md.fontSizePx);
+      expect(md.fontSizePx).toBeLessThan(lg.fontSizePx);
     });
   });
 });

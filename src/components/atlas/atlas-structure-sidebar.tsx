@@ -6,6 +6,8 @@ import { Search, HelpCircle, ArrowRight, X } from 'lucide-react';
 import { AtlasCategoryFilterList } from './atlas-category-filter-list';
 import { AtlasSegmentationLayerList } from './atlas-segmentation-layer-list';
 import { AtlasRegionSwitcherTab } from './atlas-region-switcher-tab';
+import { AtlasStudySearchResults } from './atlas-study-search-results';
+import { AtlasQuizBanner } from './atlas-quiz-banner';
 import type { AtlasThemeId } from '@/lib/atlas-icon-map';
 import type {
   AnatomySliceAnnotations,
@@ -42,6 +44,12 @@ interface AtlasStructureSidebarProps {
   currentTheme?: AtlasThemeId;
   isOpen?: boolean;
   onClose?: () => void;
+  onNavigateToSlice?: (target: {
+    seriesId?: number;
+    sliceSort?: number;
+    sliceId?: number;
+    structureId: number;
+  }) => void;
 }
 
 export function AtlasStructureSidebar({
@@ -71,6 +79,7 @@ export function AtlasStructureSidebar({
   currentTheme = 'clay',
   isOpen = true,
   onClose,
+  onNavigateToSlice,
 }: AtlasStructureSidebarProps) {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'structures' | 'categories' | 'layers' | 'modules'>('structures');
@@ -98,9 +107,6 @@ export function AtlasStructureSidebar({
     return counts;
   }, [annotations.points]);
 
-  const accuracy =
-    quizScore.total > 0 ? Math.round((quizScore.correct / quizScore.total) * 100) : 100;
-
   return (
     <aside
       className={`fixed inset-y-0 right-0 z-50 flex h-full w-80 flex-col border-l border-border/40 bg-card text-foreground shadow-2xl transition-transform duration-200 lg:relative lg:z-auto lg:shadow-none lg:translate-x-0 ${
@@ -125,40 +131,12 @@ export function AtlasStructureSidebar({
 
       {/* Quiz Mode Banner */}
       {isQuizMode && (
-        <div className="border-b border-amber-500/20 bg-amber-500/10 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-500">
-              <HelpCircle className="h-4 w-4" />
-              Interactive Anatomy Quiz
-            </span>
-            <span className="font-mono text-xs font-bold text-amber-500">
-              {quizScore.correct} / {quizScore.total} ({accuracy}%)
-            </span>
-          </div>
-
-          {quizTarget ? (
-            <div className="rounded-lg border border-amber-500/30 bg-background/80 p-3 shadow-xs">
-              <div className="text-[11px] font-medium text-muted-foreground uppercase">
-                Find & Click on Canvas:
-              </div>
-              <div className="text-sm font-bold text-foreground mt-0.5">
-                {language === 'la' && quizTarget.name_la ? quizTarget.name_la : quizTarget.name_en}
-              </div>
-            </div>
-          ) : (
-            <div className="text-xs text-muted-foreground">
-              No pins available on this slice. Advance to another cross-section.
-            </div>
-          )}
-
-          <button
-            onClick={onNextQuizQuestion}
-            className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-amber-700 cursor-pointer"
-          >
-            <span>Skip / Next Structure</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <AtlasQuizBanner
+          quizTarget={quizTarget}
+          quizScore={quizScore}
+          language={language}
+          onNextQuestion={onNextQuizQuestion}
+        />
       )}
 
       {/* Navigation Tabs Header (4 Tabs: Structures, Parts, Masks, Regions) */}
@@ -223,57 +201,80 @@ export function AtlasStructureSidebar({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter visible structures..."
-                className="w-full rounded-md border border-border/60 bg-background py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                placeholder="Search all parts in this study..."
+                className="w-full rounded-md border border-border/60 bg-background py-1.5 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
+              {search && (
+                <button
+                  onClick={() => setSearch('')}
+                  className="absolute right-2 top-2 rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Clear search"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {filteredPoints.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                No active structures on this slice
+          {search.trim() && activeModuleCode && onNavigateToSlice ? (
+            <AtlasStudySearchResults
+              query={search}
+              moduleCode={activeModuleCode}
+              selectedStructureId={selectedStructureId}
+              language={language}
+              onNavigateToSlice={onNavigateToSlice}
+              onHoverStructure={onHoverStructure}
+            />
+          ) : (
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Visible on this slice ({filteredPoints.length})
               </div>
-            ) : (
-              filteredPoints.map((pt) => {
-                const isSelected = selectedStructureId === pt.structure_id;
-                const label = language === 'la' && pt.name_la ? pt.name_la : pt.name_en;
+              {filteredPoints.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  No active structures on this slice
+                </div>
+              ) : (
+                filteredPoints.map((pt) => {
+                  const isSelected = selectedStructureId === pt.structure_id;
+                  const label = language === 'la' && pt.name_la ? pt.name_la : pt.name_en;
 
-                return (
-                  <div
-                    key={pt.point_id}
-                    onClick={() => onSelectStructure(isSelected ? null : pt.structure_id)}
-                    onMouseEnter={() => onHoverStructure(pt.structure_id)}
-                    onMouseLeave={() => onHoverStructure(null)}
-                    className={`group flex items-start gap-2.5 rounded-lg p-2 cursor-pointer transition ${
-                      isSelected
-                        ? 'bg-primary/10 border border-primary/40'
-                        : 'hover:bg-muted/50 border border-transparent'
-                    }`}
-                  >
-                    <span
-                      style={{ backgroundColor: pt.color || '#3b82f6' }}
-                      className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[8px] font-bold text-white shadow-xs"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div
-                        className={`text-xs font-medium leading-tight truncate ${
-                          isSelected ? 'text-primary font-semibold' : 'text-foreground'
-                        }`}
-                      >
-                        {label}
-                      </div>
-                      {language !== 'la' && pt.name_la && (
-                        <div className="text-[11px] font-serif italic text-muted-foreground truncate">
-                          {pt.name_la}
+                  return (
+                    <div
+                      key={pt.point_id}
+                      onClick={() => onSelectStructure(isSelected ? null : pt.structure_id)}
+                      onMouseEnter={() => onHoverStructure(pt.structure_id)}
+                      onMouseLeave={() => onHoverStructure(null)}
+                      className={`group flex items-start gap-2.5 rounded-lg p-2 cursor-pointer transition ${
+                        isSelected
+                          ? 'bg-primary/10 border border-primary/40'
+                          : 'hover:bg-muted/50 border border-transparent'
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: pt.color || '#3b82f6' }}
+                        className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[8px] font-bold text-white shadow-xs"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div
+                          className={`text-xs font-medium leading-tight truncate ${
+                            isSelected ? 'text-primary font-semibold' : 'text-foreground'
+                          }`}
+                        >
+                          {label}
                         </div>
-                      )}
+                        {language !== 'la' && pt.name_la && (
+                          <div className="text-[11px] font-serif italic text-muted-foreground truncate">
+                            {pt.name_la}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
       )}
 
