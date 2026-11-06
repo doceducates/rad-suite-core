@@ -203,11 +203,3 @@ export function AtlasCalloutItem({
     </g>
   );
 }
-
-      <title>
-        {item.name_en}
-        {item.name_la ? ` (${item.name_la})` : ''}
-      </title>
-    </g>
-  );
-}
