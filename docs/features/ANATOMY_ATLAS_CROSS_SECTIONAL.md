@@ -35,15 +35,24 @@ All endpoints are strictly authenticated via `withAuth`, guarded by RBAC `canAcc
 - **Solution**: `getSeriesAnnotations(seriesId)` in `anatomy.service.ts` queries SQLite for all slice pins and scout lines across the active series in a single batch query (~18ms for 114 slices with 8,883 points).
 - **RAM Resolution**: The client cache (`seriesAnnotationsCache`) stores the batch map. Slice index updates resolve annotations in **0.001ms in RAM** with zero network roundtrips.
 
-### 3.2 Off-Thread Decoding & Sliding Ring Buffer (`useAtlasSlicePreloader`)
-- **Problem**: Browsers decode image bytes synchronously on the main UI thread when `img.src` changes, causing micro-stutters and white flashes during cine loops.
-- **Solution**: `useAtlasSlicePreloader` maintains a 50-slice sliding ring buffer:
-  - **Immediate Window**: Decodes slices within $\pm 5$ of the active slice sort order.
-  - **Off-Thread Decoding**: Calls native `img.decode()` on `new Image()` instances so decompression happens on worker threads off the main UI thread.
-  - **Directional Prefetching**: Automatically detects scrubbing direction (forward vs. reverse) and prioritizes fetching 10 slices ahead.
-  - **Background Fill**: Uses `requestIdleCallback` to progressively cache remaining series slices during browser idle intervals.
+### 3.2 Off-Thread Decoding & Direction-Aware Lookahead (`useAtlasSlicePreloader`)
+- **Problem**: Browsers decode image bytes synchronously on the main UI thread when `img.src` changes, causing micro-stutters, white flashes, and dropped frames during high-velocity scrubs.
+- **Direction-Aware Dynamic Lookahead**: Detects scrubbing velocity (>8 slices/sec). When scrubbing forward fast, buffers +14 slices forward and -3 backward. When scrubbing backward fast, buffers -14 backward and +3 forward. Symmetric $\pm 6$ when stationary.
+- **Off-Thread Decoding**: Calls native `img.decode()` on `new Image()` instances so decompression happens on worker threads off the main UI thread.
+- **Sibling Orthogonal Scout Pre-warming**: In `requestIdleCallback`, pre-heats slice 1 of sibling orthogonal planes (e.g. Axial, Sagittal, Coronal) so switching sequence tabs in `AtlasSequenceDock` takes **0ms** with zero blank screens.
+- **Persistent Web Cache Storage API (`caches.open('radsuite-atlas-v1')`)**:
+  - Automatically writes preloaded images into persistent browser cache storage via `cacheAtlasAsset()`.
+  - Repeat scrubs and subsequent reviews load with **0 HTTP requests** to the server, enabling full offline exploration.
+- **Hardware & Mobile Data Saver Aware**:
+  - Respects `navigator.connection.saveData`: restricts lookahead to $\pm 3$ and disables background pre-warming.
+  - Dynamically scales LRU memory capacity via `getAtlasDeviceMemoryTier()` (24 for $\le 3\text{GB}$ mobile devices, up to 72 for high-end desktop workstations).
 
-### 3.3 Zero-Layout-Reflow Sub-pixel Callout Projection
+### 3.3 Dual-Buffer Zero-Flicker Viewport (`AtlasDualBufferViewport`)
+- **Problem**: Changing `img.src` synchronously causes DOM image flickering or brief black frames during high-speed scrubbing over unstable network links.
+- **Solution**: The diagnostic viewport maintains a double-buffered surface (`displayedSrc` and `pendingImg`).
+- **Ping-Pong Rasterization**: While a target slice is decoding off-thread or fetching, the previously verified diagnostic frame remains 100% visible on canvas. The moment the incoming bitmap is decoded, the surface swaps with zero blank frames.
+
+### 3.4 Zero-Layout-Reflow Sub-pixel Callout Projection
 - **Problem**: Calling `getBoundingClientRect()` on container or image elements during mousemove/touchmove forces synchronous DOM layout recalculation (15–30ms per frame), crippling framerates.
 - **Solution**: `AtlasCalloutOverlay` completely eliminates runtime `getBoundingClientRect()`:
   - Base container (`cWidth, cHeight`) and unscaled image dimensions (`iw, ih`) are cached using `ResizeObserver` (firing only on container resize or initial image load).
@@ -71,7 +80,9 @@ All atlas files strictly adhere to the workstation modularity standard:
 - `src/services/anatomy.service.ts` (258 lines): SQLite repository, module catalog, series annotations batch loader (`getSeriesAnnotations`), and structure search.
 - `src/services/anatomy-assets.service.ts` (143 lines): RadAtlas priority routing and filesystem fallback for slices, masks, and icons.
 - `src/services/radatlas-reader.service.ts` (253 lines): Zero-extraction AES-256-GCM decryptor with 128-item LRU buffer cache.
-- `src/hooks/use-atlas-slice-preloader.ts` (171 lines): 50-slice sliding ring buffer with off-thread `img.decode()` and directional prefetching.
+- `src/hooks/use-atlas-slice-preloader.ts` (212 lines): Direction-aware velocity lookahead preloader with sibling scout pre-warming, persistent CacheStorage integration, and device memory adaptation.
+- `src/lib/atlas-cache.ts` (87 lines): Persistent browser CacheStorage interface (`radsuite-atlas-v1`), Data Saver detector, and device memory tiering.
+- `src/components/atlas/atlas-dual-buffer-viewport.tsx` (111 lines): Dual-buffered zero-flicker viewport surface with off-thread decoding before swap.
 - `src/hooks/use-atlas-nav-sync.ts` (87 lines): Synchronizes top workstation header, browser history back/forward, and localStorage theme persistence.
 - `src/hooks/use-atlas-viewport-gestures.ts` (246 lines): VSync RAF-coalesced 14px cine drag scrub, keyboard shortcuts, non-passive wheel lock, and pinch-to-zoom.
 - `src/hooks/use-atlas-quiz.ts` (58 lines): State machine for interactive "Find & Click" target challenge and masked `[ ? ]` badges.

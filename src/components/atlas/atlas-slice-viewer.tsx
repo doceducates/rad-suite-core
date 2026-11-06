@@ -1,11 +1,12 @@
 'use client';
 
-// Layer 4: Atlas Slice Viewer Diagnostic Canvas (<270 lines)
-import React, { useRef, useState, useEffect } from 'react';
+// Layer 4: Atlas Slice Viewer Diagnostic Canvas (<260 lines)
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { AtlasScrubberBar } from './atlas-scrubber-bar';
 import { AtlasCalloutOverlay } from './atlas-callout-overlay';
 import { AtlasCanvasHud } from './atlas-canvas-hud';
 import { AtlasSequenceDock } from './atlas-sequence-dock';
+import { AtlasDualBufferViewport } from './atlas-dual-buffer-viewport';
 import { useAtlasViewportGestures } from '@/hooks/use-atlas-viewport-gestures';
 import { useAtlasSlicePreloader } from '@/hooks/use-atlas-slice-preloader';
 import type {
@@ -96,13 +97,19 @@ export function AtlasSliceViewer({
     ? `/api/anatomy/mask?module=${moduleCode}&layer=${activeLayerName}&slice=${sliceSort}&globalSlice=${sliceSort}`
     : null;
 
-  // Off-thread preloader for instant zero-latency scrub switching
-  const { isSliceReady } = useAtlasSlicePreloader({
+  const siblingSeriesIds = useMemo(
+    () => (seriesList ? seriesList.map((s) => s.id) : []),
+    [seriesList]
+  );
+
+  // Direction-aware, velocity-sensitive lookahead preloader with sibling scout pre-warming
+  useAtlasSlicePreloader({
     moduleCode,
     seriesId: series.id,
     currentSliceSort: sliceSort,
     totalSlices,
     activeLayerName,
+    siblingSeriesIds,
   });
 
   useEffect(() => {
@@ -179,34 +186,19 @@ export function AtlasSliceViewer({
           toolMode === 'pan' ? (gestures.isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-ns-resize'
         }`}
       >
-        {/* Centered Image Container — 0ms direct manipulation for 1:1 pinpoint accuracy */}
-        <div
-          className="relative flex items-center justify-center pointer-events-none will-change-transform"
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            transformOrigin: 'center center',
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            ref={imageRef}
-            src={imageUrl}
-            alt={`Cross-section slice ${sliceSort}`}
-            className="max-h-[calc(100vh-140px)] sm:max-h-[calc(100vh-120px)] max-w-[calc(100%-80px)] sm:max-w-[calc(100%-140px)] md:max-w-[calc(100%-200px)] w-auto object-contain pointer-events-none"
-          />
-
-          {maskUrl && !maskError && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={maskUrl}
-              alt="Layer mask"
-              onError={() => setMaskError(true)}
-              onLoad={() => setMaskError(false)}
-              style={{ opacity: maskOpacity / 100 }}
-              className="absolute inset-0 h-full w-full object-contain pointer-events-none mix-blend-screen transition-opacity duration-150"
-            />
-          )}
-        </div>
+        {/* Centered Image Container — Dual-buffer zero-flicker viewport */}
+        <AtlasDualBufferViewport
+          imageRef={imageRef}
+          targetSrc={imageUrl}
+          sliceSort={sliceSort}
+          maskUrl={maskUrl}
+          maskOpacity={maskOpacity}
+          maskError={maskError}
+          onMaskError={() => setMaskError(true)}
+          onMaskLoad={() => setMaskError(false)}
+          pan={pan}
+          zoom={zoom}
+        />
 
         {/* Dynamic Leader Lines Callout Overlay (Zero Scout Lines, Exact Realtime Tracking) */}
         <AtlasCalloutOverlay
