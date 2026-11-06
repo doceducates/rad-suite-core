@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAtlasCompanion } from '@/hooks/use-atlas-companion';
 import { AtlasCalloutOverlay } from '@/components/atlas/atlas-callout-overlay';
+import { ZenAtlas3DCompanionPane } from '@/components/atlas/3d/ZenAtlas3DCompanionPane';
 import type { AnatomyAnnotationPoint } from '@/types';
 
 interface ZenAtlasCompanionPaneProps {
@@ -39,6 +40,7 @@ export function ZenAtlasCompanionPane({
   } = useAtlasCompanion({ modality, studyDescription });
 
   const [language, setLanguage] = useState<'en' | 'la'>('en');
+  const [dimensionMode, setDimensionMode] = useState<'2d' | '3d'>('2d');
   const [showPins, setShowPins] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedStructureId, setSelectedStructureId] = useState<number | null>(null);
@@ -117,6 +119,17 @@ export function ZenAtlasCompanionPane({
 
         <div className="flex items-center gap-1 shrink-0">
           <button
+            onClick={() => setDimensionMode(dimensionMode === '2d' ? '3d' : '2d')}
+            className={`rounded px-1.5 py-0.5 text-[10px] font-bold border transition ${
+              dimensionMode === '3d'
+                ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500/40'
+                : 'text-muted-foreground hover:bg-muted border-transparent'
+            }`}
+            title="Toggle 2D Slices / 3D Anatomy Model"
+          >
+            {dimensionMode === '3d' ? '3D' : '2D'}
+          </button>
+          <button
             onClick={() => setLanguage(language === 'en' ? 'la' : 'en')}
             className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted"
             title="Toggle Latin (Terminologia Anatomica) / English"
@@ -142,40 +155,46 @@ export function ZenAtlasCompanionPane({
         </div>
       </div>
 
-      {/* Cross-Sectional Viewport Stage */}
-      <div
-        ref={containerRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        className="relative flex flex-1 items-center justify-center bg-black overflow-hidden cursor-ns-resize"
-      >
-        {imageUrl ? (
-          <div className="relative flex items-center justify-center pointer-events-none">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              ref={imageRef}
-              src={imageUrl}
-              alt="Anatomy reference"
-              className="max-h-[calc(100vh-220px)] max-w-[calc(100%-140px)] w-auto object-contain pointer-events-none"
-            />
-          </div>
-        ) : (
-          <div className="text-xs text-muted-foreground">Loading anatomical cross-sections...</div>
-        )}
+      {/* 2D / 3D Viewport Stage */}
+      {dimensionMode === '3d' ? (
+        <div className="flex-1 flex flex-col min-h-0 bg-slate-950 overflow-hidden">
+          <ZenAtlas3DCompanionPane />
+        </div>
+      ) : (
+        <div
+          ref={containerRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          className="relative flex flex-1 items-center justify-center bg-black overflow-hidden cursor-ns-resize"
+        >
+          {imageUrl ? (
+            <div className="relative flex items-center justify-center pointer-events-none">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                ref={imageRef}
+                src={imageUrl}
+                alt="Anatomy reference"
+                className="max-h-[calc(100vh-220px)] max-w-[calc(100%-140px)] w-auto object-contain pointer-events-none"
+              />
+            </div>
+          ) : (
+            <div className="text-xs text-muted-foreground">Loading anatomical cross-sections...</div>
+          )}
 
-        <AtlasCalloutOverlay
-          containerRef={containerRef}
-          imageRef={imageRef}
-          points={visiblePoints}
-          scoutLines={annotations.scout_lines}
-          selectedStructureId={selectedStructureId}
-          onSelectStructure={setSelectedStructureId}
-          language={language}
-          showPins={showPins}
-          isQuizMode={false}
-        />
-      </div>
+          <AtlasCalloutOverlay
+            containerRef={containerRef}
+            imageRef={imageRef}
+            points={visiblePoints}
+            scoutLines={annotations.scout_lines}
+            selectedStructureId={selectedStructureId}
+            onSelectStructure={setSelectedStructureId}
+            language={language}
+            showPins={showPins}
+            isQuizMode={false}
+          />
+        </div>
+      )}
 
       {/* Bottom Scrubber & Structure Search */}
       <div className="border-t border-border/40 bg-surface-container/80 p-2 space-y-1.5">
