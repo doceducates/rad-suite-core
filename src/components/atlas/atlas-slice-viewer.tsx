@@ -41,6 +41,8 @@ interface AtlasSliceViewerProps {
   onQuizPinClick?: (structureId: number) => void;
   quizFeedback?: { correct: boolean; message: string } | null;
   onToggleSidebar?: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export function AtlasSliceViewer({
@@ -52,6 +54,7 @@ export function AtlasSliceViewer({
   language, onToggleLanguage, showPins, onTogglePins,
   isQuizMode, onToggleQuiz, quizTargetStructureId,
   onQuizPinClick, quizFeedback, onToggleSidebar,
+  isFullscreen, onToggleFullscreen,
 }: AtlasSliceViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -157,6 +160,7 @@ export function AtlasSliceViewer({
     onToggleLanguage,
     onSelectStructure,
     onCycleTextSize: handleCycleTextSize,
+    onToggleFullscreen,
   });
 
   return (
@@ -247,6 +251,8 @@ export function AtlasSliceViewer({
           onToggleQuiz={onToggleQuiz}
           textSize={textSize}
           onCycleTextSize={handleCycleTextSize}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={onToggleFullscreen}
         />
 
         {/* Left Sequence / Plane Explorer Dock (Scrollable with Mouse Wheel) */}

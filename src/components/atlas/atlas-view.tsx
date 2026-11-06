@@ -22,17 +22,11 @@ interface AtlasViewProps {
 
 export function AtlasView({ initialModules }: AtlasViewProps) {
   const [modules] = useState<AnatomyModuleSummary[]>(initialModules);
-  const [activeCode, setActiveCode] = useState<string>(
-    initialModules.length > 0 ? initialModules[0].code : ''
-  );
+  const [activeCode, setActiveCode] = useState<string>(initialModules.length > 0 ? initialModules[0].code : '');
   const [moduleDetails, setModuleDetails] = useState<AnatomyModuleDetails | null>(null);
   const [activeSeriesId, setActiveSeriesId] = useState<number>(0);
   const [currentSliceIndex, setCurrentSliceIndex] = useState<number>(0);
-  const [annotations, setAnnotations] = useState<AnatomySliceAnnotations>({
-    points: [],
-    scout_lines: [],
-  });
-
+  const [annotations, setAnnotations] = useState<AnatomySliceAnnotations>({ points: [], scout_lines: [] });
   const [isSelectorOpen, setIsSelectorOpen] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [language, setLanguage] = useState<'en' | 'la'>('en');
@@ -43,6 +37,22 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
   const [focusedStructureId, setFocusedStructureId] = useState<number | null>(null);
   const [selectedStructureId, setSelectedStructureId] = useState<number | null>(null);
   const [atlasTheme, setAtlasTheme] = useState<AtlasThemeId>('clay');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      const el = document.getElementById('atlas-workspace-container') || document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }
+  }, []);
 
   // Synchronize top workstation navbar, history controls & persisted preferences
   useAtlasNavSync({
@@ -181,15 +191,12 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
   } = useAtlasQuiz(visiblePoints, currentSliceIndex);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background">
+    <div id="atlas-workspace-container" className="flex h-full w-full flex-col overflow-hidden bg-background">
       {!isSelectorOpen && (
         <AtlasHeader
           activeModule={moduleDetails}
           activeSeriesId={activeSeriesId}
-          onSelectSeries={(id) => {
-            setActiveSeriesId(id);
-            setCurrentSliceIndex(0);
-          }}
+          onSelectSeries={(id) => { setActiveSeriesId(id); setCurrentSliceIndex(0); }}
           isQuizMode={isQuizMode}
           onToggleQuiz={() => setIsQuizMode(!isQuizMode)}
           language={language}
@@ -200,6 +207,8 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
           onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           isSidebarOpen={isSidebarOpen}
           activePinsCount={visiblePoints.length}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
         />
       )}
 
@@ -236,14 +245,14 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
                 onSelectStructure={setSelectedStructureId}
                 language={language}
                 onToggleLanguage={() => setLanguage(language === 'en' ? 'la' : 'en')}
-                showPins={showPins}
-                onTogglePins={() => setShowPins(!showPins)}
-                isQuizMode={isQuizMode}
-                onToggleQuiz={() => setIsQuizMode(!isQuizMode)}
+                showPins={showPins} onTogglePins={() => setShowPins(!showPins)}
+                isQuizMode={isQuizMode} onToggleQuiz={() => setIsQuizMode(!isQuizMode)}
                 quizTargetStructureId={quizTarget?.structure_id}
                 onQuizPinClick={handleQuizPinClick}
                 quizFeedback={quizFeedback}
                 onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={handleToggleFullscreen}
               />
             ) : (
               <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -275,15 +284,11 @@ export function AtlasView({ initialModules }: AtlasViewProps) {
               onSelectLayer={setActiveLayerName}
               maskOpacity={maskOpacity}
               onMaskOpacityChange={setMaskOpacity}
-              isQuizMode={isQuizMode}
-              quizTarget={quizTarget}
-              quizScore={quizScore}
+              isQuizMode={isQuizMode} quizTarget={quizTarget} quizScore={quizScore}
               onNextQuizQuestion={selectNextQuizTarget}
-              modules={modules}
-              activeModuleCode={activeCode}
+              modules={modules} activeModuleCode={activeCode}
               onSelectModule={(code) => setActiveCode(code)}
-              currentTheme={atlasTheme}
-              isOpen={isSidebarOpen}
+              currentTheme={atlasTheme} isOpen={isSidebarOpen}
               onClose={() => setIsSidebarOpen(false)}
             />
           </>

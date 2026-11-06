@@ -21,6 +21,7 @@ interface UseAtlasViewportGesturesOptions {
   onToggleLanguage?: () => void;
   onSelectStructure?: (id: number | null) => void;
   onCycleTextSize?: () => void;
+  onToggleFullscreen?: () => void;
 }
 
 export function useAtlasViewportGestures({
@@ -41,6 +42,7 @@ export function useAtlasViewportGestures({
   onToggleLanguage,
   onSelectStructure,
   onCycleTextSize,
+  onToggleFullscreen,
 }: UseAtlasViewportGesturesOptions) {
   const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
   const [dragStartSlice, setDragStartSlice] = useState<number>(0);
@@ -86,6 +88,7 @@ export function useAtlasViewportGestures({
           onSliceChange(Math.min(totalSlices - 1, currentSliceIndex + 1));
           break;
         case 't': onCycleTextSize?.(); break;
+        case 'f': onToggleFullscreen?.(); break;
         case 'escape': onSelectStructure?.(null); break;
       }
     };
@@ -95,7 +98,7 @@ export function useAtlasViewportGestures({
   }, [
     currentSliceIndex, totalSlices, onSliceChange, setToolMode, setZoom, setPan,
     onToggleMask, onTogglePins, onToggleQuiz, onToggleLanguage, onTogglePlay,
-    onCycleTextSize, onSelectStructure,
+    onCycleTextSize, onSelectStructure, onToggleFullscreen,
   ]);
 
   // 2. Non-passive Wheel Navigation (respects sequence dock and Ctrl+wheel zoom)

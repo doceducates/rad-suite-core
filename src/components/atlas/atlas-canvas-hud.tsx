@@ -15,6 +15,8 @@ import {
   PanelRightOpen,
   HelpCircle,
   Type,
+  Maximize2,
+  Minimize2,
   X,
 } from 'lucide-react';
 
@@ -39,29 +41,16 @@ export interface AtlasCanvasHudProps {
   onToggleQuiz?: () => void;
   textSize?: 'sm' | 'md' | 'lg';
   onCycleTextSize?: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export function AtlasCanvasHud({
-  toolMode,
-  onToolModeChange,
-  zoom,
-  onZoomIn,
-  onZoomOut,
-  onResetView,
-  showPins,
-  onTogglePins,
-  hasActiveMask,
-  hasMasksAvailable = false,
-  onToggleMask,
-  maskOpacity,
-  onMaskOpacityChange,
-  onToggleSidebar,
-  language = 'en',
-  onToggleLanguage,
-  isQuizMode = false,
-  onToggleQuiz,
-  textSize = 'md',
-  onCycleTextSize,
+  toolMode, onToolModeChange, zoom, onZoomIn, onZoomOut, onResetView,
+  showPins, onTogglePins, hasActiveMask, hasMasksAvailable = false,
+  onToggleMask, maskOpacity, onMaskOpacityChange, onToggleSidebar,
+  language = 'en', onToggleLanguage, isQuizMode = false, onToggleQuiz,
+  textSize = 'md', onCycleTextSize, isFullscreen, onToggleFullscreen,
 }: AtlasCanvasHudProps) {
   const [isFabExpanded, setIsFabExpanded] = useState(false);
   const [showMaskSlider, setShowMaskSlider] = useState(false);
@@ -328,6 +317,20 @@ export function AtlasCanvasHud({
             }`}
           >
             <HelpCircle className="h-4 w-4" />
+          </button>
+        )}
+
+        {/* Full Screen Mode (F) */}
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onToggleFullscreen(); }}
+            title={isFullscreen ? 'Exit Full Screen (Esc / F)' : 'Enter Full Screen (F)'}
+            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+              isFullscreen ? 'bg-primary/25 text-primary border border-primary/40' : 'text-white/70 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
         )}
       </div>
