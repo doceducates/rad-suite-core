@@ -45,7 +45,7 @@ export function NavBottomCluster({
             {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-primary" />}
           </button>
           <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant/80 text-on-surface text-xs font-medium whitespace-nowrap shadow-md pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            Switch to {theme === 'dark' ? 'Terra Warm Light' : 'PACS Dark'}
+            Switch to {theme === 'dark' ? 'Terra Warm Light' : isStudentOrAtlas ? 'Academy Dark' : 'PACS Dark'}
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export function NavBottomCluster({
         <button
           type="button"
           onClick={toggleTheme}
-          title={`Switch to ${theme === 'dark' ? 'Terra Warm Light' : 'PACS Dark'}`}
+          title={`Switch to ${theme === 'dark' ? 'Terra Warm Light' : isStudentOrAtlas ? 'Academy Dark' : 'PACS Dark'}`}
           className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-primary" />}

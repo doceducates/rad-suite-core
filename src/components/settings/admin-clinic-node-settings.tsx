@@ -6,8 +6,7 @@ import { ClinicNodeSwitcherBar } from '@/components/clinic-node/clinic-node-swit
 import { ClinicNodeOverviewTab } from '@/components/clinic-node/clinic-node-overview-tab';
 import { ClinicNodeConfigTab } from '@/components/clinic-node/clinic-node-config-tab';
 import { ClinicNodeToolsTab } from '@/components/clinic-node/clinic-node-tools-tab';
-import { ClinicResidentStudiesCard } from '@/components/clinic-node/clinic-resident-studies-card';
-import { ClinicLivePatientQueryCard } from '@/components/clinic-node/clinic-live-patient-query-card';
+import { ClinicUnifiedPatientTable } from '@/components/clinic-node/clinic-unified-patient-table';
 import { Badge } from '@/components/ui/badge';
 import { notify } from '@/services/notification.service';
 import type { ClinicNodeTelemetry, ClinicActionType } from '@/services/clinic-node.service';
@@ -123,70 +122,6 @@ export function AdminClinicNodeSettings() {
     }
   };
 
-  const handleUploadStudy = async (accession: string) => {
-    try {
-      const res = await fetch('/api/pacs/bulk-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessions: [accession] }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        notify.success(`Study ${accession} queued for S3 upload.`);
-        await fetchTelemetry(selectedNodeId);
-      } else {
-        throw new Error(data.error || 'Failed queueing S3 upload');
-      }
-    } catch (err: any) {
-      notify.error(err.message || 'Error queueing S3 upload');
-    }
-  };
-
-  const handlePullStudy = async (accession: string) => {
-    try {
-      const res = await fetch('/api/pacs/hospital-query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accession, modality: 'MR' }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        notify.success(`C-GET pull triggered on Clinic PC for ${accession}.`);
-        await fetchTelemetry(selectedNodeId);
-      } else {
-        throw new Error(data.error || 'Failed pulling study from PACS');
-      }
-    } catch (err: any) {
-      notify.error(err.message || 'Error pulling study from PACS');
-    }
-  };
-
-  const handleSyncAll = async () => {
-    const unsynced = (telemetry.localStudies || [])
-      .filter((s) => !s.isSyncedToS3 && s.state !== 'synced')
-      .map((s) => s.accession);
-    if (unsynced.length === 0) {
-      notify.info('All resident studies are already synced to S3.');
-      return;
-    }
-    try {
-      const res = await fetch('/api/pacs/bulk-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessions: unsynced }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        notify.success(`Queued ${unsynced.length} studies for S3 cloud sync.`);
-        await fetchTelemetry(selectedNodeId);
-      } else {
-        throw new Error(data.error || 'Failed queueing batch sync');
-      }
-    } catch (err: any) {
-      notify.error(err.message || 'Error queueing S3 upload');
-    }
-  };
-
   const localCount = (telemetry.localStudies || []).length;
 
   return (
@@ -265,23 +200,12 @@ export function AdminClinicNodeSettings() {
 
       {/* Tab Panels */}
       {activeTab === 'studies' && (
-        <div className="space-y-4">
-          <ClinicLivePatientQueryCard
-            localStudies={telemetry.localStudies || []}
-            onAction={handleAction}
-            onRefreshNode={() => fetchTelemetry(selectedNodeId)}
-            loadingNode={loading}
-          />
-          <ClinicResidentStudiesCard
-            studies={telemetry.localStudies || []}
-            onPurgeStudy={(accession) => handleAction('purge-local-study', { accession })}
-            onUploadStudy={handleUploadStudy}
-            onPullStudy={handlePullStudy}
-            onSyncAll={handleSyncAll}
-            onRefresh={() => fetchTelemetry(selectedNodeId)}
-            loading={loading}
-          />
-        </div>
+        <ClinicUnifiedPatientTable
+          localStudies={telemetry.localStudies || []}
+          onAction={handleAction}
+          onRefreshNode={() => fetchTelemetry(selectedNodeId)}
+          loadingNode={loading}
+        />
       )}
 
       {activeTab === 'config' && (

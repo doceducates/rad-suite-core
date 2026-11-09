@@ -2,8 +2,7 @@ import React from 'react';
 import { getCurrentUser } from '@/services/auth.service';
 import { rbacService } from '@/services/rbac.service';
 import { AdminClinicNodeSettings } from '@/components/settings/admin-clinic-node-settings';
-import { Radio, ShieldAlert, Lock, ArrowLeft } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Lock, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
@@ -40,37 +39,7 @@ export default async function ClinicNodePage() {
   }
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-2xs">
-            <Radio className="w-5 h-5 animate-pulse" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-foreground font-headline">
-                Clinic Edge Gateway & Telemetry
-              </h1>
-              <Badge variant="outline" className="text-[10px] font-mono border-primary/40 text-primary bg-primary/5 uppercase">
-                Admin Dedicated
-              </Badge>
-            </div>
-            <p className="text-xs text-secondary mt-0.5">
-              Two-Tier LAN Harvester, S3 Cloud Mirror &amp; Windows Session 0 Edge Nodes
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link href="/pacs">
-            <Button variant="outline" size="sm" className="text-xs gap-1.5 cursor-pointer">
-              <span>Open PACS Viewer</span>
-            </Button>
-          </Link>
-        </div>
-      </div>
-
+    <div className="max-w-7xl mx-auto">
       {/* Main Dedicated Cockpit */}
       <AdminClinicNodeSettings />
     </div>
