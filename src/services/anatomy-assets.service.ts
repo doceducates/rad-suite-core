@@ -32,8 +32,28 @@ export function getSliceCachePath(
   const safeMod = moduleCode.replace(/[^a-zA-Z0-9_-]/g, '');
   const safeSeries = String(seriesId);
   const safeSlice = String(sliceSort).padStart(4, '0');
-  const safeContrast = contrast ? `_${contrast.replace(/[^a-zA-Z0-9_-]/g, '')}` : '';
-  return path.join(ATLAS_CACHE_ROOT, safeMod, `${safeSeries}_${safeSlice}${safeContrast}.jpg`);
+  const modDir = path.join(ATLAS_CACHE_ROOT, safeMod);
+
+  // If contrast is empty or default, prefer canonical, then legacy _contraste_
+  if (!contrast || contrast === 'contraste_' || contrast === 'standard') {
+    const canonical = path.join(modDir, `${safeSeries}_${safeSlice}.jpg`);
+    if (fs.existsSync(canonical)) return canonical;
+    const fallbackContraste = path.join(modDir, `${safeSeries}_${safeSlice}_contraste_.jpg`);
+    if (fs.existsSync(fallbackContraste)) return fallbackContraste;
+    return canonical;
+  }
+
+  // If contrast variant specified (e.g. 'os', 'sansinj', 'contraste_os')
+  const cleanContrast = contrast.replace(/[^a-zA-Z0-9_-]/g, '');
+  const directPath = path.join(modDir, `${safeSeries}_${safeSlice}_${cleanContrast}.jpg`);
+  if (fs.existsSync(directPath)) return directPath;
+  const withPrefix = path.join(
+    modDir,
+    `${safeSeries}_${safeSlice}_contraste_${cleanContrast.replace(/^contraste_/, '')}.jpg`
+  );
+  if (fs.existsSync(withPrefix)) return withPrefix;
+
+  return directPath;
 }
 
 export function resolveSliceCacheInfo(

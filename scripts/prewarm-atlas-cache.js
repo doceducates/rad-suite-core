@@ -55,11 +55,13 @@ function prewarm(targetModule = null) {
     const safeMod = row.module_code.replace(/[^a-zA-Z0-9_-]/g, '');
     const safeSeries = String(row.series_id || 0);
     const safeSlice = String(row.slice_sort || 1).padStart(4, '0');
-    const safeContrast = row.contrast ? `_${row.contrast.replace(/[^a-zA-Z0-9_-]/g, '')}` : '';
+    const isDefaultContrast = !row.contrast || row.contrast === 'contraste_' || row.contrast === 'standard';
+    const safeContrast = isDefaultContrast ? '' : `_${row.contrast.replace(/[^a-zA-Z0-9_-]/g, '')}`;
     const destDir = path.join(CACHE_ROOT, safeMod);
     const destFile = path.join(destDir, `${safeSeries}_${safeSlice}${safeContrast}.jpg`);
+    const canonicalFile = path.join(destDir, `${safeSeries}_${safeSlice}.jpg`);
 
-    if (fs.existsSync(destFile)) {
+    if (fs.existsSync(destFile) && fs.existsSync(canonicalFile)) {
       skipped++;
       continue;
     }
@@ -67,7 +69,14 @@ function prewarm(targetModule = null) {
     try {
       const decrypted = decrypt(row.is_encrypted, row.iv, row.payload);
       if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
-      fs.writeFileSync(destFile, decrypted);
+      if (!fs.existsSync(destFile)) fs.writeFileSync(destFile, decrypted);
+      if (!fs.existsSync(canonicalFile)) {
+        try {
+          fs.linkSync(destFile, canonicalFile);
+        } catch {
+          fs.writeFileSync(canonicalFile, decrypted);
+        }
+      }
       count++;
       if (count % 200 === 0) {
         process.stdout.write(`\r[PreWarm] Extracted ${count} slices...`);
