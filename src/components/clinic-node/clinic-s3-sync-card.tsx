@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Cloud, CheckCircle2, AlertCircle, RefreshCw, Save, Filter, Tag, X, Download } from 'lucide-react';
+import { Cloud, CheckCircle2, AlertCircle, RefreshCw, Save, Filter, Tag, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ClinicS3Status, ClinicSyncRules } from '@/services/clinic-node.service';
 
@@ -146,16 +146,6 @@ export function ClinicS3SyncCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <a
-            href="/api/clinic-node/bundle"
-            download="clinic-node-package.zip"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer"
-            title="Download complete 1-click installer package for Clinic PC"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download Package (.zip)</span>
-          </a>
-
           <Button
             variant="outline"
             size="sm"

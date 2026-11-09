@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Layers, HardDrive, Server, Cloud } from 'lucide-react';
 
 export interface PacsSourceDropdownProps {
   value: string;
@@ -12,33 +12,41 @@ export interface PacsSourceDropdownProps {
   align?: 'left' | 'right';
 }
 
-const PACS_SOURCES = [
+interface SourceOption {
+  id: string;
+  label: string;
+  shortLabel: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  desc: string;
+}
+
+const PACS_SOURCES: SourceOption[] = [
   {
     id: 'all',
     label: 'All Sources',
     shortLabel: 'Source: All',
-    icon: '🌐',
-    desc: 'Hospital PACS, Clinic PC & Cloud S3',
-  },
-  {
-    id: 'hospital_pacs',
-    label: 'Hospital PACS',
-    shortLabel: 'Hospital PACS',
-    icon: '📁',
-    desc: 'Live Hospital PACS C-FIND archive',
+    Icon: Layers,
+    desc: 'Clinic PACS, Hospital PACS & Cloud S3',
   },
   {
     id: 'clinic_pc',
-    label: 'Clinic PC (Sandbox)',
-    shortLabel: 'Clinic PC',
-    icon: '💾',
-    desc: 'Local Orthanc medical sandbox',
+    label: 'Clinic Edge PACS',
+    shortLabel: 'Clinic Edge',
+    Icon: HardDrive,
+    desc: 'On-premise high-speed diagnostic vault',
+  },
+  {
+    id: 'hospital_pacs',
+    label: 'Hospital Central PACS',
+    shortLabel: 'Hospital PACS',
+    Icon: Server,
+    desc: 'Live Hospital PACS C-FIND archive',
   },
   {
     id: 's3',
-    label: 'Cloud S3',
+    label: 'Cloud S3 Vault',
     shortLabel: 'Cloud S3',
-    icon: '☁️',
+    Icon: Cloud,
     desc: 'Cloud S3 permanent mirror',
   },
 ];
@@ -72,7 +80,7 @@ export function PacsSourceDropdown({
     if (allowed.includes('*')) return PACS_SOURCES;
 
     const canS3 = allowed.includes('s3');
-    const canClinic = allowed.includes('remote_node');
+    const canClinic = allowed.includes('remote_node') || allowed.includes('clinic_pacs');
     const canPacs = allowed.includes('pacs') || allowed.includes('hospital_pacs');
 
     return PACS_SOURCES.filter((s) => {
@@ -86,6 +94,7 @@ export function PacsSourceDropdown({
 
   const activeOption = visibleSources.find((s) => s.id === value) || visibleSources[0] || PACS_SOURCES[0];
   const isFiltered = value && value !== 'all';
+  const ActiveIcon = activeOption.Icon;
 
   return (
     <div className={`relative inline-block text-xs font-sans ${className}`} ref={dropdownRef}>
@@ -99,7 +108,7 @@ export function PacsSourceDropdown({
         }`}
         title="Filter studies by physical storage location / PACS source"
       >
-        <span className="shrink-0">{activeOption.icon}</span>
+        <ActiveIcon className="w-3.5 h-3.5 text-primary shrink-0" />
         <span className="truncate max-w-[110px]">{activeOption.shortLabel}</span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-muted-foreground transition-transform shrink-0 ${
@@ -116,6 +125,7 @@ export function PacsSourceDropdown({
         >
           {visibleSources.map((src) => {
             const isSelected = src.id === value || (src.id === 'all' && (!value || value === 'all'));
+            const OptionIcon = src.Icon;
             return (
               <button
                 key={src.id}
@@ -131,7 +141,7 @@ export function PacsSourceDropdown({
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
-                  <span>{src.icon}</span>
+                  <OptionIcon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-on-primary' : 'text-muted-foreground'}`} />
                   <div className="truncate">
                     <div className="font-medium truncate">{src.label}</div>
                     <div

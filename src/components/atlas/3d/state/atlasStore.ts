@@ -24,6 +24,8 @@ export interface AtlasState {
   viewportMode: ViewportMode;
 
   toggleSystem: (system: AnatomicalSystemId) => void;
+  setSystemVisible: (system: AnatomicalSystemId, visible: boolean) => void;
+  setVisibleSystems: (systems: Set<AnatomicalSystemId>) => void;
   setSystemOpacity: (system: AnatomicalSystemId, opacity: number) => void;
   selectStructure: (id: string | null) => void;
   hoverStructure: (id: string | null) => void;
@@ -36,12 +38,7 @@ export interface AtlasState {
   resetAll: () => void;
 }
 
-const DEFAULT_VISIBLE = new Set<AnatomicalSystemId>([
-  'skeletal',
-  'muscular',
-  'circulatory',
-  'nervous',
-]);
+const DEFAULT_VISIBLE = new Set<AnatomicalSystemId>(['skeletal']);
 
 const DEFAULT_OPACITIES: Record<AnatomicalSystemId, number> = {
   skeletal: 1.0,
@@ -86,6 +83,17 @@ class AtlasStoreManager {
         if (next.has(system)) next.delete(system);
         else next.add(system);
         this.setState({ visibleSystems: next });
+      },
+
+      setSystemVisible: (system: AnatomicalSystemId, visible: boolean) => {
+        const next = new Set(this.state.visibleSystems);
+        if (visible) next.add(system);
+        else next.delete(system);
+        this.setState({ visibleSystems: next });
+      },
+
+      setVisibleSystems: (systems: Set<AnatomicalSystemId>) => {
+        this.setState({ visibleSystems: new Set(systems) });
       },
 
       setSystemOpacity: (system: AnatomicalSystemId, opacity: number) => {

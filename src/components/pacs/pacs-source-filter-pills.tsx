@@ -21,7 +21,7 @@ export function PacsSourceFilterPills({
     { id: 's3', label: 'S3 Cloud', icon: Cloud },
     { id: 'gdrive', label: 'Google Drive', icon: Database },
     { id: 'hospital_pacs', label: 'Hospital PACS', icon: Server },
-    { id: 'remote_node', label: 'Clinic Node', icon: Radio },
+    { id: 'remote_node', label: 'Clinic PACS', icon: Radio },
   ];
 
   return (

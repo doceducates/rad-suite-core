@@ -5,6 +5,7 @@ export type UserRole =
   | 'radiologist'
   | 'resident'
   | 'technologist'
+  | 'student'
   | 'service';
 
 export type UserStatus = 'active' | 'waitlisted' | 'pending_invite' | 'suspended';

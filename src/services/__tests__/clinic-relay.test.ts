@@ -3,7 +3,13 @@ import {
   fetchRelayedClinicStatus,
   dispatchRelayedClinicAction,
   resetRelayCache,
+  testRelayConnection,
+  getEffectiveRelayConfig,
 } from '../clinic-relay.service';
+import {
+  saveStoredRelayConfig,
+  clearStoredRelayConfig,
+} from '../clinic-relay-storage.service';
 import {
   getClinicNodeStatusWithRelay,
   dispatchClinicAction,
@@ -142,5 +148,53 @@ describe('Cloud-to-Localhost Clinic Node Relay Bridge', () => {
     expect(status.telemetry.online).toBe(true);
     expect(status.telemetry.relayedFrom).toBeUndefined();
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('supports runtime custom relay configuration overrides and persistence', () => {
+    clearStoredRelayConfig();
+    const initial = getEffectiveRelayConfig();
+    expect(initial.source).toBe('env');
+
+    saveStoredRelayConfig({
+      relayUrl: 'https://custom-clinic.vps.local',
+      secret: 'custom-secret-key-123',
+    });
+
+    const updated = getEffectiveRelayConfig();
+    expect(updated.source).toBe('custom');
+    expect(updated.relayUrl).toBe('https://custom-clinic.vps.local');
+    expect(updated.secret).toBe('custom-secret-key-123');
+
+    clearStoredRelayConfig();
+    const reverted = getEffectiveRelayConfig();
+    expect(reverted.source).toBe('env');
+  });
+
+  it('tests relay connection and returns latency and node count', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        nodes: [{ nodeId: 'node-desktop-1' }, { nodeId: 'node-desktop-2' }],
+      }),
+    } as any);
+
+    const result = await testRelayConnection('https://radiology.sehatai.org', 'test-token');
+    expect(result.success).toBe(true);
+    expect(result.nodeCount).toBe(2);
+    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(result.message).toContain('2 nodes');
+  });
+
+  it('handles authentication failure during connection test gracefully', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+    } as any);
+
+    const result = await testRelayConnection('https://radiology.sehatai.org', 'bad-token');
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('Authentication failed');
   });
 });

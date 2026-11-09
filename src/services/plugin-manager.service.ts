@@ -239,7 +239,7 @@ export class PluginManagerService {
     return true;
   }
 
-  public async getSlotContributions(slotId: PluginSlotId): Promise<PluginSlotContribution[]> {
+  public async getSlotContributions(slotId: PluginSlotId, userRole?: string): Promise<PluginSlotContribution[]> {
     const plugins = await this.listPlugins();
     const activePlugins = plugins.filter((p) => p.status === 'active' && p.manifest.authorized !== false);
     const contributions: PluginSlotContribution[] = [];
@@ -248,6 +248,11 @@ export class PluginManagerService {
       if (!p.manifest.slots) continue;
       for (const slot of p.manifest.slots) {
         if (slot.slotId === slotId) {
+          if (slot.roles && slot.roles.length > 0) {
+            if (!userRole || (userRole !== 'admin' && !slot.roles.includes(userRole))) {
+              continue;
+            }
+          }
           contributions.push(slot);
         }
       }

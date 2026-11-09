@@ -21,6 +21,7 @@ export const PluginSlotContributionSchema = z.object({
   componentName: z.string().max(100).optional(),
   actionUrl: z.string().max(255).optional(),
   props: z.record(z.string(), z.unknown()).optional(),
+  roles: z.array(z.string()).optional(),
 });
 
 export const PluginManifestSchema = z.object({

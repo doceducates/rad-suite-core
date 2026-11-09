@@ -90,4 +90,42 @@ describe('Plugin RBAC & Admin Authorization Lifecycle', () => {
     const revokedSlots = await service.getSlotContributions('workstation:toolbar');
     expect(revokedSlots.length).toBe(0);
   });
+
+  it('filters out admin-only slot contributions from non-admin clinicians', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'manifest.json',
+      JSON.stringify({
+        id: 'secure-node',
+        name: 'Secure Node',
+        version: '1.0.0',
+        slots: [
+          {
+            slotId: 'navigation:sidebar',
+            id: 'admin-slot',
+            title: 'Admin Console',
+            roles: ['admin'],
+          },
+          {
+            slotId: 'navigation:sidebar',
+            id: 'general-slot',
+            title: 'General Menu',
+          },
+        ],
+      })
+    );
+    const buf = await zip.generateAsync({ type: 'nodebuffer' });
+
+    await service.installPluginZip(buf, { id: 'usr-admin', role: 'admin' });
+    await service.authorizePlugin('secure-node', true, { id: 'usr-admin' });
+
+    // Non-admin query
+    const clinicianSlots = await service.getSlotContributions('navigation:sidebar', 'consultant');
+    expect(clinicianSlots.length).toBe(1);
+    expect(clinicianSlots[0].id).toBe('general-slot');
+
+    // Admin query
+    const adminSlots = await service.getSlotContributions('navigation:sidebar', 'admin');
+    expect(adminSlots.length).toBe(2);
+  });
 });

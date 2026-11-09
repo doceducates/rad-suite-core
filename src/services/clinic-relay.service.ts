@@ -2,14 +2,15 @@
  * Layer 2: Cloud-to-Localhost Clinic Node Relay Service
  *
  * Bridges a local development workstation (`npm run dev` on localhost)
- * to the remote hospital Clinic PC through the production VPS (`config.clinicRelayUrl`).
- * Supports both token-authenticated relay (`/api/clinic-node/heartbeat`) and
- * session-authenticated relay (`/api/clinic-node`) so localhost connects immediately
- * even before the VPS is redeployed.
+ * or standalone desktop app to the remote hospital Clinic PC through the VPS.
+ * Supports both token-authenticated relay and session-authenticated relay.
  */
 
 import { config } from '@/lib/config';
 import type { ClinicNodeTelemetry, ClinicActionType } from './clinic-node.service';
+import { getEffectiveRelayConfig, type EffectiveRelayConfig } from './clinic-relay-storage.service';
+
+export { getEffectiveRelayConfig, type EffectiveRelayConfig };
 
 interface RelayResponse {
   telemetry: ClinicNodeTelemetry | null;
@@ -21,12 +22,13 @@ let cachedSessionExpiry = 0;
 let lastRelayFetchTime = 0;
 let lastRelayResult: RelayResponse | null = null;
 
-function isRelayApplicable(): boolean {
+export function isRelayApplicable(): boolean {
   if (process.env.NODE_ENV === 'test' && !process.env.ENABLE_CLINIC_RELAY_IN_TEST) {
     return false;
   }
-  const relayUrl = config.clinicRelayUrl?.trim();
-  if (!relayUrl) return false;
+  const { isConfigured, relayUrl } = getEffectiveRelayConfig();
+  if (!isConfigured || !relayUrl) return false;
+
   // Prevent infinite self-loop if running ON the production VPS itself
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
   if (appUrl && appUrl === relayUrl.replace(/\/+$/, '')) {
@@ -86,13 +88,12 @@ function annotateRelayedNode(node: ClinicNodeTelemetry, baseUrl: string): Clinic
 export async function fetchRelayedClinicStatus(nodeId?: string): Promise<RelayResponse | null> {
   if (!isRelayApplicable()) return null;
 
-  const baseUrl = config.clinicRelayUrl.replace(/\/+$/, '');
+  const { relayUrl: baseUrl, secret } = getEffectiveRelayConfig();
   const now = Date.now();
   if (!nodeId && lastRelayResult && now - lastRelayFetchTime < 2000) {
     return lastRelayResult;
   }
 
-  const secret = config.clinicNodeSecret;
   const query = nodeId ? `?nodeId=${encodeURIComponent(nodeId)}` : '';
 
   // 1. Try direct token-authenticated endpoint (/api/clinic-node/heartbeat GET)
@@ -125,7 +126,7 @@ export async function fetchRelayedClinicStatus(nodeId?: string): Promise<RelayRe
     // Fall through to session-authenticated /api/clinic-node
   }
 
-  // 2. Fallback to session-authenticated /api/clinic-node (works on existing VPS prior to redeploy)
+  // 2. Fallback to session-authenticated /api/clinic-node
   try {
     const cookie = cachedRelaySessionCookie || `rad_suite_session=${secret}`;
     const headers: Record<string, string> = {
@@ -182,10 +183,9 @@ export async function dispatchRelayedClinicAction(
 ): Promise<{ success: boolean; message: string } | null> {
   if (!isRelayApplicable()) return null;
 
-  const baseUrl = config.clinicRelayUrl.replace(/\/+$/, '');
-  const secret = config.clinicNodeSecret;
+  const { relayUrl: baseUrl, secret } = getEffectiveRelayConfig();
 
-  // Invalidate cached status so the next poll reflects the action immediately
+  // Invalidate cached status so next poll reflects change immediately
   lastRelayFetchTime = 0;
   lastRelayResult = null;
 
@@ -259,6 +259,53 @@ export async function dispatchRelayedClinicAction(
   }
 
   return null;
+}
+
+export async function testRelayConnection(
+  targetUrl?: string,
+  targetSecret?: string
+): Promise<{ success: boolean; latencyMs: number; nodeCount: number; message: string }> {
+  const effective = getEffectiveRelayConfig();
+  const url = (targetUrl || effective.relayUrl || '').trim().replace(/\/+$/, '');
+  const secret = targetSecret !== undefined ? targetSecret.trim() : effective.secret;
+
+  if (!url) {
+    return { success: false, latencyMs: 0, nodeCount: 0, message: 'Cloud relay URL is required.' };
+  }
+
+  const start = Date.now();
+  try {
+    const res = await fetch(`${url}/api/clinic-node/heartbeat`, {
+      method: 'GET',
+      headers: {
+        'x-clinic-token': secret,
+        Authorization: `Bearer ${secret}`,
+      },
+      signal: AbortSignal.timeout(5000),
+      cache: 'no-store',
+    });
+    const latency = Date.now() - start;
+
+    if (res.ok) {
+      const data = await res.json();
+      const count = Array.isArray(data?.nodes) ? data.nodes.length : data?.telemetry ? 1 : 0;
+      return {
+        success: true,
+        latencyMs: latency,
+        nodeCount: count,
+        message: `Successfully connected to cloud relay (${latency}ms, ${count} node${count === 1 ? '' : 's'} available).`,
+      };
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      return { success: false, latencyMs: latency, nodeCount: 0, message: 'Authentication failed. Please verify clinic secret token.' };
+    }
+
+    return { success: false, latencyMs: latency, nodeCount: 0, message: `Cloud relay responded with HTTP ${res.status}.` };
+  } catch (err: any) {
+    const latency = Date.now() - start;
+    return { success: false, latencyMs: latency, nodeCount: 0, message: `Could not reach ${url}: ${err.message || 'Connection timed out'}` };
+  }
 }
 
 export function resetRelayCache(): void {

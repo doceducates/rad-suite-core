@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { HardDrive, Plus, Download, RefreshCw, Trash2, Radio, Pencil, Check, X, Copy } from 'lucide-react';
+import { HardDrive, Plus, Download, RefreshCw, Trash2, Radio, Pencil, Check, X, Copy, Cloud } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { ClinicAddNodeModal } from '@/components/clinic-node/clinic-add-node-modal';
 import { DecommissionNodeModal } from '@/components/clinic-node/decommission-node-modal';
+import { ClinicRelayConnectModal } from '@/components/clinic-node/clinic-relay-connect-modal';
 import { notify } from '@/services/notification.service';
 import type { ClinicNodeTelemetry } from '@/services/clinic-node.service';
 
@@ -28,6 +29,7 @@ export function ClinicNodeSwitcherBar({
   loading = false,
 }: ClinicNodeSwitcherBarProps) {
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [relayModalOpen, setRelayModalOpen] = useState(false);
   const [decommissionTarget, setDecommissionTarget] = useState<ClinicNodeTelemetry | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editNameVal, setEditNameVal] = useState('');
@@ -115,6 +117,17 @@ export function ClinicNodeSwitcherBar({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRelayModalOpen(true)}
+              className="gap-1.5 text-xs h-8 cursor-pointer"
+              title="Configure Remote Cloud Relay bridge for desktop / localhost clients"
+            >
+              <Cloud className="w-3.5 h-3.5 text-primary" />
+              <span>Cloud Relay</span>
+            </Button>
+
             <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="gap-1.5 text-xs h-8">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -306,6 +319,12 @@ export function ClinicNodeSwitcherBar({
           await onDeleteNode?.(nodeId, options);
         }}
         loading={loading}
+      />
+
+      <ClinicRelayConnectModal
+        isOpen={relayModalOpen}
+        onClose={() => setRelayModalOpen(false)}
+        onConfigChanged={onRefresh}
       />
     </div>
   );

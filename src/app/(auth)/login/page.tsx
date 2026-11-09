@@ -82,7 +82,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Input
                   type="text"
-                  placeholder="e.g. [EMAIL_ADDRESS] or [USERNAME]"
+                  placeholder="Enter your email or username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-9"

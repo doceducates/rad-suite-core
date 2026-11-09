@@ -22,6 +22,7 @@ export interface PluginSlotContribution {
   componentName?: string;
   actionUrl?: string;
   props?: Record<string, unknown>;
+  roles?: string[];
 }
 
 export interface PluginManifest {

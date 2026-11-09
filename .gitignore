@@ -72,6 +72,7 @@ test-radsuite-ai-settings.json
 
 # Anatomy Atlas Containers & Data
 radatlas/
+radatlas_cache/
 *.radatlas
 /anatomy/
 

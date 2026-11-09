@@ -69,6 +69,7 @@ export const SystemsTray: React.FC = () => {
           return (
             <div
               key={sys.id}
+              data-system-id={sys.id}
               className={`flex items-center justify-between gap-2 p-1.5 rounded-md transition ${
                 isVisible ? 'bg-slate-800/60' : 'bg-slate-900/40 opacity-50'
               }`}
@@ -97,6 +98,8 @@ export const SystemsTray: React.FC = () => {
                   />
                 )}
                 <button
+                  data-testid={`toggle-${sys.id}`}
+                  aria-label={`Toggle ${sys.name}`}
                   onClick={() => toggleSystem(sys.id as AnatomicalSystemId)}
                   className="text-slate-400 hover:text-white p-0.5"
                 >

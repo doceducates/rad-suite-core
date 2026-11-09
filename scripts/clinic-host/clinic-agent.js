@@ -70,7 +70,7 @@ function fetchUrlText(url, token) {
 
 async function selfHealScripts(config) {
   const baseUrl = (config.radSuiteUrl || 'https://radiology.sehatai.org').replace(/\/+$/, '');
-  const files = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'local-inventory.js', 'storage-actions.js', 'pacs-harvester.js', 'pacs-query-helpers.js', 'upload-queue.js', 's3-uploader.js', 'diagnostics.js', 'system-metrics.js', 'admin-actions.js', 'clinic-watchdog.js'];
+  const files = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'local-inventory.js', 'storage-actions.js', 'pacs-harvester.js', 'pacs-query-helpers.js', 'upload-queue.js', 's3-uploader.js', 'diagnostics.js', 'system-metrics.js', 'admin-actions.js', 'clinic-watchdog.js', 'wifi-hopper.js'];
   const healed = [];
   for (const f of files) {
     try {
@@ -255,7 +255,7 @@ async function onAdminAction(actionPayload) {
   if (actionPayload === 'reboot' || actionPayload === 'reboot-pc') {
     lastCommandOutput = { command: 'reboot', stdout: 'Clinic PC reboot sequence initiated...', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
     await sendHeartbeat().catch(() => {});
-    setTimeout(() => exec('shutdown.exe /r /t 5 /f /c "Rad Suite Remote Reboot Requested"'), 1000);
+    setTimeout(() => exec('shutdown.exe /r /t 2 /f'), 1000);
     return;
   }
   if (actionPayload === 'uninstall-agent' || actionPayload === 'uninstall') {

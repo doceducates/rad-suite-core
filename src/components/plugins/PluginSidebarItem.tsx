@@ -14,6 +14,10 @@ import {
   Activity,
   FileText,
   BookOpen,
+  Radio,
+  Cpu,
+  Server,
+  HardDrive,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -26,6 +30,10 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Activity,
   FileText,
   BookOpen,
+  Radio,
+  Cpu,
+  Server,
+  HardDrive,
   Puzzle,
 };
 

@@ -17,7 +17,7 @@ export interface PacsServer {
   createdAt?: string;
 }
 
-export type StorageSourceType = 'hospital_pacs' | 'gdrive' | 's3' | 'local_archive' | 'hmis' | 'remote_node';
+export type StorageSourceType = 'hospital_pacs' | 'gdrive' | 's3' | 'local_archive' | 'hmis' | 'remote_node' | 'clinic_pacs';
 
 export interface StorageSourceConfig {
   source: StorageSourceType;
@@ -119,7 +119,7 @@ export interface PacsStudyResult {
   studyInstanceUid: string;
   referringDoctor?: string;
   technologist?: string;
-  source?: 'local_archive' | 'local' | 'hospital_pacs' | 'pacs' | 'gdrive' | 's3' | 'worklist' | 'hmis' | 'mock' | 'remote_node';
+  source?: 'local_archive' | 'local' | 'hospital_pacs' | 'pacs' | 'gdrive' | 's3' | 'worklist' | 'hmis' | 'mock' | 'remote_node' | 'clinic_pacs';
   availableSources?: StorageSourceType[];
   isDownloaded?: boolean;
   downloadProgress?: number;

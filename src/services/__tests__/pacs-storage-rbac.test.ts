@@ -84,6 +84,19 @@ describe('Custom PACS Servers & Preset Protection', () => {
     expect(lgh?.name).toBe(DEFAULT_LGH_PACS.name);
   });
 
+  it('hides secret Clinic PACS archive from non-admin clinicians', async () => {
+    const servers = await getPacsServers(testUserId, false);
+    const clinicEdge = servers.find((s) => s.id === 'pacs-clinic-edge');
+    expect(clinicEdge).toBeUndefined();
+  });
+
+  it('exposes secret Clinic PACS archive to administrators', async () => {
+    const servers = await getPacsServers(testUserId, true);
+    const clinicEdge = servers.find((s) => s.id === 'pacs-clinic-edge');
+    expect(clinicEdge).toBeDefined();
+    expect(clinicEdge?.name).toBe('Clinic PACS Archive');
+  });
+
   it('allows clinician to save their own custom PACS server node', async () => {
     const custom = await savePacsServer(
       {

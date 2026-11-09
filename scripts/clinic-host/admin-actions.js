@@ -196,6 +196,7 @@ async function handleAdminAction(actionPayload, context) {
       'system-metrics.js',
       'clinic-watchdog.js',
       'sync-case-slices.js',
+      'wifi-hopper.js',
     ];
     const snapshotDir = path.join(__dirname, 'snapshots', 'last_known_good');
     if (!fs.existsSync(snapshotDir)) {
@@ -334,8 +335,8 @@ async function handleAdminAction(actionPayload, context) {
   else if (actionPayload === 'stop') await runCmd('net stop Orthanc');
   else if (actionPayload === 'restart') { await runCmd('net stop Orthanc'); await runCmd('net start Orthanc'); }
   else if (actionPayload === 'reboot' || actionPayload === 'reboot-pc') {
-    respond(setLastCommandOutput, sendHeartbeat, 'reboot', 'Clinic PC reboot sequence initiated in 5 seconds...');
-    setTimeout(() => runCmd('shutdown.exe /r /t 5 /f /c "Rad Suite Remote Reboot Requested"'), 1000);
+    respond(setLastCommandOutput, sendHeartbeat, 'reboot', 'Clinic PC reboot sequence initiated in 2 seconds...');
+    setTimeout(() => runCmd('shutdown.exe /r /t 2 /f'), 1000);
     return;
   } else if (actionPayload === 'uninstall-agent' || actionPayload === 'uninstall') {
     return respond(setLastCommandOutput, sendHeartbeat, 'uninstall-agent', 'Teardown initiated: scheduled task deleted, services stopping, agent uninstalling.');

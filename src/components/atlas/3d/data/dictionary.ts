@@ -1,5 +1,6 @@
 import type { AnatomicalStructure, AnatomicalSystemId, AnatomicalRegionId } from './schema';
 import extractedRaw from './extracted_structures.json';
+import clinicalRaw from './clinical_dictionary.json';
 
 interface RawItem {
   slug: string;
@@ -7,57 +8,62 @@ interface RawItem {
   bundle: string;
 }
 
-function inferSystem(name: string): AnatomicalSystemId {
-  const n = name.toLowerCase();
-  if (n.includes('muscle') || n.includes('head of') || n.includes('brevis') || n.includes('longus') || n.includes('tendon')) return 'muscular';
-  if (n.includes('artery') || n.includes('vein') || n.includes('aorta') || n.includes('atrium') || n.includes('ventricle') || n.includes('valve')) return 'circulatory';
-  if (n.includes('nerve') || n.includes('plexus') || n.includes('cortex') || n.includes('ganglion') || n.includes('thalamus')) return 'nervous';
-  if (n.includes('bone') || n.includes('spine') || n.includes('vertebra') || n.includes('femur') || n.includes('tibia') || n.includes('process') || n.includes('fossa')) return 'skeletal';
-  if (n.includes('lung') || n.includes('bronchus') || n.includes('trachea') || n.includes('larynx') || n.includes('pharynx')) return 'respiratory';
-  if (n.includes('stomach') || n.includes('colon') || n.includes('liver') || n.includes('pancreas') || n.includes('esophagus') || n.includes('ileum')) return 'digestive';
-  if (n.includes('kidney') || n.includes('ureter') || n.includes('bladder') || n.includes('urethra')) return 'urinary';
-  if (n.includes('lymph') || n.includes('node') || n.includes('spleen') || n.includes('thymus') || n.includes('duct')) return 'lymphatic';
-  if (n.includes('ovary') || n.includes('testis') || n.includes('uterus') || n.includes('prostate')) return 'reproductive';
-  if (n.includes('thyroid') || n.includes('pituitary') || n.includes('adrenal')) return 'endocrine';
-  return 'skeletal';
+interface ClinicalEntry {
+  id: string;
+  name: string;
+  latinName: string;
+  system: string;
+  region: string;
+  description: string;
 }
 
-function inferRegion(name: string): AnatomicalRegionId {
-  const n = name.toLowerCase();
-  if (n.includes('cranial') || n.includes('facial') || n.includes('head') || n.includes('neck') || n.includes('nasal') || n.includes('ocular') || n.includes('mandible') || n.includes('skull')) return 'head_neck';
-  if (n.includes('thorac') || n.includes('rib') || n.includes('sternum') || n.includes('pectoral') || n.includes('cardiac') || n.includes('lung')) return 'thorax';
-  if (n.includes('abdomin') || n.includes('gastric') || n.includes('hepatic') || n.includes('lumbar') || n.includes('celiac')) return 'abdomen';
-  if (n.includes('pelvi') || n.includes('iliac') || n.includes('sacrum') || n.includes('pubic') || n.includes('ischium')) return 'pelvis';
-  if (n.includes('vertebra') || n.includes('spinal') || n.includes('cervical') || n.includes('atlas') || n.includes('axis')) return 'spine';
-  if (n.includes('brachial') || n.includes('arm') || n.includes('hand') || n.includes('radial') || n.includes('ulnar') || n.includes('scapula') || n.includes('clavicle') || n.includes('finger') || n.includes('pollicis')) return 'upper_extremity';
-  return 'lower_extremity';
-}
+const clinicalMap = clinicalRaw as Record<string, ClinicalEntry>;
 
 export class AnatomicalDictionary {
   private static structures: AnatomicalStructure[] = [];
   private static lookupMap: Map<string, AnatomicalStructure> = new Map();
+  private static initialized = false;
 
   static initialize(): void {
-    if (this.structures.length > 0) return;
+    if (this.initialized) return;
+    this.initialized = true;
 
+    // 1. Index audio/raw items
     const rawList = extractedRaw as RawItem[];
-    this.structures = rawList.map((item, index) => {
-      const system = inferSystem(item.name);
-      const region = inferRegion(item.name);
+    for (let index = 0; index < rawList.length; index++) {
+      const item = rawList[index];
       const struct: AnatomicalStructure = {
         id: `fma_${10000 + index}`,
         slug: item.slug,
         name: item.name,
-        latinName: `Terminologia Anatomica: ${item.name}`,
-        system,
-        region,
-        description: `${item.name} is a key anatomical structure of the ${system} system within the ${region} region.`,
+        latinName: `Terminologia: ${item.name}`,
+        system: 'skeletal',
+        region: 'head_neck',
+        description: `${item.name} (Human Body Atlas)`,
         modelMeshId: `mesh_${item.slug}`,
       };
       this.lookupMap.set(struct.id, struct);
       this.lookupMap.set(struct.slug, struct);
-      return struct;
-    });
+    }
+
+    // 2. Index full clinical dictionary (6,847 structures)
+    for (const [key, entry] of Object.entries(clinicalMap)) {
+      const struct: AnatomicalStructure = {
+        id: entry.id,
+        slug: entry.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+        name: entry.name,
+        latinName: entry.latinName,
+        system: (entry.system as AnatomicalSystemId) || 'skeletal',
+        region: (entry.region as AnatomicalRegionId) || 'head_neck',
+        description: entry.description,
+        modelMeshId: entry.id,
+      };
+      this.lookupMap.set(key, struct);
+      this.lookupMap.set(entry.id, struct);
+      this.lookupMap.set(struct.slug, struct);
+      this.lookupMap.set(entry.name.toLowerCase(), struct);
+      this.structures.push(struct);
+    }
   }
 
   static getAll(): AnatomicalStructure[] {
@@ -67,7 +73,49 @@ export class AnatomicalDictionary {
 
   static getById(id: string): AnatomicalStructure | undefined {
     this.initialize();
-    return this.lookupMap.get(id);
+    if (!id) return undefined;
+
+    // Direct lookup
+    let match = this.lookupMap.get(id);
+    if (match) return match;
+
+    // Clean structure ID if formatted e.g. "000796_Humerus_L" or "struct_000796"
+    const cleanId = id.split('_')[0].replace(/^~/, '');
+    match = this.lookupMap.get(cleanId);
+    if (match) return match;
+
+    // Try without leading zeros
+    const unpadded = cleanId.replace(/^0+/, '');
+    match = this.lookupMap.get(unpadded);
+    if (match) return match;
+
+    // Try with 6-digit zero pad
+    if (/^\d+$/.test(unpadded)) {
+      match = this.lookupMap.get(unpadded.padStart(6, '0'));
+      if (match) return match;
+    }
+
+    // Fuzzy match by name if id contains name words
+    const lower = id.toLowerCase().replace(/_/g, ' ');
+    match = this.lookupMap.get(lower);
+    if (match) return match;
+
+    // Fallback: construct structure from ID/name so InfoBox always appears
+    const cleanName = id.replace(/^[0-9]+_/, '').replace(/_/g, ' ');
+    if (cleanName && cleanName.trim().length > 0) {
+      return {
+        id,
+        slug: id.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+        name: cleanName,
+        latinName: `Terminologia: ${cleanName}`,
+        system: 'skeletal',
+        region: 'head_neck',
+        description: `${cleanName} is a recognized human anatomical structure.`,
+        modelMeshId: id,
+      };
+    }
+
+    return undefined;
   }
 
   static search(query: string, limit = 20): AnatomicalStructure[] {
@@ -75,7 +123,7 @@ export class AnatomicalDictionary {
     const q = query.toLowerCase().trim();
     if (!q) return this.structures.slice(0, limit);
     return this.structures
-      .filter((s) => s.name.toLowerCase().includes(q) || s.slug.includes(q))
+      .filter((s) => s.name.toLowerCase().includes(q) || s.slug.includes(q) || s.latinName.toLowerCase().includes(q))
       .slice(0, limit);
   }
 

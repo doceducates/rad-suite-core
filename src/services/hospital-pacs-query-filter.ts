@@ -201,7 +201,7 @@ export function buildStorageRbacConditions(
   }
 
   const canS3 = allowed.includes('s3');
-  const canClinic = allowed.includes('remote_node');
+  const canClinic = allowed.includes('remote_node') || allowed.includes('clinic_pacs') || allowed.includes('clinic_node');
   const canPacs = allowed.includes('pacs') || allowed.includes('hospital_pacs');
 
   // If user requested a specific location filter:

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { HardDrive, Check, Clock, Folder } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { CopyButton } from '@/components/ui/copy-button';
 import { getModalityColor } from '@/lib/utils';
 import type { EnrichedHospitalPacsStudy } from '@/services/pacs-study-enrichment.service';
@@ -56,12 +56,11 @@ export function PacsTableRow({
   onSinglePull,
   onStreamAndView,
   renderS3StatusBadge,
-  canPull = true,
-  canUpload = true,
+  canPull = false,
+  canUpload = false,
   canDownloadZip = true,
 }: PacsTableRowProps) {
   const isSynced = st.s3Status === 'synced';
-  const progress = st.uploadProgress;
   const cleanImpression = stripHtml(st.impression);
   const formattedTime = formatStudyTime(st.studyTime);
 
@@ -81,10 +80,10 @@ export function PacsTableRow({
         />
       </td>
 
-      {/* Patient & Identifiers (Consolidated Column like Hospital Worklist) */}
+      {/* Patient & Identifiers */}
       <td className="py-2.5 px-3 min-w-[210px]">
         <div className="flex flex-col gap-1">
-          {/* Top Line: Clickable Patient Name with 1-click Copy */}
+          {/* Patient Name with 1-click Copy */}
           <div className="flex items-center gap-1.5 flex-wrap">
             <Link
               href={`/workspace/${encodeURIComponent(st.accessionNumber)}`}
@@ -99,7 +98,7 @@ export function PacsTableRow({
             />
           </div>
 
-          {/* Bottom Line: MRN and Accession with mono font and copy buttons */}
+          {/* MRN and Accession */}
           <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono text-muted-foreground">
             <div className="flex items-center gap-1">
               <span>MRN:</span>
@@ -135,84 +134,21 @@ export function PacsTableRow({
         </div>
       </td>
 
-      {/* Series & Slices with Live Two-Stage Progress */}
+      {/* Series & Slices (RadiAnt Clean Diagnostic Style) */}
       <td className="py-2.5 px-3 whitespace-nowrap">
         <div className="flex flex-col gap-0.5">
           <span className="text-foreground font-mono font-medium text-[11px]">
-            {st.numInstances && st.numInstances > 1 ? (
+            {st.numInstances && st.numInstances > 0 ? (
               `${st.numSeries && st.numSeries > 1 ? `${st.numSeries} Ser • ` : ''}${st.numInstances} Slices`
-            ) : st.numSeries && st.numSeries > 1 ? (
+            ) : st.numSeries && st.numSeries > 0 ? (
               `${st.numSeries} Series`
-            ) : isSynced ? (
-              'Study Complete'
             ) : (
-              'PACS Study'
+              '1 Series'
             )}
           </span>
-
-          {/* Stage 1: PACS -> Node Medical Sandbox (Copying) */}
-          {(st.pipelineStage === 'downloading' || st.downloadProgress) && (
-            <div className="w-28 space-y-0.5" title="Stage 1: Copying from Hospital PACS into Node Medical Sandbox">
-              <div className="flex justify-between text-[9px] text-sky-500 font-mono font-semibold">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-ping" />
-                  PACS ➔ Node
-                </span>
-                <span>{st.downloadProgress ? `${st.downloadProgress.percent}%` : 'Pulling...'}</span>
-              </div>
-              <div className="w-full h-1.5 bg-sky-500/20 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-sky-500 rounded-full transition-all duration-300"
-                  style={{ width: `${st.downloadProgress?.percent ?? 40}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Stage 2: Node Sandbox -> Cloud S3 (Uploading) */}
-          {!(st.pipelineStage === 'downloading' || st.downloadProgress) && (st.pipelineStage === 'uploading' || progress) && (
-            <div className="w-28 space-y-0.5" title="Stage 2: Uploading from Node Medical Sandbox to Cloud S3 Storage">
-              <div className="flex justify-between text-[9px] text-amber-500 font-mono font-semibold">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                  Node ➔ S3
-                </span>
-                <span>{progress ? `${progress.percent}%` : 'Uploading...'}</span>
-              </div>
-              <div className="w-full h-1.5 bg-amber-500/20 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-amber-500 rounded-full transition-all duration-300"
-                  style={{ width: `${progress?.percent ?? 30}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Static Status Badges across the 4 Storage Tiers */}
-          {!(st.pipelineStage === 'downloading' || st.downloadProgress) &&
-           !(st.pipelineStage === 'uploading' || progress) && (
-            isSynced || st.pipelineStage === 'synced' ? (
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium" title="Tier 4: Archived in S3 Cold Storage">
-                <img src="/cloud_s3_coldstorage.svg" alt="S3" className="w-3.5 h-3.5 shrink-0 dark:invert" />
-                <span>{st.numInstances && st.numInstances > 1 ? `${st.numInstances} Slices Synced` : 'In S3 Cold Storage'}</span>
-              </span>
-            ) : st.isHotStaged || st.pipelineStage === 'hot_staged' ? (
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-purple-600 dark:text-purple-400 font-medium" title="Tier 3: Staged in VPS NVMe Hot Storage (Ready to Read)">
-                <img src="/vps_hotstorage.svg" alt="VPS" className="w-3.5 h-3.5 shrink-0 dark:invert" />
-                <span>In VPS Hot Storage</span>
-              </span>
-            ) : st.pipelineStage === 'in_sandbox' || st.s3Status === 'in_sandbox' || st.s3Status === 'local_only' ? (
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-sky-500 font-medium" title="Tier 1: Pre-cached in Clinic Medical Sandbox SSD">
-                <img src="/medical_sandbox.svg" alt="Sandbox" className="w-3.5 h-3.5 shrink-0 dark:invert" />
-                <span>In Medical Sandbox</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-amber-600 dark:text-amber-400 font-medium" title="Hospital PACS: Available on core hospital PACS archive">
-                <img src="/pacs_storage.svg" alt="PACS" className="w-3.5 h-3.5 shrink-0 dark:invert" />
-                <span>On Hospital PACS</span>
-              </span>
-            )
-          )}
+          <span className="text-[10px] text-muted-foreground font-sans">
+            {st.modality || 'DICOM'} Study
+          </span>
         </div>
       </td>
 

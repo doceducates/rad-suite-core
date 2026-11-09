@@ -34,7 +34,7 @@ export class AnatomyNodeManager {
     mesh.userData = { structureId: structure.id, system: structure.system };
 
     this.rootGroup.add(mesh);
-    this.nodeMap.set(structure.id, {
+    this.nodeMap.set(mesh.uuid, {
       structureId: structure.id,
       system: structure.system,
       baseColor: material.color.clone(),
@@ -49,10 +49,10 @@ export class AnatomyNodeManager {
     isolatedId: string | null,
     systemOpacities: Record<AnatomicalSystemId, number>
   ): void {
-    this.nodeMap.forEach((meta, id) => {
+    this.nodeMap.forEach((meta) => {
       const isSystemVisible = visibleSystems.has(meta.system);
-      const isHidden = hiddenIds.has(id);
-      const isIsolatedMatch = isolatedId === null || isolatedId === id;
+      const isHidden = hiddenIds.has(meta.structureId);
+      const isIsolatedMatch = isolatedId === null || isolatedId === meta.structureId;
 
       const shouldShow = isSystemVisible && !isHidden && isIsolatedMatch;
       meta.mesh.visible = shouldShow;
@@ -67,12 +67,12 @@ export class AnatomyNodeManager {
   }
 
   public highlightStructure(selectedId: string | null, hoveredId: string | null): void {
-    this.nodeMap.forEach((meta, id) => {
+    this.nodeMap.forEach((meta) => {
       const mat = meta.mesh.material as THREE.MeshStandardMaterial;
-      if (id === selectedId) {
+      if (meta.structureId === selectedId) {
         mat.emissive.setHex(0x00e5ff); // Cyan diagnostic highlight
         mat.emissiveIntensity = 0.45;
-      } else if (id === hoveredId) {
+      } else if (meta.structureId === hoveredId) {
         mat.emissive.setHex(0x38bdf8); // Soft cyan hover
         mat.emissiveIntensity = 0.25;
       } else {
@@ -92,9 +92,10 @@ export class AnatomyNodeManager {
     this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     this.raycaster.setFromCamera(this.mouse, camera);
-    const visibleMeshes = Array.from(this.nodeMap.values())
-      .filter((n) => n.mesh.visible)
-      .map((n) => n.mesh);
+    const visibleMeshes: THREE.Mesh[] = [];
+    this.nodeMap.forEach((n) => {
+      if (n.mesh.visible) visibleMeshes.push(n.mesh);
+    });
 
     const intersects = this.raycaster.intersectObjects(visibleMeshes, false);
     if (intersects.length > 0) {
@@ -105,6 +106,22 @@ export class AnatomyNodeManager {
 
   public getRootGroup(): THREE.Group {
     return this.rootGroup;
+  }
+
+  public hasSystem(system: AnatomicalSystemId): boolean {
+    for (const meta of this.nodeMap.values()) {
+      if (meta.system === system) return true;
+    }
+    return false;
+  }
+
+  public clear(): void {
+    this.nodeMap.forEach((meta) => {
+      this.rootGroup.remove(meta.mesh);
+      meta.mesh.geometry.dispose();
+      (meta.mesh.material as THREE.Material).dispose();
+    });
+    this.nodeMap.clear();
   }
 
   public dispose(scene: THREE.Scene): void {

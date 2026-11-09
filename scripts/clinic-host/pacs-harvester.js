@@ -1,14 +1,10 @@
-/**
- * Orthanc DICOM C-FIND & C-GET Harvester for Hospital PACS (HMIS_PACS)
- * Strict Layer 2 module (<350 lines) compliant with AGENTS.md Rules 1 & 11.
- */
+// Orthanc DICOM C-FIND & C-GET Harvester for Hospital PACS (HMIS_PACS)
 const http = require('http'), fs = require('fs'), path = require('path');
 function safeRequire(p) { try { return require(p); } catch { return {}; } }
 function loadConfig() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'agent-config.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; } }
-function getInventory() { try { return require('./local-inventory'); } catch { return null; } }
-function getUploadQueue() { try { return require('./upload-queue'); } catch { return null; } }
+const getInventory = () => { try { return require('./local-inventory'); } catch { return null; } };
+const getUploadQueue = () => { try { return require('./upload-queue'); } catch { return null; } };
 
-const helpers = safeRequire('./pacs-query-helpers');
 const {
   formatDicomDate = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`,
   formatDicomToday = () => formatDicomDate(new Date()), formatDicomYesterday = () => formatDicomDate(new Date(Date.now() - 86400000)),
@@ -16,9 +12,9 @@ const {
   resolveDiscreteModality = (m) => (m && m !== 'ALL' && m !== '*' ? m : 'MR'), detectStudyModality = (dm, d, p, fb) => fb || 'MR',
   mergeStudyLists = (lists) => [].concat(...lists), resolveDatesForScope = () => [formatDicomToday()],
   normalizeClinicalDescription = (desc, s, p, b, mod = 'MR') => desc || `${mod} Study`, matchesSyncRules = () => true,
-  orthancHttp = () => Promise.reject(new Error('orthancHttp unavailable')), queryPacsStudies, queryPacsStudiesWithRetry,
-  retrievePacsStudy, countLocalSlicesForAccession, searchPacsOnDemand,
-} = helpers;
+  orthancHttp = () => Promise.reject(new Error('orthancHttp unavailable')),
+  queryPacsStudies, queryPacsStudiesWithRetry, retrievePacsStudy, countLocalSlicesForAccession, searchPacsOnDemand,
+} = safeRequire('./pacs-query-helpers');
 
 function fetchOrthancBuffer(endpointPath, port = 18042, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
@@ -43,12 +39,9 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
   const targetMods = modalities.map((m) => (m === 'MRI' ? 'MR' : m.toUpperCase()));
   const scope = options.scope || config.harvestSchedule?.scope || 'last_2_days';
   const dates = resolveDatesForScope(scope, options.date, options.dates);
-  const schedKws = (config.harvestSchedule?.keywords && config.harvestSchedule.keywords.length > 0)
-    ? config.harvestSchedule.keywords
-    : (config.syncRules?.descriptionKeywords || null);
-  const harvestKws = (schedKws || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
-  const bypassKeywords = options.bypassKeywords !== undefined ? Boolean(options.bypassKeywords) : (config.harvestSchedule?.bypassKeywords !== undefined ? Boolean(config.harvestSchedule.bypassKeywords) : false);
-
+  const schedKws = (config.harvestSchedule?.keywords?.length ? config.harvestSchedule.keywords : config.syncRules?.descriptionKeywords) || [];
+  const harvestKws = schedKws.map((k) => k.toLowerCase().trim()).filter(Boolean);
+  const bypassKeywords = options.bypassKeywords !== undefined ? Boolean(options.bypassKeywords) : Boolean(config.harvestSchedule?.bypassKeywords);
   const results = { totalFound: 0, newFound: 0, matched: 0, retrieved: 0, skipped: 0, datesQueried: dates, modalitiesQueried: modalities, details: [] };
   const allDiscovered = [], toDownload = [];
 
@@ -110,6 +103,12 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
 
   if (inv?.registerDiscovered) results.newFound = inv.registerDiscovered(allDiscovered, { scope, totalFound: allDiscovered.length }).added || 0;
   if (inv?.setPacsDownloadQueue) inv.setPacsDownloadQueue(toDownload);
+
+  const harvestMode = options.mode || config.harvest?.mode || config.harvestSchedule?.mode || config.syncRules?.syncMode || 'auto';
+  if (harvestMode === 'manual') {
+    results.message = `Manual Mode: ${allDiscovered.length} studies indexed to worklist. Downloads on-demand only.`;
+    return results;
+  }
 
   // Strict serial queue (concurrency = 1) to prevent socket & thread starvation on Hospital PACS
   for (const st of toDownload) {

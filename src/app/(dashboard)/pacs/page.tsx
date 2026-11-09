@@ -3,8 +3,7 @@ import { queryIndexedHospitalPacs } from '@/services/hospital-pacs-index.service
 import { HospitalPacsClientView } from '@/components/pacs/hospital-pacs-client-view';
 import { getCurrentUser } from '@/services/auth.service';
 import { rbacService } from '@/services/rbac.service';
-import { HardDrive, Settings2, ShieldAlert, Lock, ArrowLeft } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { HardDrive, Radio, Lock, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
@@ -62,20 +61,21 @@ export default async function HospitalPacsPage() {
         <div className="flex flex-col">
           <h1 className="text-xl font-bold tracking-tight text-foreground font-headline flex items-center gap-2">
             <HardDrive className="w-5 h-5 text-primary" />
-            <span>PACS Imaging Archive</span>
+            <span>PACS Imaging Worklist</span>
           </h1>
           <p className="text-xs text-secondary mt-0.5">
-            Multi-source imaging vault (Hospital DIMSE, S3 Cloud, Clinic Node, Local & Drive)
+            Clinical DICOM Query &amp; Diagnostic Archive
           </p>
         </div>
 
         {user?.role === 'admin' && (
           <Link
-            href="/settings?tab=clinic-node"
-            className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-surface-container transition-colors shadow-2xs cursor-pointer"
-            title="Clinic Node & Harvester Settings (Admin Only)"
+            href="/clinic-node"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-surface-container transition-colors shadow-2xs text-xs font-medium cursor-pointer"
+            title="Clinic Edge Node Telemetry & Harvester (Admin Only)"
           >
-            <Settings2 className="w-4 h-4" />
+            <Radio className="w-3.5 h-3.5 text-primary animate-pulse" />
+            <span className="hidden sm:inline">Edge Node</span>
           </Link>
         )}
       </div>

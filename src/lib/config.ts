@@ -115,4 +115,17 @@ export const config = {
   get smtpFrom(): string {
     return process.env.SMTP_FROM || 'Rad Suite <no-reply@radsuite.local>';
   },
+
+  get appProfile(): 'clinical' | 'atlas' {
+    const val = (process.env.APP_PROFILE || process.env.NEXT_PUBLIC_APP_PROFILE || 'clinical').toLowerCase();
+    return val === 'atlas' ? 'atlas' : 'clinical';
+  },
+
+  get isAtlasMode(): boolean {
+    return this.appProfile === 'atlas';
+  },
+
+  get isClinicalMode(): boolean {
+    return this.appProfile === 'clinical';
+  },
 };

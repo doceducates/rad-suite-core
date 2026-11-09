@@ -4,6 +4,22 @@ import { pacsServers } from '@/db/schema';
 import { eq, or, isNull, and } from 'drizzle-orm';
 import type { PacsServer } from '@/types/pacs';
 
+export const CLINIC_EDGE_PACS: PacsServer = {
+  id: 'pacs-clinic-edge',
+  name: 'Clinic PACS Archive',
+  aeTitle: 'RADIANT',
+  host: '127.0.0.1',
+  port: 11115,
+  callingAeTitle: 'RAD_SUITE',
+  listenerPort: 11112,
+  retrieveProtocol: 'C-GET',
+  isDefault: true,
+  isActive: true,
+  description: 'On-premise high-speed diagnostic DICOM vault',
+  lastPingStatus: 'online',
+  createdAt: new Date().toISOString(),
+};
+
 export const DEFAULT_LGH_PACS: PacsServer = {
   id: 'pacs-default',
   name: process.env.DEFAULT_PACS_NAME || 'Hospital Central PACS',
@@ -43,14 +59,17 @@ export async function getPacsServers(userId?: string, isAdmin = false): Promise<
         isDefault: Boolean(r.isDefault),
         isActive: Boolean(r.isActive),
       }));
-      // Ensure LGH default is included if no system preset is in DB
+      // Ensure Clinic PACS (Admin only) and LGH default are included
+      if (isAdmin && !mapped.some((s) => s.id === CLINIC_EDGE_PACS.id)) {
+        mapped.unshift(CLINIC_EDGE_PACS);
+      }
       if (!mapped.some((s) => s.id === DEFAULT_LGH_PACS.id || s.aeTitle === DEFAULT_LGH_PACS.aeTitle)) {
-        mapped.unshift(DEFAULT_LGH_PACS);
+        mapped.push(DEFAULT_LGH_PACS);
       }
       return mapped;
     }
   } catch {}
-  return [DEFAULT_LGH_PACS];
+  return isAdmin ? [CLINIC_EDGE_PACS, DEFAULT_LGH_PACS] : [DEFAULT_LGH_PACS];
 }
 
 export async function savePacsServer(

@@ -84,8 +84,8 @@ export function ClinicClusterWatchdogCard({
             <Network className="w-4 h-4" />
           </div>
           <div>
-            <CardTitle className="text-sm font-bold text-foreground">Cluster Load Sharing &amp; Stall Self-Healing</CardTitle>
-            <CardDescription className="text-xs text-muted-foreground">Cooperative multi-PC deduplication and autonomous watchdog auto-recovery</CardDescription>
+            <CardTitle className="text-sm font-bold text-foreground">Cluster Load Sharing &amp; Service Self-Healing</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">Cooperative multi-PC deduplication and silent service auto-recovery in Session 0</CardDescription>
           </div>
         </div>
         {!hideSaveButton && (
@@ -134,7 +134,7 @@ export function ClinicClusterWatchdogCard({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-500" />
-              <span className="font-bold text-foreground">Pipeline Stall Watchdog &amp; Auto-Reboot</span>
+              <span className="font-bold text-foreground">Pipeline Stall Watchdog &amp; Service Auto-Restart</span>
               <Badge variant="outline" className={watchdogEnabled ? 'bg-amber-500/10 text-amber-500 border-amber-500/30' : 'text-muted-foreground'}>
                 {watchdogEnabled ? 'Guarded' : 'Off'}
               </Badge>
@@ -144,41 +144,27 @@ export function ClinicClusterWatchdogCard({
               <div className="w-9 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary" />
             </label>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-foreground block">Soft Restart Threshold</label>
+              <label className="text-[11px] font-medium text-foreground block">Soft Restart Threshold (Minutes)</label>
               <input
                 type="number" min={5} max={60} value={softRestartMinutes}
                 onChange={(e) => { const v = Math.max(5, parseInt(e.target.value) || 20); setSoftRestartMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, v); }}
                 disabled={!watchdogEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-primary disabled:opacity-50"
               />
-              <span className="text-[10px] text-muted-foreground">Restarts Orthanc &amp; Edge Agent</span>
+              <span className="text-[10px] text-muted-foreground">Silently restarts Orthanc &amp; Edge Agent in Session 0</span>
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-foreground block">Full PC Auto-Reboot</label>
-              <input
-                type="number" min={15} max={120} value={autoRebootMinutes}
-                onChange={(e) => { const v = Math.max(15, parseInt(e.target.value) || 40); setAutoRebootMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, v); }}
-                disabled={!watchdogEnabled}
-                className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-primary disabled:opacity-50"
-              />
-              <span className="text-[10px] text-muted-foreground">Reboots stalled Windows OS</span>
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-foreground block">Max Daily Reboots</label>
-              <input
-                type="number" min={1} max={5} value={maxRebootsPerDay}
-                onChange={(e) => { const v = Math.max(1, parseInt(e.target.value) || 2); setMaxRebootsPerDay(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, v); }}
-                disabled={!watchdogEnabled}
-                className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-primary disabled:opacity-50"
-              />
-              <span className="text-[10px] text-muted-foreground">Rate limit per 24 hours</span>
+              <label className="text-[11px] font-medium text-foreground block">Remediation Policy</label>
+              <div className="p-2 rounded-lg bg-background border border-border text-[11px] text-muted-foreground">
+                Zero OS Popups: Never interrupts active reporting doctors.
+              </div>
             </div>
           </div>
           <div className="flex items-start gap-2 p-2.5 rounded-lg bg-background border border-border/70 text-[11px] text-muted-foreground">
             <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-            <span>Anti boot-loop: Auto-reboot strictly blocked if OS booted &lt; 30m or if daily reboot limit reached.</span>
+            <span>Shared Workstation Protection: Automated OS reboots are permanently disabled. All recoveries recycle background services without screen popups or logout prompts.</span>
           </div>
         </div>
 
@@ -197,40 +183,30 @@ export function ClinicClusterWatchdogCard({
               <div className="w-9 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500" />
             </label>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-foreground block">Disconnect Grace Period</label>
+              <label className="text-[11px] font-medium text-foreground block">Disconnect Grace Period (Minutes)</label>
               <input
                 type="number" min={15} max={120} value={wifiGraceMinutes}
                 onChange={(e) => { const v = Math.max(15, parseInt(e.target.value) || 45); setWifiGraceMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled, v); }}
                 disabled={!networkWatchdogEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-sky-500 disabled:opacity-50"
               />
-              <span className="text-[10px] text-muted-foreground">Waits before attempting repair</span>
+              <span className="text-[10px] text-muted-foreground">Observation window before attempting Wi-Fi self-heal</span>
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-foreground block">Remediation Cooldown</label>
+              <label className="text-[11px] font-medium text-foreground block">Remediation Cooldown (Minutes)</label>
               <input
                 type="number" min={30} max={180} value={wifiCooldownMinutes}
                 onChange={(e) => { const v = Math.max(30, parseInt(e.target.value) || 60); setWifiCooldownMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled, wifiGraceMinutes, v); }}
                 disabled={!networkWatchdogEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-sky-500 disabled:opacity-50"
               />
-              <span className="text-[10px] text-muted-foreground">Gap between Wi-Fi heal passes</span>
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-foreground block">Offline Hardware Reboot</label>
-              <input
-                type="number" min={60} max={360} value={offlineRebootMinutes}
-                onChange={(e) => { const v = Math.max(60, parseInt(e.target.value) || 180); setOfflineRebootMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled, wifiGraceMinutes, wifiCooldownMinutes, v); }}
-                disabled={!networkWatchdogEnabled}
-                className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-sky-500 disabled:opacity-50"
-              />
-              <span className="text-[10px] text-muted-foreground">Reboots after 3h deadlocked WAN</span>
+              <span className="text-[10px] text-muted-foreground">Minimum interval between Wi-Fi profile reconnects</span>
             </div>
           </div>
           <div className="p-2.5 rounded-lg bg-background border border-border/70 text-[11px] text-muted-foreground space-y-0.5">
-            <span className="font-semibold text-foreground">Stepwise Escalation:</span> 0–45m passive observation &rarr; &ge;45m adapter/service reset &rarr; &ge;3h full reboot.
+            <span className="font-semibold text-foreground">Safe Remediation:</span> Automatically re-associates with configured clinic Wi-Fi profiles without disrupting the workstation.
           </div>
         </div>
       </CardContent>

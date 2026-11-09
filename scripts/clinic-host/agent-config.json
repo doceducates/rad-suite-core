@@ -23,39 +23,20 @@
     "allowedModalities": [
       "MR"
     ],
-    "descriptionKeywords": [
-      "brain",
-      "head",
-      "spine",
-      "cervical",
-      "dorsal",
-      "thoracic",
-      "lumbar",
-      "lumbosacral",
-      "ls",
-      "lss",
-      "cs",
-      "css",
-      "ds",
-      "dss",
-      "dl",
-      "pelvis",
-      "knee",
-      "mri",
-      "mr"
-    ],
-    "bypassKeywords": false,
-    "syncMode": "auto_filtered"
+    "descriptionKeywords": [],
+    "bypassKeywords": true,
+    "syncMode": "auto_filtered",
+    "todayOnly": true
   },
   "harvestSchedule": {
     "enabled": true,
-    "intervalMinutes": 15,
+    "intervalMinutes": 10,
     "concurrency": 1,
     "modalities": [
       "MR"
     ],
     "scope": "today",
-    "bypassKeywords": false
+    "bypassKeywords": true
   },
   "syncPaused": false,
   "syncSchedule": {
@@ -83,6 +64,12 @@
   "autoRetention": {
     "enabled": false,
     "ageDays": 3
+  },
+  "wifiHopping": {
+    "enabled": true,
+    "internetSsid": "Radiology Reporting Rooms",
+    "hmisSsid": "HMIS (SHC&ME)",
+    "maxDwellSeconds": 180
   },
   "heartbeatIntervalMs": 5000
 }

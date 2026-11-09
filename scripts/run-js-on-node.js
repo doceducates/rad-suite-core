@@ -41,29 +41,38 @@ const payload = JSON.stringify({
 
 console.log(`[${new Date().toISOString()}] Pushing ${path.basename(localJsFile)} to ${targetNodeId}...`);
 
-const req = https.request('https://radiology.sehatai.org/api/clinic-node/heartbeat', {
-  method: 'PUT',
-  headers: {
-    'Content-Type': 'application/json',
-    'x-clinic-token': 'clinic-secret-token',
-    'Authorization': 'Bearer clinic-secret-token'
-  }
-}, (res) => {
-  let d = '';
-  res.on('data', c => d += c);
-  res.on('end', () => {
-    console.log('Action queued on VPS relay, awaiting edge node heartbeat execution...');
-    poll(1);
+function queueAction(attempt = 1) {
+  const req = https.request('https://radiology.sehatai.org/api/clinic-node/heartbeat', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-clinic-token': 'clinic-secret-token',
+      'Authorization': 'Bearer clinic-secret-token'
+    }
+  }, (res) => {
+    let d = '';
+    res.on('data', c => d += c);
+    res.on('end', () => {
+      console.log('Action queued on VPS relay, awaiting edge node heartbeat execution...');
+      poll(1);
+    });
   });
-});
 
-req.on('error', (err) => {
-  console.error('[DISPATCH_ERR] Failed to queue action:', err.message);
-  process.exit(1);
-});
+  req.on('error', (err) => {
+    if (attempt <= 3) {
+      console.warn(`[DISPATCH_WARN] Attempt ${attempt} failed (${err.message}), retrying in 2s...`);
+      setTimeout(() => queueAction(attempt + 1), 2000);
+    } else {
+      console.error('[DISPATCH_ERR] Failed to queue action after 3 attempts:', err.message);
+      process.exit(1);
+    }
+  });
 
-req.write(payload);
-req.end();
+  req.write(payload);
+  req.end();
+}
+
+queueAction(1);
 
 function poll(attempt) {
   if (attempt > 25) {
@@ -83,8 +92,9 @@ function poll(attempt) {
           const out = node?.lastCommandOutput;
           if (out && out.timestamp) {
             const outTime = new Date(out.timestamp).getTime();
-            // Invariant: Verify output is strictly fresher than queuedAt - 1000ms
-            if (outTime >= queuedAt - 1000) {
+            // Invariant: Verify output is strictly fresher than queuedAt (with 10s clock skew tolerance) AND matches our exec command
+            const isOurCommand = out.command && (out.command.includes('temp-exec') || out.command.includes('powershell'));
+            if (outTime >= queuedAt - 10000 && isOurCommand) {
               console.log(`\n=== OUTPUT FROM NODE (Exit: ${out.exitCode}) [${out.timestamp}] ===`);
               if (out.stdout) console.log(out.stdout);
               if (out.stderr) console.error(out.stderr);

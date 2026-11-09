@@ -6,6 +6,7 @@ import { SystemsTray } from './SystemsTray';
 import { VitreaClippingPanel } from './VitreaClippingPanel';
 import { AnatomicalInfoBox } from './AnatomicalInfoBox';
 import { useAtlasStore } from '../state/atlasStore';
+import type { AnatomicalSystemId } from '../data/schema';
 import { Layers } from 'lucide-react';
 
 interface AtlasContainerProps {
@@ -13,23 +14,33 @@ interface AtlasContainerProps {
   showControls?: boolean;
 }
 
-const REGION_CATEGORIES = [
-  { id: 'skull_head', label: 'Cranium & Skull' },
-  { id: 'teeth', label: 'Complete Dentition' },
-  { id: 'upper_limb', label: 'Upper Limb & Hand' },
-  { id: 'lower_limb', label: 'Lower Limb & Foot' },
-  { id: 'muscles', label: 'Musculature & Tendons' },
-  { id: 'nephron_micro', label: 'Nephron Microanatomy' },
-  { id: 'oral_sensory', label: 'Oral & Sensory' },
-  { id: 'all', label: 'All Regions' },
+interface RegionCategory {
+  id: string;
+  label: string;
+  systems: AnatomicalSystemId[];
+}
+
+const REGION_CATEGORIES: RegionCategory[] = [
+  { id: 'skeletal', label: 'Full Skeleton (939 Bones & Ligaments)', systems: ['skeletal'] },
+  { id: 'muscles', label: 'Musculature (747 Muscles)', systems: ['skeletal', 'muscular'] },
+  { id: 'circulatory', label: 'Cardiovascular (1,186 Vessels)', systems: ['skeletal', 'circulatory'] },
+  { id: 'nervous', label: 'Nervous System (1,332 Nerves)', systems: ['skeletal', 'nervous'] },
+  { id: 'visceral', label: 'Visceral Organs (Lungs, GI, Renal)', systems: ['skeletal', 'respiratory', 'digestive', 'urinary', 'endocrine'] },
+  { id: 'integumentary', label: 'Surface Anatomy & Skin', systems: ['integumentary', 'skeletal'] },
+  { id: 'skull_head', label: 'Cranium & Skull Focus', systems: ['skeletal'] },
 ];
 
 export const AtlasContainer: React.FC<AtlasContainerProps> = ({
   className = 'w-full h-full min-h-[600px]',
   showControls = true,
 }) => {
-  const { viewportMode, setViewportMode } = useAtlasStore();
-  const [activeCategory, setActiveCategory] = useState<string>('skull_head');
+  const { viewportMode, setViewportMode, setVisibleSystems } = useAtlasStore();
+  const [activeCategory, setActiveCategory] = useState<string>('skeletal');
+
+  const handleSelectCategory = (cat: RegionCategory) => {
+    setActiveCategory(cat.id);
+    setVisibleSystems(new Set(cat.systems));
+  };
 
   return (
     <div className={`relative overflow-hidden bg-slate-950 font-sans select-none ${className}`}>
@@ -47,7 +58,7 @@ export const AtlasContainer: React.FC<AtlasContainerProps> = ({
             {REGION_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
+                onClick={() => handleSelectCategory(cat)}
                 className={`text-[11px] px-2.5 py-1 rounded-lg font-medium transition whitespace-nowrap ${
                   activeCategory === cat.id
                     ? 'bg-cyan-500 text-slate-950 font-bold shadow-md'

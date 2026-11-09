@@ -52,6 +52,11 @@ export const rbacService = {
       return false;
     }
 
+    // Educational student role is strictly limited to atlas, dashboard, and settings
+    if (user.role === 'student') {
+      return ['dashboard', 'atlas', 'settings'].includes(screenId);
+    }
+
     const allowed = this.parseAllowedScreens(user.allowedScreens);
     if (allowed.includes('*')) {
       // Even if wildcard, PACS and Atlas are strictly restricted unless explicitly named
@@ -80,7 +85,7 @@ export const rbacService = {
     if (user.status && user.status !== 'active') return false;
 
     // Normalize source synonyms
-    const norm = source === 'local_archive' ? 'local' : source === 'hospital_pacs' ? 'pacs' : source;
+    const norm = source === 'local_archive' ? 'local' : source === 'hospital_pacs' ? 'pacs' : (source === 'clinic_pacs' || source === 'clinic_node') ? 'remote_node' : source;
     // Local cases and personal Google Drive are always permitted for active clinical users
     if (norm === 'local' || norm === 'gdrive') return true;
 

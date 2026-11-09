@@ -101,6 +101,7 @@ async function executeHarvest(opts = {}) {
     const harvester = safeRequire('./pacs-harvester');
     const inv = safeRequire('./local-inventory');
     const uq = safeRequire('./upload-queue');
+    const wifiHopper = safeRequire('./wifi-hopper');
 
     const modalities = Array.isArray(opts.modalities) && opts.modalities.length > 0
       ? opts.modalities
@@ -110,13 +111,19 @@ async function executeHarvest(opts = {}) {
 
     let res = { totalFound: 0, newFound: 0, retrieved: 0, skipped: 0 };
     if (typeof harvester.harvestFromPacs === 'function') {
-      res = await harvester.harvestFromPacs(cfg, {
+      const doHarvest = () => harvester.harvestFromPacs(cfg, {
         modalities,
         scope,
         date: opts.date || cfg.harvestSchedule?.customDate,
         bypassKeywords: opts.bypassKeywords !== undefined ? opts.bypassKeywords : cfg.harvestSchedule?.bypassKeywords,
         onStudyDownloaded: (acc) => sendToSupervisor('new-studies-retrieved', { accession: acc }),
       }, isAlreadySynced);
+
+      if (typeof wifiHopper.withWifiHopper === 'function') {
+        res = (await wifiHopper.withWifiHopper(cfg, doHarvest)) || res;
+      } else {
+        res = await doHarvest();
+      }
     }
 
     lastHarvestResult = {

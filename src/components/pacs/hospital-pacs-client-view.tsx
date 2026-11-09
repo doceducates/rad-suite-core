@@ -245,8 +245,8 @@ export function HospitalPacsClientView({
         sortField={sortField}
         sortDirection={sortDirection}
         onSort={handleSort}
-        canPull={canPull}
-        canUpload={canUpload}
+        canPull={false}
+        canUpload={false}
         canDownloadZip={canDownloadZip}
       />
 
@@ -259,11 +259,7 @@ export function HospitalPacsClientView({
           studies.forEach((s) => next.add(s.accessionNumber));
           setSelectedAccessions(next);
         }}
-        onBulkS3Upload={canUpload ? handleBulkS3Upload : undefined}
-        onBulkPacsPull={canPull ? handleBulkPacsPull : undefined}
         onBulkRadiAntDownload={canDownloadZip ? handleBulkRadiAntDownload : undefined}
-        isUploading={isBulkUploading}
-        isPulling={isBulkPulling}
         isDownloading={isBulkDownloading}
       />
 

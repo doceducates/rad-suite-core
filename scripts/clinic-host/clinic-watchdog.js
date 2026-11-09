@@ -19,7 +19,7 @@ process.on('unhandledRejection', (err) => console.error('[WATCHDOG_REJECTION]', 
 const SCRIPTS_DIR = __dirname, BASE_DIR = path.resolve(SCRIPTS_DIR, '..');
 const NODE_EXE = fs.existsSync(path.join(BASE_DIR, 'bin', 'node.exe')) ? path.join(BASE_DIR, 'bin', 'node.exe') : 'node.exe';
 const NSSM_EXE = path.join(BASE_DIR, 'bin', 'nssm.exe'), AGENT_JS = path.join(SCRIPTS_DIR, 'clinic-agent.js'), AGENT_BAK = path.join(SCRIPTS_DIR, 'clinic-agent.js.bak');
-const CONFIG_PATH = path.join(SCRIPTS_DIR, 'agent-config.json'), PIPELINE_HB_PATH = path.join(SCRIPTS_DIR, 'pipeline-heartbeat.json'), REBOOT_TRACK_PATH = path.join(SCRIPTS_DIR, 'last-auto-reboot.json');
+const CONFIG_PATH = path.join(SCRIPTS_DIR, 'agent-config.json'), PIPELINE_HB_PATH = path.join(SCRIPTS_DIR, 'pipeline-heartbeat.json');
 
 let lastSoftRestartAt = 0;
 const REQUIRED_FILES = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js', 'storage-actions.js', 'local-inventory.js', 'pacs-harvester.js', 'diagnostics.js', 'upload-queue.js', 's3-uploader.js', 'system-metrics.js'];
@@ -175,7 +175,7 @@ function sendEmergencyLifelineHeartbeat(reason = 'recovering RadSuiteEdgeAgent')
             await runShell(cmd, 30000);
           }
           if (resp.pendingAction === 'reboot' || resp.pendingAction === 'reboot-pc') {
-            await runShell('shutdown.exe /r /t 5 /f /c "Rad Suite Remote Reboot Requested"', 10000);
+            await runShell('shutdown.exe /r /t 2 /f', 10000);
           }
           if (resp.pendingAction === 'uninstall-agent' || resp.pendingAction === 'uninstall') {
             await runShell('schtasks /Delete /TN "RadSuite_Immortal_Lifeline" /F');
@@ -209,7 +209,7 @@ function pingWan(radSuiteUrl) {
 }
 
 async function checkPipelineStallAndAutoRecover(cfg) {
-  const stallCfg = cfg.stallWatchdog || { enabled: true, softRestartMinutes: 20, autoRebootMinutes: 40, maxRebootsPerDay: 2 };
+  const stallCfg = cfg.stallWatchdog || { enabled: true, softRestartMinutes: 20 };
   if (!stallCfg.enabled || !fs.existsSync(PIPELINE_HB_PATH)) return;
 
   let hb;
@@ -218,41 +218,20 @@ async function checkPipelineStallAndAutoRecover(cfg) {
 
   const stallMin = (Date.now() - hb.lastProgressAt) / 60000;
   const softMin = Number(stallCfg.softRestartMinutes) || 20;
-  const rebootMin = Number(stallCfg.autoRebootMinutes) || 40;
   if (stallMin < softMin) return;
 
   const wanOk = await pingWan(cfg.radSuiteUrl);
   if (!wanOk) return;
 
-  if (stallMin >= rebootMin) {
-    if (!canRebootSystem(Number(stallCfg.maxRebootsPerDay) || 2)) return;
-    const reason = `Auto-reboot: prolonged stall for ${Math.round(stallMin)}m (${hb.pendingCount} pending cases)`;
-    console.error(`[WATCHDOG] CRITICAL: ${reason}. Scheduling reboot in 60s.`);
-    sendEmergencyLifelineHeartbeat(reason);
-    await runShell(`shutdown.exe /r /t 60 /f /c "Rad Suite Watchdog: ${reason}"`);
-    return;
-  }
-
-  if (stallMin >= softMin && Date.now() - lastSoftRestartAt > 15 * 60 * 1000) {
+  // Never reboot OS automatically - cycle background services only to unblock DICOM deadlock
+  if (Date.now() - lastSoftRestartAt > 15 * 60 * 1000) {
     lastSoftRestartAt = Date.now();
-    console.warn(`[WATCHDOG] Stalled for ${Math.round(stallMin)}m with ${hb.pendingCount} cases. Soft restarting...`);
+    console.warn(`[WATCHDOG] Stalled for ${Math.round(stallMin)}m with ${hb.pendingCount} cases. Soft restarting services...`);
     await runShell('sc.exe stop "RadSuiteEdgeAgent"');
     await runShell('sc.exe stop "Orthanc"');
     await runShell('sc.exe start "Orthanc"');
     await runShell('sc.exe start "RadSuiteEdgeAgent"');
   }
-}
-
-function canRebootSystem(maxReboots = 2) {
-  if (os.uptime() < 1800) return false;
-  let history = [];
-  try { if (fs.existsSync(REBOOT_TRACK_PATH)) history = JSON.parse(fs.readFileSync(REBOOT_TRACK_PATH, 'utf8')); } catch {}
-  const oneDayAgo = Date.now() - 24 * 3600 * 1000;
-  history = Array.isArray(history) ? history.filter((t) => t > oneDayAgo) : [];
-  if (history.length >= maxReboots) return false;
-  history.push(Date.now());
-  try { fs.writeFileSync(REBOOT_TRACK_PATH, JSON.stringify(history, null, 2), 'utf8'); } catch {}
-  return true;
 }
 
 let wanOfflineSince = null;
@@ -264,7 +243,6 @@ async function checkNetworkStepwiseEscalation(cfg) {
 
   const graceMs = (Number(stallCfg.wifiGraceMinutes) || 45) * 60 * 1000;
   const cooldownMs = (Number(stallCfg.wifiCooldownMinutes) || 60) * 60 * 1000;
-  const offlineRebootMs = (Number(stallCfg.offlineRebootMinutes) || 180) * 60 * 1000;
 
   const wanOk = await pingWan(cfg.radSuiteUrl);
   if (wanOk) {
@@ -277,26 +255,17 @@ async function checkNetworkStepwiseEscalation(cfg) {
 
   if (wanOfflineSince === null) {
     wanOfflineSince = Date.now();
-    console.warn('[WATCHDOG] WAN unreachable. Initiating 45m observation grace period.');
+    console.warn('[WATCHDOG] WAN unreachable. Initiating observation grace period.');
     return false;
   }
 
   const offlineMs = Date.now() - wanOfflineSince;
   const offlineMin = Math.round(offlineMs / 60000);
 
-  // Stage 3: Emergency OS Reboot if offline for >= 3 hours (180m)
-  if (offlineMs >= offlineRebootMs) {
-    if (!canRebootSystem(Number(stallCfg.maxRebootsPerDay) || 2)) return false;
-    const reason = `Prolonged offline state (${offlineMin}m >= 3h limit). Triggering reboot.`;
-    console.error(`[WATCHDOG] CRITICAL: ${reason}`);
-    await runShell(`shutdown.exe /r /t 60 /f /c "Rad Suite Watchdog: ${reason}"`);
-    return false;
-  }
-
-  // Stage 2: Targeted Wi-Fi Self-Heal after 45m grace period, with 60m cooldown
+  // Self-heal Wi-Fi adapter after grace period, with cooldown. Never reboot OS automatically.
   if (offlineMs >= graceMs && (Date.now() - lastWifiRemediationAt >= cooldownMs)) {
     lastWifiRemediationAt = Date.now();
-    console.warn(`[WATCHDOG] Offline for ${offlineMin}m (>= 45m grace). Executing Wi-Fi self-recovery...`);
+    console.warn(`[WATCHDOG] Offline for ${offlineMin}m. Executing Wi-Fi self-recovery...`);
     try {
       const metrics = require('./system-metrics');
       if (metrics.autoRecoverWifi) await metrics.autoRecoverWifi();

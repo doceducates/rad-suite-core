@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PanelLeftClose, PanelLeftOpen, FilePlus } from 'lucide-react';
 import { RadSuiteLogo } from '@/components/brand/radsuite-logo';
+import { AtlasLogo } from '@/components/brand/atlas-logo';
 import { cn } from '@/lib/utils';
 import { NAV_ITEMS, NAV_CATEGORIES, NavCategory, isRouteActive } from './nav-items';
 import { NavItemRow } from './nav-item-row';
@@ -77,11 +78,11 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       )}>
         {!collapsed ? (
           <>
-            <RadSuiteLogo
-              variant="full"
-              size="sm"
-              href="/dashboard"
-            />
+            {userRole === 'student' ? (
+              <AtlasLogo variant="full" size="sm" href="/dashboard" />
+            ) : (
+              <RadSuiteLogo variant="full" size="sm" href="/dashboard" />
+            )}
             <button
               type="button"
               onClick={toggleCollapse}
@@ -105,22 +106,24 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
         )}
       </div>
 
-      {/* Quick Manual Report Action Button */}
-      <div className={cn('shrink-0 border-b border-outline-variant/60', collapsed ? 'p-2 flex justify-center' : 'px-3 py-2.5')}>
-        <button
-          type="button"
-          onClick={() => setIsManualModalOpen(true)}
-          title="Create New Manual Report (Walk-in / Offline / Unscheduled)"
-          aria-label="New Manual Report"
-          className={cn(
-            'flex items-center justify-center gap-2 rounded-xl bg-primary text-on-primary font-semibold shadow-xs hover:bg-primary/90 transition-all cursor-pointer group active:scale-95',
-            collapsed ? 'w-10 h-10' : 'w-full px-3 py-2 text-xs'
-          )}
-        >
-          <FilePlus className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
-          {!collapsed && <span className="truncate">New Manual Report</span>}
-        </button>
-      </div>
+      {/* Quick Manual Report Action Button (Clinical Users Only) */}
+      {userRole !== 'student' && (
+        <div className={cn('shrink-0 border-b border-outline-variant/60', collapsed ? 'p-2 flex justify-center' : 'px-3 py-2.5')}>
+          <button
+            type="button"
+            onClick={() => setIsManualModalOpen(true)}
+            title="Create New Manual Report (Walk-in / Offline / Unscheduled)"
+            aria-label="New Manual Report"
+            className={cn(
+              'flex items-center justify-center gap-2 rounded-xl bg-primary text-on-primary font-semibold shadow-xs hover:bg-primary/90 transition-all cursor-pointer group active:scale-95',
+              collapsed ? 'w-10 h-10' : 'w-full px-3 py-2 text-xs'
+            )}
+          >
+            <FilePlus className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+            {!collapsed && <span className="truncate">New Manual Report</span>}
+          </button>
+        </div>
+      )}
 
       {/* Categorized Navigation Body */}
       <nav className="flex-1 p-2 space-y-3 overflow-y-auto overflow-x-hidden min-h-0 scrollbar-none">

@@ -3,7 +3,7 @@ import { withAuth } from '@/lib/api-handler';
 import { pluginManager } from '@/services/plugin-manager.service';
 import { PluginSlotIdSchema } from '@/lib/plugins/plugin-validation';
 
-export const GET = withAuth(async (req: NextRequest) => {
+export const GET = withAuth(async (req: NextRequest, { user }) => {
   const { searchParams } = new URL(req.url);
   const slotIdRaw = searchParams.get('slotId');
 
@@ -15,6 +15,6 @@ export const GET = withAuth(async (req: NextRequest) => {
     );
   }
 
-  const contributions = await pluginManager.getSlotContributions(parseResult.data);
+  const contributions = await pluginManager.getSlotContributions(parseResult.data, user?.role);
   return NextResponse.json({ success: true, slotId: parseResult.data, contributions });
 });

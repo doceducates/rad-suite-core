@@ -84,7 +84,7 @@ export function ClinicNodeOverviewTab({
             <div>
               <div className="text-[11px] font-medium text-muted-foreground">Self-Healing Watchdog</div>
               <div className="font-bold text-sm text-foreground mt-0.5">
-                {stallWatchdogEnabled ? `${telemetry.stallWatchdog?.autoRebootMinutes ?? 40}m Auto-Reboot` : 'Disabled'}
+                {stallWatchdogEnabled ? `${telemetry.stallWatchdog?.softRestartMinutes ?? 20}m Auto-Restart` : 'Disabled'}
               </div>
             </div>
           </div>

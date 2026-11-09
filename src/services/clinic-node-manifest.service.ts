@@ -28,6 +28,7 @@ export const ALLOWED_CLINIC_FILES = [
   'agent-config.json',
   'orthanc.json',
   'sync-case-slices.js',
+  'wifi-hopper.js',
 ];
 
 export function getClinicScriptManifest(): { version: string; files: Record<string, string> } {
