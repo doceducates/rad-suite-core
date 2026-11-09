@@ -1,14 +1,51 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme-provider';
 import { NotificationHost } from '@/components/ui/notification-host';
 import { HmisBatchResultsHost } from '@/components/hmis/hmis-batch-results-modal';
 import { DesktopClientHost } from '@/components/desktop/DesktopClientHost';
+import { config } from '@/lib/config';
 
-export const metadata: Metadata = {
-  title: 'Rad Suite — Advanced Radiology Reporting Workstation',
-  description: 'Hospital-grade radiology reporting, PACS imaging, voice dictation, and HMIS bridge.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const headerList = await headers();
+  const host = (headerList.get('host') || '').toLowerCase();
+  const isAtlas = host.includes('atlas') || config.isAtlasMode;
+
+  if (isAtlas) {
+    return {
+      title: {
+        default: 'DocEducates Atlas — Interactive Human Anatomy Academy',
+        template: '%s | DocEducates Atlas',
+      },
+      description: 'Master clinical cross-sectional anatomy with 14,089 real diagnostic slices, bilingual Terminologia Anatomica, and interactive self-quizzing.',
+      icons: {
+        icon: '/brand/atlas-icon.svg',
+      },
+      openGraph: {
+        title: 'DocEducates Atlas — Interactive Human Anatomy Academy',
+        description: 'Master clinical cross-sectional anatomy with 14,089 real diagnostic slices, bilingual Terminologia Anatomica, and interactive self-quizzing.',
+        siteName: 'DocEducates Atlas',
+      },
+    };
+  }
+
+  return {
+    title: {
+      default: 'Rad Suite — Advanced Radiology Reporting Workstation',
+      template: '%s | Rad Suite',
+    },
+    description: 'Hospital-grade radiology reporting, PACS imaging, voice dictation, and HMIS bridge.',
+    icons: {
+      icon: '/favicon.ico',
+    },
+    openGraph: {
+      title: 'Rad Suite — Advanced Radiology Reporting Workstation',
+      description: 'Hospital-grade radiology reporting, PACS imaging, voice dictation, and HMIS bridge.',
+      siteName: 'Rad Suite',
+    },
+  };
+}
 
 export default function RootLayout({
   children,

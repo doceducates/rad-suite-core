@@ -1,17 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Activity, Sliders, HardDrive } from 'lucide-react';
-import { ClinicNodeSwitcherBar } from '@/components/clinic-node/clinic-node-switcher-bar';
+import { ClinicNodeHeader, type ClinicNodeTab } from '@/components/clinic-node/clinic-node-header';
 import { ClinicNodeOverviewTab } from '@/components/clinic-node/clinic-node-overview-tab';
 import { ClinicNodeConfigTab } from '@/components/clinic-node/clinic-node-config-tab';
 import { ClinicNodeToolsTab } from '@/components/clinic-node/clinic-node-tools-tab';
 import { ClinicUnifiedPatientTable } from '@/components/clinic-node/clinic-unified-patient-table';
-import { Badge } from '@/components/ui/badge';
 import { notify } from '@/services/notification.service';
 import type { ClinicNodeTelemetry, ClinicActionType } from '@/services/clinic-node.service';
-
-type ClinicNodeTab = 'studies' | 'config' | 'system';
 
 const INITIAL_TELEMETRY: ClinicNodeTelemetry = {
   nodeId: 'node-desktop-1ldu8l1',
@@ -125,9 +121,9 @@ export function AdminClinicNodeSettings() {
   const localCount = (telemetry.localStudies || []).length;
 
   return (
-    <div className="space-y-4 text-xs font-sans">
-      {/* Node Switcher & Provisioning Bar */}
-      <ClinicNodeSwitcherBar
+    <div className="space-y-3.5 text-xs font-sans">
+      {/* Consolidated Cockpit Header Bar */}
+      <ClinicNodeHeader
         nodes={nodes}
         selectedNodeId={selectedNodeId}
         onSelectNode={(nodeId) => {
@@ -137,71 +133,16 @@ export function AdminClinicNodeSettings() {
         onRefresh={() => fetchTelemetry(selectedNodeId)}
         onDeleteNode={handleDeleteNode}
         loading={loading}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        localCasesCount={localCount}
       />
-
-      {/* 3-Tab Streamlined Navigation Bar */}
-      <div className="flex items-center gap-2 border-b border-border/80 pb-2 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab('studies')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'studies'
-              ? 'bg-primary text-primary-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-          }`}
-        >
-          <HardDrive className="w-3.5 h-3.5" />
-          <span>Patients &amp; Storage</span>
-          {localCount > 0 && (
-            <Badge
-              variant="outline"
-              className={`text-[9px] px-1.5 py-0 font-mono ${
-                activeTab === 'studies'
-                  ? 'border-primary-foreground/40 text-primary-foreground'
-                  : 'bg-primary/10 text-primary border-primary/20'
-              }`}
-            >
-              {localCount} Cases
-            </Badge>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('config')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'config'
-              ? 'bg-primary text-primary-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-          }`}
-        >
-          <Sliders className="w-3.5 h-3.5" />
-          <span>Harvester &amp; S3 Policies</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('system')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'system'
-              ? 'bg-primary text-primary-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-          }`}
-        >
-          <Activity className="w-3.5 h-3.5" />
-          <span>System Health &amp; Hardware</span>
-          <span
-            className={`w-2 h-2 rounded-full ${
-              telemetry.online ? 'bg-emerald-400' : 'bg-rose-400'
-            }`}
-          />
-        </button>
-      </div>
 
       {/* Tab Panels */}
       {activeTab === 'studies' && (
         <ClinicUnifiedPatientTable
           localStudies={telemetry.localStudies || []}
+          syncedStudies={telemetry.syncedStudies || []}
           onAction={handleAction}
           onRefreshNode={() => fetchTelemetry(selectedNodeId)}
           loadingNode={loading}

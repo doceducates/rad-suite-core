@@ -25,6 +25,7 @@ export interface UserProfileDropdownProps {
   userEmail?: string;
   userStatus?: string;
   className?: string;
+  isAtlas?: boolean;
 }
 
 export function UserProfileDropdown({
@@ -33,15 +34,18 @@ export function UserProfileDropdown({
   userEmail,
   userStatus,
   className,
+  isAtlas,
 }: UserProfileDropdownProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const isStudentOrAtlas =
+  const isStudentOrAtlas = Boolean(
+    isAtlas ||
     userRole?.toLowerCase().includes('student') ||
-    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'))
+  );
 
   // Close on outside click or Escape key
   useEffect(() => {

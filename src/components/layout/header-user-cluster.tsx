@@ -13,6 +13,7 @@ export interface HeaderUserClusterProps {
   userStatus?: string;
   showPlugins?: boolean;
   className?: string;
+  isAtlas?: boolean;
 }
 
 export function HeaderUserCluster({
@@ -22,6 +23,7 @@ export function HeaderUserCluster({
   userStatus,
   showPlugins = true,
   className,
+  isAtlas,
 }: HeaderUserClusterProps) {
   return (
     <div className={cn('flex items-center gap-1.5 sm:gap-2 shrink-0 select-none', className)}>
@@ -31,6 +33,7 @@ export function HeaderUserCluster({
         userRole={userRole}
         userEmail={userEmail}
         userStatus={userStatus}
+        isAtlas={isAtlas}
       />
     </div>
   );

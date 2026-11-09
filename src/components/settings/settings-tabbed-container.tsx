@@ -39,12 +39,14 @@ interface SettingsTabbedContainerProps {
   user: UserType | null;
   pacsServers?: any[];
   initialTab?: SettingsTab;
+  isAtlas?: boolean;
 }
 
 export function SettingsTabbedContainer({
   user,
   pacsServers = [],
   initialTab = 'profile',
+  isAtlas,
 }: SettingsTabbedContainerProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -73,7 +75,10 @@ export function SettingsTabbedContainer({
     router.replace(`/settings?tab=${tab}`, { scroll: false });
   };
 
-  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const isAtlasHost = Boolean(
+    isAtlas ||
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'))
+  );
   const isAtlasAdmin = isAtlasHost && currentUser?.role === 'admin';
   const isStudent = currentUser?.role === 'student' || (isAtlasHost && !isAtlasAdmin);
   const isRadSuiteAdmin = currentUser?.role === 'admin' && !isAtlasHost;

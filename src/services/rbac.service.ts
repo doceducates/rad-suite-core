@@ -57,10 +57,15 @@ export const rbacService = {
       return ['dashboard', 'atlas', 'settings'].includes(screenId);
     }
 
+    // Atlas screen is universally available to all active accounts in Atlas mode
+    if (screenId === 'atlas' && config.isAtlasMode) {
+      return true;
+    }
+
     const allowed = this.parseAllowedScreens(user.allowedScreens);
     if (allowed.includes('*')) {
-      // Even if wildcard, PACS and Atlas are strictly restricted unless explicitly named
-      if (screenId === 'pacs' || screenId === 'atlas') {
+      // Even if wildcard, PACS is strictly restricted unless explicitly named
+      if (screenId === 'pacs') {
         return allowed.includes(screenId);
       }
       return true;

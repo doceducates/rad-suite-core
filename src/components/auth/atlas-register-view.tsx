@@ -85,7 +85,7 @@ export function AtlasRegisterView() {
     >
       <Card className="border-outline-variant/80 bg-surface-container shadow-md">
         <CardContent className="p-6 space-y-4">
-          <GoogleSignInButton intent="register" text="Register with Google" />
+          <GoogleSignInButton intent="register" text="Register with Google" redirectUrl="/dashboard" />
 
           <div className="relative my-2">
             <div className="absolute inset-0 flex items-center">

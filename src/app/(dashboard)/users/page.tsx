@@ -1,4 +1,6 @@
 import React from 'react';
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { desc } from 'drizzle-orm';
 import { db } from '@/db';
@@ -11,8 +13,22 @@ import { Badge } from '@/components/ui/badge';
 import { UsersClientContainer } from '@/components/admin/users-client-container';
 import { AdminTelemetryBanner } from '@/components/admin/admin-telemetry-banner';
 import { Users, ShieldAlert, ArrowLeft } from 'lucide-react';
+import { config } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headerList = await headers();
+  const host = (headerList.get('host') || '').toLowerCase();
+  const isAtlas = host.includes('atlas') || config.isAtlasMode;
+
+  return {
+    title: isAtlas ? 'Academy User Management' : 'User Management & Alpha RBAC',
+    description: isAtlas
+      ? 'Manage anatomy student accounts, academy invite codes, and system administrators.'
+      : 'Manage clinical access, granular screen permissions, and monitor active client workstations.',
+  };
+}
 
 export default async function UsersAdminPage() {
   const currentUser = await getCurrentUser();

@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { DateRangeDropdown, DEFAULT_DATE_PRESETS } from '@/components/ui/date-range-dropdown';
 import { WorklistModalityDropdown } from '@/components/worklist/worklist-modality-dropdown';
 import { WorklistRegionDropdown } from '@/components/worklist/worklist-region-dropdown';
-import { PacsSourceDropdown } from './pacs-source-dropdown';
 import { PacsScopeDropdown, type PacsSearchFieldScope } from './pacs-scope-dropdown';
 
 export interface PacsFilterValues {
@@ -117,14 +116,6 @@ export function PacsUnifiedFilterBar({
         <PacsScopeDropdown
           value={filters.searchField}
           onChange={(scope) => onChange({ searchField: scope })}
-        />
-
-        {/* PACS Physical Storage Location / Source */}
-        <PacsSourceDropdown
-          value={filters.location}
-          onChange={(loc) => onChange({ location: loc })}
-          allowedSources={allowedSources}
-          isAdmin={isAdmin}
         />
 
         {/* Imaging Modality Dropdown */}

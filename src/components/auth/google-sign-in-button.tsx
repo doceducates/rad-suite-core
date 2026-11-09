@@ -17,7 +17,7 @@ export function GoogleSignInButton({
   intent = 'login',
   inviteCode,
   className = '',
-  redirectUrl = '/worklist',
+  redirectUrl,
 }: GoogleSignInButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -25,6 +25,9 @@ export function GoogleSignInButton({
   const [error, setError] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const effectiveRedirectUrl = redirectUrl || (isAtlasHost ? '/dashboard' : '/worklist');
 
   // Check if running in native desktop environment (Tauri)
   const isDesktop = typeof window !== 'undefined' && Boolean(
@@ -41,7 +44,7 @@ export function GoogleSignInButton({
 
       if (event.data?.type === 'RAD_SUITE_GOOGLE_AUTH_SUCCESS') {
         cleanup();
-        const target = event.data.target || redirectUrl;
+        const target = event.data.target || effectiveRedirectUrl;
         router.push(target);
         router.refresh();
       } else if (event.data?.type === 'RAD_SUITE_GOOGLE_AUTH_ERROR') {
@@ -55,7 +58,7 @@ export function GoogleSignInButton({
       window.removeEventListener('message', handleAuthMessage);
       cleanup();
     };
-  }, [redirectUrl, router]);
+  }, [effectiveRedirectUrl, router]);
 
   const cleanup = () => {
     if (timerRef.current) {
@@ -82,7 +85,7 @@ export function GoogleSignInButton({
         body: JSON.stringify({
           intent,
           inviteCode: inviteCode?.trim() || undefined,
-          redirect: redirectUrl,
+          redirect: effectiveRedirectUrl,
         }),
       });
 
@@ -125,7 +128,7 @@ export function GoogleSignInButton({
 
           if (pollData.status === 'completed') {
             cleanup();
-            router.push(pollData.targetUrl || redirectUrl);
+            router.push(pollData.targetUrl || effectiveRedirectUrl);
             router.refresh();
           } else if (pollData.status === 'expired') {
             cleanup();
@@ -149,7 +152,7 @@ export function GoogleSignInButton({
       const params = new URLSearchParams({
         intent,
         mode: 'popup',
-        redirect: redirectUrl,
+        redirect: effectiveRedirectUrl,
       });
 
       if (inviteCode && inviteCode.trim().length > 0) {

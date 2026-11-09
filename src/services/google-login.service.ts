@@ -52,18 +52,19 @@ export function getGoogleLoginAuthUrl(options: {
     throw new Error('Google OAuth credentials not configured in system environment.');
   }
 
+  const isAtlas = (options.customAppUrl?.toLowerCase().includes('atlas') ?? false) || config.isAtlasMode;
+  const defaultRedirect = isAtlas ? '/dashboard' : '/worklist';
+
   const statePayload: GoogleLoginState = {
     intent: options.intent || 'login',
     mode: options.mode || 'web',
     desktopAuthId: options.desktopAuthId,
     inviteCode: options.inviteCode?.trim().toUpperCase(),
-    redirect: options.redirect || '/worklist',
+    redirect: options.redirect || defaultRedirect,
     timestamp: Date.now(),
   };
 
   const state = Buffer.from(JSON.stringify(statePayload)).toString('base64url');
-
-  const isAtlas = (options.customAppUrl?.toLowerCase().includes('atlas') ?? false) || config.isAtlasMode;
   const scope = isAtlas ? ATLAS_SCOPES : CLINICAL_SCOPES;
 
   const params = new URLSearchParams({
@@ -148,7 +149,11 @@ export async function handleGoogleOAuthLogin(params: {
     });
 
     const isWaitlisted = existingUser.status === 'waitlisted' || existingUser.status === 'pending_invite';
-    const targetUrl = isWaitlisted ? '/pending-access' : (statePayload.redirect || (config.isAtlasMode || existingUser.role === 'student' ? '/dashboard' : '/worklist'));
+    const isAtlasTarget = config.isAtlasMode || existingUser.role === 'student' || (params.customAppUrl?.toLowerCase().includes('atlas') ?? false) || Boolean(statePayload.redirect?.includes('atlas'));
+    let targetUrl = isWaitlisted ? '/pending-access' : (statePayload.redirect || (isAtlasTarget ? '/dashboard' : '/worklist'));
+    if (isAtlasTarget && (targetUrl === '/worklist' || targetUrl === '/my-cases')) {
+      targetUrl = '/dashboard';
+    }
 
     const authResult = {
       user: {
@@ -251,7 +256,11 @@ export async function handleGoogleOAuthLogin(params: {
     ipAddress: ip,
   });
 
-  const targetUrl = assignedStatus === 'waitlisted' ? '/pending-access' : (statePayload.redirect || (config.isAtlasMode || assignedRole === 'student' ? '/dashboard' : '/worklist'));
+  const isAtlasTarget = config.isAtlasMode || assignedRole === 'student' || (params.customAppUrl?.toLowerCase().includes('atlas') ?? false) || Boolean(statePayload.redirect?.includes('atlas'));
+  let targetUrl = assignedStatus === 'waitlisted' ? '/pending-access' : (statePayload.redirect || (isAtlasTarget ? '/dashboard' : '/worklist'));
+  if (isAtlasTarget && (targetUrl === '/worklist' || targetUrl === '/my-cases')) {
+    targetUrl = '/dashboard';
+  }
 
   const authResult = {
     user: {

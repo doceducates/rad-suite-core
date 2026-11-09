@@ -4,10 +4,12 @@
 import React from 'react';
 import { HelpCircle, Info, ShieldCheck, Activity, GraduationCap } from 'lucide-react';
 
-export function WorkstationFooter() {
-  const isAtlas =
-    typeof window !== 'undefined' &&
-    (window.location.hostname.includes('atlas') || window.location.pathname.startsWith('/atlas'));
+export function WorkstationFooter({ isAtlas: isAtlasProp }: { isAtlas?: boolean } = {}) {
+  const isAtlas = Boolean(
+    isAtlasProp ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname.includes('atlas') || window.location.pathname.startsWith('/atlas')))
+  );
 
   const handleOpenGuide = () => {
     if (typeof window !== 'undefined') {

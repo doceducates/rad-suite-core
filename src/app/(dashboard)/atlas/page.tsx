@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Anatomy Atlas | Rad Suite',
+  title: 'Interactive Cross-Sectional Anatomy Atlas',
   description: 'Interactive Multi-Planar Cross-Sectional Anatomy Atlas with Diagnostic & Self-Quiz Modes',
 };
 

@@ -22,6 +22,7 @@ interface MobileNavDrawerProps {
   userName?: string;
   userTitle?: string;
   allowedScreens?: string[];
+  isAtlas?: boolean;
 }
 
 export function MobileNavDrawer({
@@ -31,11 +32,12 @@ export function MobileNavDrawer({
   userName = 'Dr. Sarah Lin',
   userTitle = 'Resident Radiologist (PGR)',
   allowedScreens,
+  isAtlas,
 }: MobileNavDrawerProps) {
   const pathname = usePathname();
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
-  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const isAtlasHost = Boolean(isAtlas || (typeof window !== 'undefined' && window.location.hostname.includes('atlas')));
   const isAtlasAdmin = isAtlasHost && userRole === 'admin';
   const isStudent = userRole === 'student' || (isAtlasHost && !isAtlasAdmin);
   const isStudentOrAtlas = isStudent || isAtlasHost;

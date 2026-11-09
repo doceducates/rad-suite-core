@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { getCurrentUser } from '@/services/auth.service';
 import { getDashboardSummary } from '@/services/dashboard.service';
 import { telemetryService } from '@/services/telemetry.service';
@@ -8,11 +10,26 @@ import { config } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata(): Promise<Metadata> {
+  const headerList = await headers();
+  const host = (headerList.get('host') || '').toLowerCase();
+  const isAtlas = host.includes('atlas') || config.isAtlasMode;
+
+  return {
+    title: isAtlas ? 'Academy Command Center' : 'Command Center',
+    description: isAtlas
+      ? 'Cross-sectional anatomy training, daily self-quiz, and academy learning streak.'
+      : 'Central clinical dashboard and shift telemetry.',
+  };
+}
+
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  const isStudent = user?.role === 'student' || config.isAtlasMode;
+  const headerList = await headers();
+  const host = (headerList.get('host') || '').toLowerCase();
+  const isAtlas = host.includes('atlas') || config.isAtlasMode || user?.role === 'student';
 
-  if (isStudent) {
+  if (isAtlas) {
     const modules = getModules();
     return (
       <AtlasStudentDashboard

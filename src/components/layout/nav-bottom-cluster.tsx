@@ -11,18 +11,22 @@ interface NavBottomClusterProps {
   onToggleCollapse?: () => void;
   userName?: string;
   userRole?: string;
+  isAtlas?: boolean;
 }
 
 export function NavBottomCluster({
   collapsed,
   userName = 'Lead Radiologist',
   userRole = 'Consultant Radiologist',
+  isAtlas,
 }: NavBottomClusterProps) {
   const { theme, setTheme } = useTheme();
 
-  const isStudentOrAtlas =
+  const isStudentOrAtlas = Boolean(
+    isAtlas ||
     userRole?.toLowerCase().includes('student') ||
-    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'))
+  );
 
   const toggleTheme = () => {
     setTheme(theme === 'dark' ? 'light' : 'dark');

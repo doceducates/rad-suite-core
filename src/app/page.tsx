@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getCurrentUser } from '@/services/auth.service';
 import { config } from '@/lib/config';
@@ -12,6 +13,24 @@ import { LandingAlphaCta } from '@/components/landing/landing-alpha-cta';
 import { LandingFooter } from '@/components/landing/landing-footer';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headerList = await headers();
+  const host = (headerList.get('host') || '').toLowerCase();
+  const isAtlas = host.includes('atlas') || config.isAtlasMode;
+
+  if (isAtlas) {
+    return {
+      title: 'DocEducates Atlas — Interactive Human Anatomy Academy',
+      description: 'Master clinical cross-sectional anatomy with 14,089 real diagnostic slices, bilingual Terminologia Anatomica, and interactive self-quizzing.',
+    };
+  }
+
+  return {
+    title: 'Rad Suite — Advanced Radiology Reporting Workstation',
+    description: 'Hospital-grade radiology reporting, PACS imaging, voice dictation, and HMIS bridge.',
+  };
+}
 
 export default async function HomePage() {
   const user = await getCurrentUser();

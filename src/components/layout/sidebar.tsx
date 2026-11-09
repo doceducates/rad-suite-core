@@ -19,9 +19,10 @@ interface SidebarProps {
   userName?: string;
   userTitle?: string;
   allowedScreens?: string[];
+  isAtlas?: boolean;
 }
 
-export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowedScreens }: SidebarProps) {
+export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowedScreens, isAtlas }: SidebarProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -62,7 +63,7 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleCollapse]);
 
-  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const isAtlasHost = Boolean(isAtlas || (typeof window !== 'undefined' && window.location.hostname.includes('atlas')));
   const isAtlasAdmin = isAtlasHost && userRole === 'admin';
   const isStudent = userRole === 'student' || (isAtlasHost && !isAtlasAdmin);
 
@@ -245,6 +246,7 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
         collapsed={collapsed}
         userName={userName}
         userRole={userTitle || userRole}
+        isAtlas={isAtlasHost}
       />
 
       {/* Quick Manual Case Entry Modal */}

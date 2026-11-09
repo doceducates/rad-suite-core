@@ -20,10 +20,11 @@ interface DashboardLayoutShellProps {
     status?: string;
     allowedScreens?: string[];
   } | null;
+  isAtlas?: boolean;
   children: React.ReactNode;
 }
 
-export function DashboardLayoutShell({ user, children }: DashboardLayoutShellProps) {
+export function DashboardLayoutShell({ user, isAtlas, children }: DashboardLayoutShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pathname = usePathname();
   useUniversalSync();
@@ -43,6 +44,7 @@ export function DashboardLayoutShell({ user, children }: DashboardLayoutShellPro
         userName={user?.name}
         userTitle={user?.title}
         allowedScreens={user?.allowedScreens}
+        isAtlas={isAtlas}
       />
 
       {/* Mobile Slide-out Drawer */}
@@ -53,6 +55,7 @@ export function DashboardLayoutShell({ user, children }: DashboardLayoutShellPro
         userName={user?.name}
         userTitle={user?.title}
         allowedScreens={user?.allowedScreens}
+        isAtlas={isAtlas}
       />
 
       {/* Main Content Area */}
@@ -61,8 +64,9 @@ export function DashboardLayoutShell({ user, children }: DashboardLayoutShellPro
           userName={user?.name}
           userRole={user?.role}
           userEmail={user?.email}
-          userStatus={user?.status || (user?.role === 'admin' ? 'Alpha Admin' : user?.role === 'student' ? 'Active Learner' : 'Workstation PRO')}
+          userStatus={user?.status || (user?.role === 'admin' ? (isAtlas ? 'Academy Admin' : 'Alpha Admin') : (user?.role === 'student' || isAtlas) ? 'Active Learner' : 'Workstation PRO')}
           onOpenMobileNav={() => setMobileNavOpen(true)}
+          isAtlas={isAtlas}
         />
         <main
           className={
@@ -73,7 +77,7 @@ export function DashboardLayoutShell({ user, children }: DashboardLayoutShellPro
         >
           {children}
         </main>
-        <WorkstationFooter />
+        <WorkstationFooter isAtlas={isAtlas} />
       </div>
     </div>
   );

@@ -24,7 +24,8 @@ export default function PendingAccessPage() {
         if (data.success && data.user) {
           setUserName(data.user.name || '');
           if (data.user.status === 'active') {
-            router.replace('/worklist');
+            const isAtlas = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+            router.replace(isAtlas || data.user.role === 'student' ? '/dashboard' : '/worklist');
           }
         }
       })
@@ -49,9 +50,10 @@ export default function PendingAccessPage() {
         throw new Error(data.error || 'Failed to redeem invite code');
       }
 
-      setSuccessMsg('Account activated successfully! Launching workstation...');
+      const isAtlas = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+      setSuccessMsg(isAtlas ? 'Student account activated! Launching Atlas...' : 'Account activated successfully! Launching workstation...');
       setTimeout(() => {
-        router.push('/worklist');
+        router.push(isAtlas ? '/dashboard' : '/worklist');
         router.refresh();
       }, 1200);
     } catch (err: any) {

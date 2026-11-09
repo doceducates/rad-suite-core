@@ -19,6 +19,9 @@ export function DesktopHistoryControls({
   const [canGoBack, setCanGoBack] = useState(true);
   const isMobile = useIsMobile();
 
+  const isAtlas = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const homeRoute = isAtlas ? '/dashboard' : '/worklist';
+
   // Keyboard shortcut listener: Alt+Left for Back, Alt+Right for Forward, Ctrl+R for Reload
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -55,14 +58,14 @@ export function DesktopHistoryControls({
       }
 
       if (pathname?.startsWith('/workstation/') || pathname?.startsWith('/workspace/')) {
-        router.push('/worklist');
+        router.push(homeRoute);
       } else if (typeof window !== 'undefined' && window.history.length > 1) {
         window.history.back();
       } else {
-        router.push('/worklist');
+        router.push(homeRoute);
       }
     } catch {
-      router.push('/worklist');
+      router.push(homeRoute);
     }
   };
 
@@ -82,12 +85,12 @@ export function DesktopHistoryControls({
           document.title.toLowerCase().includes('not found') ||
           document.title.toLowerCase().includes('error'))
       ) {
-        router.push('/worklist');
+        router.push(homeRoute);
         return;
       }
       window.location.reload();
     } catch {
-      router.push('/worklist');
+      router.push(homeRoute);
     }
   };
 
@@ -131,14 +134,14 @@ export function DesktopHistoryControls({
         <RotateCcw className="w-3.5 h-3.5" />
       </button>
 
-      {showHome && pathname !== '/worklist' && (
+      {showHome && pathname !== homeRoute && (
         <>
           <div className="h-3 w-px bg-outline-variant/60 mx-0.5" />
           <button
             type="button"
-            onClick={() => router.push('/worklist')}
-            title="Hospital Worklist"
-            aria-label="Navigate to worklist"
+            onClick={() => router.push(homeRoute)}
+            title={isAtlas ? 'Academy Command Center' : 'Hospital Worklist'}
+            aria-label="Navigate to home"
             className="p-1.5 rounded-md text-secondary hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
           >
             <Home className="w-3.5 h-3.5" />

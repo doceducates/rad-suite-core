@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGoogleLoginAuthUrl } from '@/services/google-login.service';
 import { getGoogleOAuthCredentials } from '@/services/google-auth.service';
+import { config } from '@/lib/config';
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -13,6 +14,8 @@ export async function GET(req: NextRequest) {
   const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || url.host;
   const proto = req.headers.get('x-forwarded-proto') || url.protocol.replace(':', '') || 'https';
   const reqBaseUrl = host ? `${proto}://${host}` : undefined;
+  const isAtlasHost = (host?.toLowerCase().includes('atlas') ?? false) || config.isAtlasMode;
+  const effectiveRedirect = isAtlasHost && (!redirect || redirect === '/worklist' || redirect === '/my-cases') ? '/dashboard' : redirect;
 
   const { configured } = getGoogleOAuthCredentials(reqBaseUrl);
   if (!configured) {
@@ -31,7 +34,7 @@ export async function GET(req: NextRequest) {
       intent,
       mode,
       inviteCode,
-      redirect,
+      redirect: effectiveRedirect,
       customAppUrl: reqBaseUrl,
     });
 

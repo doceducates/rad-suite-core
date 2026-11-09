@@ -18,6 +18,7 @@ interface NavbarProps {
   userEmail?: string;
   userStatus?: string;
   onOpenMobileNav?: () => void;
+  isAtlas?: boolean;
 }
 
 export function Navbar({
@@ -26,13 +27,16 @@ export function Navbar({
   userEmail,
   userStatus,
   onOpenMobileNav,
+  isAtlas: isAtlasProp,
 }: NavbarProps) {
   const pathname = usePathname();
   const [isPacsSearchOpen, setIsPacsSearchOpen] = useState(false);
 
-  const isStudentOrAtlas =
+  const isStudentOrAtlas = Boolean(
+    isAtlasProp ||
     userRole?.toLowerCase().includes('student') ||
-    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'))
+  );
 
   const isAtlas = pathname === '/atlas' || pathname?.startsWith('/atlas');
 
@@ -124,6 +128,7 @@ export function Navbar({
         userEmail={userEmail}
         userStatus={userStatus}
         showPlugins={!isStudentOrAtlas}
+        isAtlas={isStudentOrAtlas}
       />
 
       {!isStudentOrAtlas && (
