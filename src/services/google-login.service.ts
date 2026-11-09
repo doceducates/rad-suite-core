@@ -15,7 +15,13 @@ export { renderOAuthCallbackHtml, renderOAuthErrorHtml } from './google-oauth-te
 
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 
-const SCOPES = [
+const ATLAS_SCOPES = [
+  'openid',
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+].join(' ');
+
+const CLINICAL_SCOPES = [
   'openid',
   'https://www.googleapis.com/auth/userinfo.email',
   'https://www.googleapis.com/auth/userinfo.profile',
@@ -56,11 +62,14 @@ export function getGoogleLoginAuthUrl(options: {
 
   const state = Buffer.from(JSON.stringify(statePayload)).toString('base64url');
 
+  const isAtlas = (options.customAppUrl?.toLowerCase().includes('atlas') ?? false) || config.isAtlasMode;
+  const scope = isAtlas ? ATLAS_SCOPES : CLINICAL_SCOPES;
+
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
-    scope: SCOPES,
+    scope,
     access_type: 'offline',
     prompt: 'select_account',
     state,

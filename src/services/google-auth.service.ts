@@ -4,6 +4,7 @@ import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { encryptSecret, decryptSecret } from '@/lib/crypto';
 import { logAudit } from './audit.service';
+import { config } from '@/lib/config';
 
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -24,13 +25,22 @@ export interface GoogleAuthStatus {
 }
 
 export function getGoogleOAuthCredentials(customAppUrl?: string) {
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim() || '';
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || '';
+  const isAtlas = (customAppUrl?.toLowerCase().includes('atlas') ?? false) || config.isAtlasMode;
+  const clientId = (
+    isAtlas
+      ? (process.env.ATLAS_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID)
+      : process.env.GOOGLE_CLIENT_ID
+  )?.trim() || '';
+  const clientSecret = (
+    isAtlas
+      ? (process.env.ATLAS_GOOGLE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET)
+      : process.env.GOOGLE_CLIENT_SECRET
+  )?.trim() || '';
   let appUrl = (
     customAppUrl ||
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.APP_URL ||
-    'https://radiology.sehatai.org'
+    (isAtlas ? 'https://atlas.doceducates.com' : 'https://radiology.sehatai.org')
   ).replace(/\/$/, '');
 
   // Normalize loopback IP (127.0.0.1, [::1], 0.0.0.0) to localhost because Google OAuth strictly requires 'localhost'
