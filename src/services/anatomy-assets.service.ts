@@ -17,6 +17,40 @@ import {
 const RESOURCE_DIR = process.env.VOXEN_ANATOMY_DIR || 'D:\\Projects\\Rad-Reporting\\IMAIOS\\eAnatomy_Resource';
 const MODULES_DIR = path.join(RESOURCE_DIR, 'modules');
 const ICONS_DIR = path.join(RESOURCE_DIR, 'icons');
+const ATLAS_CACHE_ROOT =
+  process.env.VOXEN_ATLAS_CACHE_DIR ||
+  (fs.existsSync(path.join(process.cwd(), 'radatlas'))
+    ? path.join(process.cwd(), 'radatlas', 'cache')
+    : path.join(process.cwd(), 'radatlas_cache'));
+
+export function getSliceCachePath(
+  moduleCode: string,
+  seriesId: number,
+  sliceSort: number,
+  contrast = ''
+): string {
+  const safeMod = moduleCode.replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeSeries = String(seriesId);
+  const safeSlice = String(sliceSort).padStart(4, '0');
+  const safeContrast = contrast ? `_${contrast.replace(/[^a-zA-Z0-9_-]/g, '')}` : '';
+  return path.join(ATLAS_CACHE_ROOT, safeMod, `${safeSeries}_${safeSlice}${safeContrast}.jpg`);
+}
+
+export function resolveSliceCacheInfo(
+  moduleCode: string,
+  seriesId: number,
+  sliceSort: number,
+  contrast = ''
+): { cachePath: string; exists: boolean; internalUri: string } {
+  const cachePath = getSliceCachePath(moduleCode, seriesId, sliceSort, contrast);
+  const safeMod = moduleCode.replace(/[^a-zA-Z0-9_-]/g, '');
+  const filename = path.basename(cachePath);
+  return {
+    cachePath,
+    exists: fs.existsSync(cachePath),
+    internalUri: `/_atlas_internal/${safeMod}/${filename}`,
+  };
+}
 
 export function resolveSliceImagePath(
   moduleCode: string,
@@ -108,12 +142,37 @@ export function getSliceBuffer(
   sliceSort: number,
   contrast = ''
 ): Buffer | null {
-  if (isRadAtlasAvailable()) {
-    const buf = getSliceImageBuffer(moduleCode, seriesId, sliceSort, contrast);
-    if (buf) return buf;
+  const cachePath = getSliceCachePath(moduleCode, seriesId, sliceSort, contrast);
+  if (fs.existsSync(cachePath)) {
+    try {
+      return fs.readFileSync(cachePath);
+    } catch {
+      // Fall through to live decrypt on read error
+    }
   }
-  const filePath = resolveSliceImagePath(moduleCode, seriesId, sliceSort, contrast);
-  return filePath && fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
+
+  let buf: Buffer | null = null;
+  if (isRadAtlasAvailable()) {
+    buf = getSliceImageBuffer(moduleCode, seriesId, sliceSort, contrast);
+  }
+  if (!buf) {
+    const filePath = resolveSliceImagePath(moduleCode, seriesId, sliceSort, contrast);
+    if (filePath && fs.existsSync(filePath)) {
+      buf = fs.readFileSync(filePath);
+    }
+  }
+
+  // Persist to private server-side cache for future 0.1ms hits
+  if (buf) {
+    try {
+      fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+      fs.writeFileSync(cachePath, buf);
+    } catch {
+      // Fail gracefully if directory is non-writable
+    }
+  }
+
+  return buf;
 }
 
 export function getMaskBuffer(

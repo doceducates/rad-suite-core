@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSliceBuffer } from '@/services/anatomy.service';
+import { getSliceBuffer, resolveSliceCacheInfo } from '@/services/anatomy.service';
 import { rbacService } from '@/services/rbac.service';
 import { withAuth } from '@/lib/api-handler';
 
@@ -18,7 +18,35 @@ export const GET = withAuth(
       return NextResponse.json({ error: 'Missing module, series, or slice parameters' }, { status: 400 });
     }
 
-    const buffer = getSliceBuffer(moduleCode, seriesId, sliceSort, contrast);
+    // Check on-disk private cache first
+    const cacheInfo = resolveSliceCacheInfo(moduleCode, seriesId, sliceSort, contrast);
+
+    // If slice is not yet cached on disk, generate it via getSliceBuffer
+    let buffer: Buffer | null = null;
+    if (!cacheInfo.exists) {
+      buffer = getSliceBuffer(moduleCode, seriesId, sliceSort, contrast);
+      if (!buffer) {
+        return NextResponse.json({ error: 'Image not found' }, { status: 404 });
+      }
+    }
+
+    // High-performance Nginx kernel offloading via X-Accel-Redirect when available
+    const useAccel = process.env.ENABLE_ACCEL_REDIRECT === 'true';
+    if (useAccel) {
+      return new Response(null, {
+        status: 200,
+        headers: {
+          'X-Accel-Redirect': cacheInfo.internalUri,
+          'Content-Type': 'image/jpeg',
+          'Cache-Control': 'private, no-transform, max-age=2592000, immutable',
+        },
+      });
+    }
+
+    // Standalone / development / testing direct buffer response
+    if (!buffer) {
+      buffer = getSliceBuffer(moduleCode, seriesId, sliceSort, contrast);
+    }
     if (!buffer) {
       return NextResponse.json({ error: 'Image not found' }, { status: 404 });
     }

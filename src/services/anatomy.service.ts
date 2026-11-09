@@ -28,6 +28,7 @@ export {
   getSliceBuffer,
   getMaskBuffer,
   getIconImageBuffer,
+  resolveSliceCacheInfo,
 } from './anatomy-assets.service';
 
 function resolveDbPath(): string | null {

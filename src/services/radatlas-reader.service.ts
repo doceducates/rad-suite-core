@@ -22,7 +22,7 @@ let derivedKey: Buffer | null = null;
 let mountedDbs: DatabaseType[] = [];
 let moduleMap: Map<string, DatabaseType> = new Map();
 const lruCache: Map<string, Buffer> = new Map();
-const MAX_CACHE_ITEMS = 128;
+const MAX_CACHE_ITEMS = 1024; // ~120 MB RAM in-memory LRU ring cache
 
 function getKey(): Buffer {
   if (derivedKey) return derivedKey;
