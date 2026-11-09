@@ -43,29 +43,19 @@ export function CliniciansRbacTab({ initialUsers }: CliniciansRbacTabProps) {
   };
 
   const toggleSelectUser = (id: string) => {
-    setSelectedUserIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+    setSelectedUserIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
   const toggleSelectAll = () => {
-    if (selectedUserIds.length === usersList.length) {
-      setSelectedUserIds([]);
-    } else {
-      setSelectedUserIds(usersList.map((u) => u.id));
-    }
+    setSelectedUserIds(selectedUserIds.length === usersList.length ? [] : usersList.map((u) => u.id));
   };
 
   const toggleScreen = (screenId: string) => {
-    setSelectedScreens((prev) =>
-      prev.includes(screenId) ? prev.filter((s) => s !== screenId) : [...prev, screenId]
-    );
+    setSelectedScreens((prev) => (prev.includes(screenId) ? prev.filter((s) => s !== screenId) : [...prev, screenId]));
   };
 
   const toggleStorageSource = (sourceId: string) => {
-    setSelectedStorageSources((prev) =>
-      prev.includes(sourceId) ? prev.filter((s) => s !== sourceId) : [...prev, sourceId]
-    );
+    setSelectedStorageSources((prev) => (prev.includes(sourceId) ? prev.filter((s) => s !== sourceId) : [...prev, sourceId]));
   };
 
   const handleSaveRbac = async () => {
@@ -110,13 +100,12 @@ export function CliniciansRbacTab({ initialUsers }: CliniciansRbacTabProps) {
       const res = await fetch(`/api/admin/users/${deletingUser.id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to delete user');
-
       setUsersList((prev) => prev.filter((u) => u.id !== deletingUser.id));
       setSelectedUserIds((prev) => prev.filter((id) => id !== deletingUser.id));
-      notify.success(`Clinician ${deletingUser.name} deleted successfully`);
+      notify.success(`User ${deletingUser.name} deleted successfully`);
       setDeletingUser(null);
     } catch (err: any) {
-      notify.error(err.message || 'Error deleting clinician');
+      notify.error(err.message || 'Error deleting user');
     } finally {
       setSaving(false);
     }
@@ -131,11 +120,8 @@ export function CliniciansRbacTab({ initialUsers }: CliniciansRbacTabProps) {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to approve user');
-
-      setUsersList((prev) =>
-        prev.map((user) => (user.id === u.id ? { ...user, status: 'active' } : user))
-      );
-      notify.success(`${u.name} approved for Alpha access!`);
+      setUsersList((prev) => prev.map((user) => (user.id === u.id ? { ...user, status: 'active' } : user)));
+      notify.success(`${u.name} approved for access!`);
     } catch (err: any) {
       notify.error(err.message || 'Error approving user');
     }
@@ -152,13 +138,10 @@ export function CliniciansRbacTab({ initialUsers }: CliniciansRbacTabProps) {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Batch operation failed');
-
       if (action === 'delete') {
         setUsersList((prev) => prev.filter((u) => !selectedUserIds.includes(u.id)));
       } else {
-        setUsersList((prev) =>
-          prev.map((u) => (selectedUserIds.includes(u.id) ? { ...u, status: action } : u))
-        );
+        setUsersList((prev) => prev.map((u) => (selectedUserIds.includes(u.id) ? { ...u, status: action } : u)));
       }
       setSelectedUserIds([]);
       notify.success(data.message || `Batch ${action} completed successfully`);
@@ -228,31 +211,13 @@ export function CliniciansRbacTab({ initialUsers }: CliniciansRbacTabProps) {
 
         {selectedUserIds.length > 0 && (
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={batchLoading}
-              onClick={() => handleBatchAction('activate')}
-              className="text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
-            >
+            <Button size="sm" variant="outline" disabled={batchLoading} onClick={() => handleBatchAction('activate')} className="text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10">
               Activate
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={batchLoading}
-              onClick={() => handleBatchAction('suspend')}
-              className="text-xs text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
-            >
+            <Button size="sm" variant="outline" disabled={batchLoading} onClick={() => handleBatchAction('suspend')} className="text-xs text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10">
               Suspend
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={batchLoading}
-              onClick={() => handleBatchAction('delete')}
-              className="text-xs text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
-            >
+            <Button size="sm" variant="outline" disabled={batchLoading} onClick={() => handleBatchAction('delete')} className="text-xs text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10">
               Delete
             </Button>
           </div>

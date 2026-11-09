@@ -25,12 +25,12 @@ export default async function UsersAdminPage() {
         </div>
         <h2 className="text-lg font-bold text-on-surface font-headline">Administrator Access Required</h2>
         <p className="text-xs text-secondary leading-relaxed">
-          Clinician account provisioning, RBAC screen privileges, and Alpha Invite generation are strictly protected and restricted to Hospital System Administrators.
+          Account provisioning, RBAC screen privileges, and access invitations are strictly protected and restricted to System Administrators.
         </p>
-        <Link href="/worklist">
+        <Link href="/dashboard">
           <Button size="sm" className="mt-2 gap-1.5">
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return to HMIS Worklist</span>
+            <span>Return to Command Center</span>
           </Button>
         </Link>
       </div>

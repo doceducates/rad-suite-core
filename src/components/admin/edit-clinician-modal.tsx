@@ -79,12 +79,13 @@ export function EditClinicianModal({
           </div>
 
           <div className="space-y-1">
-            <label className="font-semibold text-on-surface">Clinical Role</label>
+            <label className="font-semibold text-on-surface">Clinical / Academy Role</label>
             <select
               value={editRole}
               onChange={(e) => setEditRole(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface"
             >
+              <option value="student">Medical Student / Anatomy Learner</option>
               <option value="consultant">Consultant Radiologist</option>
               <option value="pgr">Resident Radiologist (PGR)</option>
               <option value="technologist">Technologist</option>

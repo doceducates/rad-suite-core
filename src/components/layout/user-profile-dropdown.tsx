@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Sparkles,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { ProfileThemeControls } from './profile-theme-controls';
 import { ProfileHmisControls } from './profile-hmis-controls';
@@ -138,7 +139,7 @@ export function UserProfileDropdown({
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
                   <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                  <span>{userStatus || (isStudentOrAtlas ? 'Academy Learner' : 'PRO Workstation')}</span>
+                  <span>{userStatus || (isStudentOrAtlas ? (userRole === 'admin' ? 'Academy Admin' : 'Academy Learner') : 'PRO Workstation')}</span>
                 </span>
               </div>
             </div>
@@ -158,6 +159,20 @@ export function UserProfileDropdown({
 
           {/* 4. Dashboard Settings & System Navigation */}
           <div className="pt-2 space-y-0.5">
+            {userRole === 'admin' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  router.push('/users');
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface hover:bg-surface-container transition-colors cursor-pointer text-left"
+              >
+                <Users className="w-3.5 h-3.5 text-primary" />
+                <span>{isStudentOrAtlas ? 'Academy User Management' : 'User Management & RBAC'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {

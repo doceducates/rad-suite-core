@@ -63,13 +63,20 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
   }, [toggleCollapse]);
 
   const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
-  const isStudent = userRole === 'student' || isAtlasHost;
+  const isAtlasAdmin = isAtlasHost && userRole === 'admin';
+  const isStudent = userRole === 'student' || (isAtlasHost && !isAtlasAdmin);
 
   const categories: NavCategory[] = ['clinical', 'imaging', 'system'];
 
   const studentGroups = [
     { label: 'Academy Hub', items: ['dashboard', 'atlas'] },
     { label: 'Preferences', items: ['settings'] },
+  ];
+
+  const atlasAdminGroups = [
+    { label: 'Academy Hub', items: ['dashboard', 'atlas'] },
+    { label: 'Administration', items: ['users', 'audit'] },
+    { label: 'Platform', items: ['settings'] },
   ];
 
   return (
@@ -86,7 +93,7 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       )}>
         {!collapsed ? (
           <>
-            {isStudent ? (
+            {isStudent || isAtlasHost ? (
               <AtlasLogo variant="full" size="sm" href="/dashboard" />
             ) : (
               <RadSuiteLogo variant="full" size="sm" href="/dashboard" />
@@ -115,7 +122,7 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       </div>
 
       {/* Quick Manual Report Action Button (Clinical Users Only) */}
-      {!isStudent && (
+      {!isStudent && !isAtlasHost && (
         <div className={cn('shrink-0 border-b border-outline-variant/60', collapsed ? 'p-2 flex justify-center' : 'px-3 py-2.5')}>
           <button
             type="button"
@@ -137,6 +144,31 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       <nav className="flex-1 p-2 space-y-3 overflow-y-auto overflow-x-hidden min-h-0 scrollbar-none">
         {isStudent ? (
           studentGroups.map((group) => {
+            const items = group.items
+              .map((id) => NAV_ITEMS.find((n) => n.id === id))
+              .filter((x): x is typeof NAV_ITEMS[0] => Boolean(x));
+            if (items.length === 0) return null;
+
+            return (
+              <div key={group.label} className="space-y-0.5">
+                {!collapsed && (
+                  <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-secondary/70 font-mono">
+                    {group.label}
+                  </div>
+                )}
+                {items.map((item) => (
+                  <NavItemRow
+                    key={item.id}
+                    item={item}
+                    isActive={isRouteActive(pathname, item.href)}
+                    collapsed={collapsed}
+                  />
+                ))}
+              </div>
+            );
+          })
+        ) : isAtlasAdmin ? (
+          atlasAdminGroups.map((group) => {
             const items = group.items
               .map((id) => NAV_ITEMS.find((n) => n.id === id))
               .filter((x): x is typeof NAV_ITEMS[0] => Boolean(x));

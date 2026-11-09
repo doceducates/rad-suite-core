@@ -73,14 +73,17 @@ export function SettingsTabbedContainer({
     router.replace(`/settings?tab=${tab}`, { scroll: false });
   };
 
-  const isStudent =
-    currentUser?.role === 'student' ||
-    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
-  const isAdmin = currentUser?.role === 'admin' && !isStudent;
+  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const isAtlasAdmin = isAtlasHost && currentUser?.role === 'admin';
+  const isStudent = currentUser?.role === 'student' || (isAtlasHost && !isAtlasAdmin);
+  const isRadSuiteAdmin = currentUser?.role === 'admin' && !isAtlasHost;
+  const isAnyAdmin = currentUser?.role === 'admin';
 
-  const allowedTabs: SettingsTab[] = isStudent
+  const allowedTabs: SettingsTab[] = isAtlasAdmin
+    ? ['profile', 'display', 'storage', 'mcp']
+    : isStudent
     ? ['profile', 'display']
-    : isAdmin
+    : isRadSuiteAdmin
     ? ['profile', 'hmis', 'google', 'display', 'ai', 'pacs', 'clinic-node', 'storage', 'plugins', 'mcp']
     : ['profile', 'hmis', 'google', 'display', 'plugins'];
 
@@ -91,35 +94,16 @@ export function SettingsTabbedContainer({
     }
   }, [allowedTabs, activeTab, router]);
 
-  const clinicalTabs = isStudent
-    ? [
-        { id: 'profile' as const, label: 'Student Profile', icon: User },
-        { id: 'display' as const, label: 'Display & 3D Themes', icon: Palette },
-      ]
-    : isAdmin
-    ? [
-        { id: 'profile' as const, label: 'Clinician Profile', icon: ShieldCheck },
-        { id: 'hmis' as const, label: 'Punjab HMIS Portal', icon: Building2 },
-        { id: 'google' as const, label: 'Google Docs & Drive', icon: FileText },
-        { id: 'display' as const, label: 'Workstation Display', icon: Palette },
-        { id: 'ai' as const, label: 'AI Diagnostic Engines', icon: Cpu, badge: 'Admin' },
-      ]
-    : [
-        { id: 'profile' as const, label: 'Clinician Profile', icon: ShieldCheck },
-        { id: 'hmis' as const, label: 'Punjab HMIS Portal', icon: Building2 },
-        { id: 'google' as const, label: 'Google Docs & Drive', icon: FileText },
-        { id: 'display' as const, label: 'Workstation Display', icon: Palette },
-        { id: 'plugins' as const, label: 'Plugins & Add-ons', icon: Blocks },
-      ];
+  const clinicalTabs = isAtlasAdmin
+    ? [{ id: 'profile' as const, label: 'Admin Profile', icon: User }, { id: 'display' as const, label: 'Atlas Display & 3D', icon: Palette }, { id: 'storage' as const, label: 'Atlas Storage', icon: HardDrive }, { id: 'mcp' as const, label: 'AI Agents & MCP', icon: Bot }]
+    : isStudent
+    ? [{ id: 'profile' as const, label: 'Student Profile', icon: User }, { id: 'display' as const, label: 'Display & 3D Themes', icon: Palette }]
+    : isRadSuiteAdmin
+    ? [{ id: 'profile' as const, label: 'Clinician Profile', icon: ShieldCheck }, { id: 'hmis' as const, label: 'Punjab HMIS Portal', icon: Building2 }, { id: 'google' as const, label: 'Google Docs & Drive', icon: FileText }, { id: 'display' as const, label: 'Workstation Display', icon: Palette }, { id: 'ai' as const, label: 'AI Diagnostic Engines', icon: Cpu, badge: 'Admin' }]
+    : [{ id: 'profile' as const, label: 'Clinician Profile', icon: ShieldCheck }, { id: 'hmis' as const, label: 'Punjab HMIS Portal', icon: Building2 }, { id: 'google' as const, label: 'Google Docs & Drive', icon: FileText }, { id: 'display' as const, label: 'Workstation Display', icon: Palette }, { id: 'plugins' as const, label: 'Plugins & Add-ons', icon: Blocks }];
 
-  const adminTabs = isAdmin
-    ? [
-        { id: 'mcp' as const, label: 'AI Agents & MCP', icon: Bot, badge: 'Admin' },
-        { id: 'pacs' as const, label: 'PACS & DICOM Routing', icon: Server, badge: 'Admin' },
-        { id: 'clinic-node' as const, label: 'Clinic PC Node', icon: HardDrive, badge: 'Admin' },
-        { id: 'storage' as const, label: 'Storage & Architecture', icon: Database, badge: 'Admin' },
-        { id: 'plugins' as const, label: 'Plugins & Modules', icon: Blocks, badge: 'Admin' },
-      ]
+  const adminTabs = isRadSuiteAdmin
+    ? [{ id: 'mcp' as const, label: 'AI Agents & MCP', icon: Bot, badge: 'Admin' }, { id: 'pacs' as const, label: 'PACS & DICOM Routing', icon: Server, badge: 'Admin' }, { id: 'clinic-node' as const, label: 'Clinic PC Node', icon: HardDrive, badge: 'Admin' }, { id: 'storage' as const, label: 'Storage & Architecture', icon: Database, badge: 'Admin' }, { id: 'plugins' as const, label: 'Plugins & Modules', icon: Blocks, badge: 'Admin' }]
     : [];
 
   const initials = currentUser?.name
@@ -151,12 +135,12 @@ export function SettingsTabbedContainer({
                     'font-mono text-[10px] uppercase font-semibold',
                     isStudent
                       ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
-                      : isAdmin
+                      : isAnyAdmin
                       ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10'
                       : 'border-primary/40 text-primary bg-primary/10'
                   )}
                 >
-                  {isStudent ? 'Medical Student' : isAdmin ? 'System Administrator' : currentUser?.role || 'Radiologist'}
+                  {isStudent ? 'Medical Student' : isAnyAdmin ? 'System Administrator' : currentUser?.role || 'Radiologist'}
                 </Badge>
               </div>
               <p className="text-[11px] text-secondary mt-0.5">
@@ -166,7 +150,14 @@ export function SettingsTabbedContainer({
             </div>
           </div>
 
-          {!isStudent && (
+          {isAtlasAdmin ? (
+            <div className="flex items-center gap-2 self-start sm:self-center">
+              <Button variant="outline" size="sm" onClick={() => router.push('/users')} className="gap-1 text-xs">
+                <span>Manage Users & RBAC</span>
+                <ExternalLink className="w-3 h-3 text-secondary" />
+              </Button>
+            </div>
+          ) : !isAtlasHost && !isStudent ? (
             <div className="flex items-center gap-2 self-start sm:self-center">
               <span className="text-[11px] px-2.5 py-1 rounded-lg border border-outline-variant/60 bg-surface-container font-mono text-secondary">
                 Station ID: #{currentUser?.hmisHospitalId || '0'}
@@ -176,7 +167,7 @@ export function SettingsTabbedContainer({
                 <ExternalLink className="w-3 h-3 text-secondary" />
               </Button>
             </div>
-          )}
+          ) : null}
         </CardContent>
       </Card>
 
@@ -235,14 +226,14 @@ export function SettingsTabbedContainer({
 
       {/* Tab Panes */}
       <div className="min-h-[400px]">
-        {isCurrentTabAdminOnly && !isAdmin ? (
+        {isCurrentTabAdminOnly && !isAnyAdmin ? (
           <Card className="text-center p-8 border-amber-500/30 bg-amber-500/5 space-y-3">
             <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 mx-auto">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-on-surface">Administrator Access Required</h2>
             <p className="text-xs text-secondary max-w-md mx-auto">
-              System-level AI model weights, PACS DICOM SCP routes, Clinic Node telemetry, and storage dialects are strictly restricted to Hospital Administrators.
+              System-level configuration and storage telemetry are strictly restricted to Administrators.
             </p>
             <div className="pt-2">
               <Button size="sm" onClick={() => handleSelectTab('profile')}>Return to Profile</Button>
@@ -261,7 +252,10 @@ export function SettingsTabbedContainer({
                 onProfileUpdated={handleProfileUpdated}
               />
             )}
-            {activeTab === 'hmis' && !isStudent && (
+            {activeTab === 'display' && <WorkstationDisplaySettings />}
+            {activeTab === 'storage' && (isAtlasAdmin || isRadSuiteAdmin) && <SystemStorageSettings />}
+            {activeTab === 'mcp' && (isAtlasAdmin || isRadSuiteAdmin) && <AdminMcpSettings isAdmin={isAnyAdmin} />}
+            {activeTab === 'hmis' && !isAtlasHost && !isStudent && (
               <HmisProfileSettings
                 initialHospitalId={currentUser?.hmisHospitalId}
                 initialUsername={currentUser?.hmisUsername}
@@ -271,15 +265,12 @@ export function SettingsTabbedContainer({
                 onProfileUpdated={handleProfileUpdated}
               />
             )}
-            {activeTab === 'google' && !isStudent && <GoogleSyncSettings />}
-            {activeTab === 'display' && <WorkstationDisplaySettings />}
-            {activeTab === 'ai' && !isStudent && <AiProviderCockpit />}
-            {activeTab === 'pacs' && !isStudent && <AdminPacsSettings initialServers={pacsServers} />}
-            {activeTab === 'clinic-node' && !isStudent && <AdminClinicNodeSettings />}
-            {activeTab === 'storage' && !isStudent && <SystemStorageSettings />}
-            {activeTab === 'mcp' && !isStudent && <AdminMcpSettings isAdmin={isAdmin} />}
-            {activeTab === 'plugins' && !isStudent && (
-              <PluginManagerSettings isAdmin={isAdmin} currentUserEmail={currentUser?.email} />
+            {activeTab === 'google' && !isAtlasHost && !isStudent && <GoogleSyncSettings />}
+            {activeTab === 'ai' && isRadSuiteAdmin && <AiProviderCockpit />}
+            {activeTab === 'pacs' && isRadSuiteAdmin && <AdminPacsSettings initialServers={pacsServers} />}
+            {activeTab === 'clinic-node' && isRadSuiteAdmin && <AdminClinicNodeSettings />}
+            {activeTab === 'plugins' && !isAtlasHost && (
+              <PluginManagerSettings isAdmin={isRadSuiteAdmin} currentUserEmail={currentUser?.email} />
             )}
           </>
         )}

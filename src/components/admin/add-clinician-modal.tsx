@@ -156,12 +156,19 @@ export function AddClinicianModal({ isOpen, onClose, onUserCreated }: AddClinici
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
-              <label className="font-semibold text-on-surface">Clinical Role</label>
+              <label className="font-semibold text-on-surface">Clinical / Academy Role</label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value)}
+                onChange={(e) => {
+                  const newRole = e.target.value;
+                  setRole(newRole);
+                  if (newRole === 'student') {
+                    setSelectedScreens(['dashboard', 'atlas', 'settings']);
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface text-xs focus:ring-1 focus:ring-primary"
               >
+                <option value="student">Medical Student / Anatomy Learner</option>
                 <option value="consultant">Consultant Radiologist</option>
                 <option value="pgr">Resident Radiologist (PGR)</option>
                 <option value="technologist">Imaging Technologist</option>

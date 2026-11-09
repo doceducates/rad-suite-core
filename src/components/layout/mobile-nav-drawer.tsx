@@ -35,10 +35,10 @@ export function MobileNavDrawer({
   const pathname = usePathname();
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
-  const isStudentOrAtlas =
-    userRole === 'student' ||
-    userRole?.toLowerCase().includes('student') ||
-    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const isAtlasAdmin = isAtlasHost && userRole === 'admin';
+  const isStudent = userRole === 'student' || (isAtlasHost && !isAtlasAdmin);
+  const isStudentOrAtlas = isStudent || isAtlasHost;
 
   // Close on Escape key
   useEffect(() => {
@@ -62,6 +62,12 @@ export function MobileNavDrawer({
   const studentGroups = [
     { label: 'Academy Hub', items: ['dashboard', 'atlas'] },
     { label: 'Preferences', items: ['settings'] },
+  ];
+
+  const atlasAdminGroups = [
+    { label: 'Academy Hub', items: ['dashboard', 'atlas'] },
+    { label: 'Administration', items: ['users', 'audit'] },
+    { label: 'Platform', items: ['settings'] },
   ];
 
   return (
@@ -114,7 +120,32 @@ export function MobileNavDrawer({
             </div>
           )}
 
-          {isStudentOrAtlas ? (
+          {isAtlasAdmin ? (
+            atlasAdminGroups.map((group) => {
+              const items = group.items
+                .map((id) => NAV_ITEMS.find((n) => n.id === id))
+                .filter((x): x is typeof NAV_ITEMS[0] => Boolean(x));
+              if (items.length === 0) return null;
+
+              return (
+                <div key={group.label} className="space-y-1">
+                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-secondary/70">
+                    {group.label}
+                  </div>
+                  <div className="space-y-0.5">
+                    {items.map((item) => {
+                      const active = isRouteActive(pathname, item.href);
+                      return (
+                        <div key={item.id} onClick={onClose}>
+                          <NavItemRow item={item} isActive={active} collapsed={false} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          ) : isStudent ? (
             studentGroups.map((group) => {
               const items = group.items
                 .map((id) => NAV_ITEMS.find((n) => n.id === id))

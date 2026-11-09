@@ -25,14 +25,7 @@ export function InviteCodesTab({ initialInvites }: InviteCodesTabProps) {
   const [recipientEmail, setRecipientEmail] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [sendEmail, setSendEmail] = useState(true);
-  const [selectedScreens, setSelectedScreens] = useState<string[]>([
-    'my_cases',
-    'worklist',
-    'workstation',
-    'studio',
-    'hmis',
-    'settings',
-  ]);
+  const [selectedScreens, setSelectedScreens] = useState<string[]>(['my_cases', 'worklist', 'workstation', 'studio', 'hmis', 'settings']);
   const [loading, setLoading] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -139,17 +132,9 @@ export function InviteCodesTab({ initialInvites }: InviteCodesTabProps) {
 
               return (
                 <tr key={inv.id} className="hover:bg-surface-container-high/50 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-primary text-sm">
-                    {inv.code}
-                  </td>
-                  <td className="py-3 px-4">
-                    <Badge variant="outline" className="capitalize font-mono text-[10px]">
-                      {inv.role}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-secondary">
-                    {inv.usesCount} / {inv.maxUses > 0 ? inv.maxUses : '∞'}
-                  </td>
+                  <td className="py-3 px-4 font-mono font-bold text-primary text-sm">{inv.code}</td>
+                  <td className="py-3 px-4"><Badge variant="outline" className="capitalize font-mono text-[10px]">{inv.role}</Badge></td>
+                  <td className="py-3 px-4 font-mono text-secondary">{inv.usesCount} / {inv.maxUses > 0 ? inv.maxUses : '∞'}</td>
                   <td className="py-3 px-4 text-secondary">
                     <div className="font-semibold text-on-surface">{inv.recipientName || 'Open Invite'}</div>
                     <div className="text-[11px] text-muted-foreground">{inv.recipientEmail || inv.recipientPhone || '—'}</div>
@@ -161,22 +146,12 @@ export function InviteCodesTab({ initialInvites }: InviteCodesTabProps) {
                   </td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCopyLink(inv.code)}
-                        className="h-7 text-xs gap-1"
-                      >
+                      <Button size="sm" variant="outline" onClick={() => handleCopyLink(inv.code)} className="h-7 text-xs gap-1">
                         {copiedCode === inv.code ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                         <span>Copy Link</span>
                       </Button>
                       {inv.isActive && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleRevoke(inv.id)}
-                          className="h-7 text-xs text-rose-500 hover:text-rose-600"
-                        >
+                        <Button size="sm" variant="ghost" onClick={() => handleRevoke(inv.id)} className="h-7 text-xs text-rose-500 hover:text-rose-600">
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
                       )}
@@ -208,9 +183,16 @@ export function InviteCodesTab({ initialInvites }: InviteCodesTabProps) {
                   <label className="font-semibold text-on-surface">Target Role</label>
                   <select
                     value={role}
-                    onChange={(e) => setRole(e.target.value)}
+                    onChange={(e) => {
+                      const newRole = e.target.value;
+                      setRole(newRole);
+                      if (newRole === 'student') {
+                        setSelectedScreens(['dashboard', 'atlas', 'settings']);
+                      }
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface"
                   >
+                    <option value="student">Medical Student / Anatomy Learner</option>
                     <option value="consultant">Consultant Radiologist</option>
                     <option value="pgr">Resident Radiologist (PGR)</option>
                     <option value="technologist">Technologist</option>
@@ -224,9 +206,9 @@ export function InviteCodesTab({ initialInvites }: InviteCodesTabProps) {
                     onChange={(e) => setMaxUses(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface"
                   >
-                    <option value={1}>1 Use (Single Clinician)</option>
-                    <option value={5}>5 Uses (Department Batch)</option>
-                    <option value={20}>20 Uses (Institutional Trial)</option>
+                    <option value={1}>1 Use (Single Account)</option>
+                    <option value={5}>5 Uses (Batch)</option>
+                    <option value={20}>20 Uses (Class / Trial)</option>
                   </select>
                 </div>
               </div>
