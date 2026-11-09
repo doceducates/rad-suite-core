@@ -1,6 +1,13 @@
 # Multi-Stage Production Dockerfile for Rad Suite Core (<80 lines)
-FROM node:20-alpine AS base
-RUN apk add --no-cache libc6-compat sqlite-libs python3 make g++
+FROM node:24-slim AS base
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libc6-dev \
+    libsqlite3-dev \
+    python3 \
+    make \
+    g++ \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # Dependencies stage
@@ -18,14 +25,14 @@ ENV NODE_ENV=production
 RUN npm run build
 
 # Runner stage
-FROM base AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4125
 ENV HOSTNAME="0.0.0.0"
 
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nextjs
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 nextjs
 
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next ./.next
@@ -34,7 +41,7 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/scripts ./scripts
 
 # Create mount points for persistent database and radatlas cache
-RUN mkdir -p /app/radatlas /app/db_backups && \
+RUN mkdir -p /app/radatlas /app/db_backups /app/plugins && \
     chown -R nextjs:nodejs /app
 
 USER nextjs
