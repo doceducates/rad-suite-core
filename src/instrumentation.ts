@@ -14,13 +14,21 @@ export async function register() {
     };
   }
 
-  // Start VPS hot case archiver daemon (runs background archival to Telegram S3)
+  // Start VPS background daemons: archiver & hot storage quota cleaner
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     try {
       const { startArchiverDaemon } = await import('@/services/hot-case-archiver.service');
       startArchiverDaemon(25);
     } catch (e) {
       console.warn('[INSTRUMENTATION_ARCHIVER_WARN]', e);
+    }
+
+    try {
+      const { startHotStoragePruneDaemon, enforceHotStorageQuota } = await import('@/services/hot-case-staging.service');
+      enforceHotStorageQuota().catch(() => {});
+      startHotStoragePruneDaemon(15);
+    } catch (e) {
+      console.warn('[INSTRUMENTATION_PRUNE_WARN]', e);
     }
   }
 }

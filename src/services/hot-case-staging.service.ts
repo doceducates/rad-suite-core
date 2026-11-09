@@ -33,22 +33,6 @@ function ensureDir(dirPath: string): void {
   if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 }
 
-export function formatDicomToday(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
-}
-
-export function formatDicomYesterday(): string {
-  const d = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
-}
-
 export function formatDicomDateDaysAgo(daysAgo: number): string {
   const d = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
   const y = d.getFullYear();
@@ -56,6 +40,9 @@ export function formatDicomDateDaysAgo(daysAgo: number): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}${m}${day}`;
 }
+
+export const formatDicomToday = (): string => formatDicomDateDaysAgo(0);
+export const formatDicomYesterday = (): string => formatDicomDateDaysAgo(1);
 
 export function isHotStagingEnabled(): boolean {
   if (process.env.DISABLE_HOT_STAGING === 'true') return false;
@@ -277,32 +264,63 @@ export async function enforceHotStorageQuota(
   const yesterdayDicom = formatDicomYesterday();
   const cutoffDateDicom = formatDicomDateDaysAgo(maxAgeDays);
 
-  // FIFO Pruning: ONLY prune studies that are 100% synced to S3 and NOT from today or yesterday
-  const candidates = await db
+  // 1. Fetch all candidate studies ordered FIFO by studyDate, then createdAt
+  const allStaged = await db
     .select()
     .from(hotStagedStudies)
-    .where(eq(hotStagedStudies.isSyncedToS3, true))
     .orderBy(asc(hotStagedStudies.studyDate), asc(hotStagedStudies.createdAt));
+
+  // Prioritize synced studies first, followed by unsynced older studies
+  const syncedCandidates = allStaged.filter((s) => s.isSyncedToS3);
+  const unsyncedCandidates = allStaged.filter((s) => !s.isSyncedToS3);
+  const candidates = [...syncedCandidates, ...unsyncedCandidates];
 
   let prunedCount = 0;
   for (const st of candidates) {
-    // Strictly protect recent cases (today and yesterday) so workstation viewer serves them at 0ms from VPS SSD
+    // Invariant: Strictly protect active cases (today and yesterday)
     if (st.studyDate === todayDicom || st.studyDate === yesterdayDicom) continue;
 
     const isOlderThanRetention = (st.studyDate || '') < cutoffDateDicom;
     const needsQuotaRelief = currentBytes > HIGH_WATERMARK_BYTES;
 
-    if (!isOlderThanRetention && !needsQuotaRelief) continue;
+    // Synced studies: prune if older than retention OR if quota relief needed
+    // Unsynced studies: prune if older than retention OR if emergency quota relief needed
+    const canPrune = st.isSyncedToS3
+      ? isOlderThanRetention || needsQuotaRelief
+      : isOlderThanRetention || currentBytes > maxBytes;
+
+    if (!canPrune) continue;
 
     const caseFolder = path.join(HOT_CASES_DIR, st.accessionNumber);
     if (fs.existsSync(caseFolder)) {
       try {
         await fs.promises.rm(caseFolder, { recursive: true, force: true });
-        currentBytes -= st.sizeBytes;
+        currentBytes -= (st.sizeBytes || 0);
         prunedCount++;
       } catch {}
     }
+
+    // Keep DB in sync: remove hot-staged record so no orphan rows remain
+    try {
+      await db.delete(hotStagedStudies).where(eq(hotStagedStudies.accessionNumber, st.accessionNumber));
+    } catch {}
   }
 
   return { prunedCount, remainingBytes: Math.max(0, currentBytes) };
+}
+
+let pruneDaemonTimer: NodeJS.Timeout | null = null;
+
+export function startHotStoragePruneDaemon(intervalMinutes = 15): void {
+  if (pruneDaemonTimer) return;
+  pruneDaemonTimer = setInterval(() => {
+    enforceHotStorageQuota().catch(() => {});
+  }, intervalMinutes * 60 * 1000);
+}
+
+export function stopHotStoragePruneDaemon(): void {
+  if (pruneDaemonTimer) {
+    clearInterval(pruneDaemonTimer);
+    pruneDaemonTimer = null;
+  }
 }

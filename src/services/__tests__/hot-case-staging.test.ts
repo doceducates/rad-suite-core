@@ -9,6 +9,7 @@ import {
   getHotSliceBuffer,
   getHotStudyManifest,
   calculateHotStorageBytes,
+  enforceHotStorageQuota,
   HOT_CASES_DIR,
 } from '../hot-case-staging.service';
 
@@ -121,5 +122,37 @@ describe('hot-case-staging.service', () => {
     const bytes = await calculateHotStorageBytes();
     expect(typeof bytes).toBe('number');
     expect(bytes).toBeGreaterThanOrEqual(0);
+  });
+
+  it('5. enforeHotStorageQuota prunes old cases beyond retention', async () => {
+    const oldAcc = `${testAcc}_OLD`;
+    try {
+      await saveStagedSlice(
+        {
+          accessionNumber: oldAcc,
+          patientName: 'OLD PATIENT',
+          studyDate: '20261001',
+          seriesNumber: '1',
+          sliceIndex: 0,
+          totalSlices: 1,
+        },
+        Buffer.from('OLD_DICOM_DATA')
+      );
+
+      const res = await enforceHotStorageQuota(10 * 1024 * 1024 * 1024, 3);
+      expect(res.prunedCount).toBeGreaterThanOrEqual(1);
+
+      const [row] = await db
+        .select()
+        .from(hotStagedStudies)
+        .where(eq(hotStagedStudies.accessionNumber, oldAcc));
+      expect(row).toBeUndefined();
+    } finally {
+      await db.delete(hotStagedStudies).where(eq(hotStagedStudies.accessionNumber, oldAcc));
+      const oldDir = path.join(HOT_CASES_DIR, oldAcc);
+      if (fs.existsSync(oldDir)) {
+        await fs.promises.rm(oldDir, { recursive: true, force: true });
+      }
+    }
   });
 });
