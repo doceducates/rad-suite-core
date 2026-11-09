@@ -28,6 +28,8 @@ radsuite-ai-settings.json
 config/unified-storage.json
 client_secret*.json
 *credentials*.json
+*-client.json
+atlas-client.json
 token.json
 
 # SQLite databases & journals
