@@ -8,6 +8,7 @@ import { inviteService } from './invite.service';
 import { logAudit } from './audit.service';
 import { getGoogleOAuthCredentials, exchangeGoogleAuthCode } from './google-auth.service';
 import { encryptSecret } from '@/lib/crypto';
+import { config } from '@/lib/config';
 import type { UserRole } from '@/types';
 
 export { renderOAuthCallbackHtml, renderOAuthErrorHtml } from './google-oauth-templates';
@@ -137,7 +138,7 @@ export async function handleGoogleOAuthLogin(params: {
     });
 
     const isWaitlisted = existingUser.status === 'waitlisted' || existingUser.status === 'pending_invite';
-    const targetUrl = isWaitlisted ? '/pending-access' : (statePayload.redirect || '/worklist');
+    const targetUrl = isWaitlisted ? '/pending-access' : (statePayload.redirect || (config.isAtlasMode || existingUser.role === 'student' ? '/dashboard' : '/worklist'));
 
     const authResult = {
       user: {
@@ -185,6 +186,11 @@ export async function handleGoogleOAuthLogin(params: {
         .set({ usesCount: (Number(val.invite.usesCount || 0) + 1) as any })
         .where(eq(inviteCodes.id, val.invite.id));
     }
+  } else if (config.isAtlasMode || statePayload.role === 'student') {
+    assignedRole = 'student';
+    assignedTitle = 'Medical Student / Anatomy Learner';
+    assignedStatus = 'active';
+    allowedScreens = JSON.stringify(['dashboard', 'atlas', 'settings']);
   } else {
     const existingCount = await db.select({ id: users.id }).from(users).limit(1);
     if (existingCount.length === 0 && (process.env.BOOTSTRAP_ADMIN === 'true' || process.env.NODE_ENV === 'test')) {
@@ -235,7 +241,7 @@ export async function handleGoogleOAuthLogin(params: {
     ipAddress: ip,
   });
 
-  const targetUrl = assignedStatus === 'waitlisted' ? '/pending-access' : (statePayload.redirect || '/worklist');
+  const targetUrl = assignedStatus === 'waitlisted' ? '/pending-access' : (statePayload.redirect || (config.isAtlasMode || assignedRole === 'student' ? '/dashboard' : '/worklist'));
 
   const authResult = {
     user: {

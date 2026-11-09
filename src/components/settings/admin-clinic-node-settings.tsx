@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Activity, Sliders, HardDrive, Wrench } from 'lucide-react';
+import { Activity, Sliders, HardDrive } from 'lucide-react';
 import { ClinicNodeSwitcherBar } from '@/components/clinic-node/clinic-node-switcher-bar';
 import { ClinicNodeOverviewTab } from '@/components/clinic-node/clinic-node-overview-tab';
 import { ClinicNodeConfigTab } from '@/components/clinic-node/clinic-node-config-tab';
@@ -12,10 +12,10 @@ import { Badge } from '@/components/ui/badge';
 import { notify } from '@/services/notification.service';
 import type { ClinicNodeTelemetry, ClinicActionType } from '@/services/clinic-node.service';
 
-type ClinicNodeTab = 'overview' | 'config' | 'studies' | 'tools';
+type ClinicNodeTab = 'studies' | 'config' | 'system';
 
 const INITIAL_TELEMETRY: ClinicNodeTelemetry = {
-  nodeId: 'clinic-pc-primary',
+  nodeId: 'node-desktop-1ldu8l1',
   online: false,
   orthancStatus: 'stopped',
   disk: { totalGb: 512, usedGb: 142, freeGb: 370, usedPercent: 28, maxStorageSizeGb: 100 },
@@ -32,8 +32,8 @@ const INITIAL_TELEMETRY: ClinicNodeTelemetry = {
 export function AdminClinicNodeSettings() {
   const [telemetry, setTelemetry] = useState<ClinicNodeTelemetry>(INITIAL_TELEMETRY);
   const [nodes, setNodes] = useState<ClinicNodeTelemetry[]>([]);
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('clinic-pc-primary');
-  const [activeTab, setActiveTab] = useState<ClinicNodeTab>('overview');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('node-desktop-1ldu8l1');
+  const [activeTab, setActiveTab] = useState<ClinicNodeTab>('studies');
   const [loading, setLoading] = useState(false);
 
   const fetchTelemetry = useCallback(async (nodeId?: string) => {
@@ -46,11 +46,18 @@ export function AdminClinicNodeSettings() {
         if (data.telemetry) setTelemetry(data.telemetry);
         if (Array.isArray(data.nodes) && data.nodes.length > 0) {
           setNodes(data.nodes);
-          if (!data.nodes.some((n: any) => n.nodeId === activeId)) {
-            const fallback = data.nodes.find((n: any) => n.online)?.nodeId || data.nodes[0]?.nodeId;
-            if (fallback && fallback !== activeId) {
-              setSelectedNodeId(fallback);
-              fetchTelemetry(fallback);
+          // Smart Auto-Selection: prefer populated or online nodes over empty placeholders
+          const currentValid = data.nodes.find((n: any) => n.nodeId === activeId);
+          if (!currentValid || (activeId === 'clinic-pc-primary' && data.nodes.some((n: any) => n.nodeId !== 'clinic-pc-primary'))) {
+            const bestNode =
+              data.nodes.find((n: any) => n.online) ||
+              data.nodes.find((n: any) => (n.localStudies?.length || 0) > 0 || (n.casesToday || 0) > 0) ||
+              data.nodes.find((n: any) => n.nodeId === 'node-desktop-1ldu8l1') ||
+              data.nodes[0];
+            if (bestNode && bestNode.nodeId !== activeId) {
+              setSelectedNodeId(bestNode.nodeId);
+              fetchTelemetry(bestNode.nodeId);
+              return;
             }
           }
         }
@@ -183,7 +190,7 @@ export function AdminClinicNodeSettings() {
   const localCount = (telemetry.localStudies || []).length;
 
   return (
-    <div className="space-y-5 text-xs font-sans">
+    <div className="space-y-4 text-xs font-sans">
       {/* Node Switcher & Provisioning Bar */}
       <ClinicNodeSwitcherBar
         nodes={nodes}
@@ -197,60 +204,19 @@ export function AdminClinicNodeSettings() {
         loading={loading}
       />
 
-      {/* 4-Tab Decluttered Navigation Bar */}
+      {/* 3-Tab Streamlined Navigation Bar */}
       <div className="flex items-center gap-2 border-b border-border/80 pb-2 overflow-x-auto">
         <button
           type="button"
-          onClick={() => setActiveTab('overview')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
-            activeTab === 'overview'
-              ? 'bg-primary text-primary-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-          }`}
-        >
-          <Activity className="w-3.5 h-3.5" />
-          <span>Live Monitor</span>
-          <span
-            className={`w-2 h-2 rounded-full ${
-              telemetry.online ? 'bg-emerald-400' : 'bg-rose-400'
-            }`}
-          />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('config')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
-            activeTab === 'config'
-              ? 'bg-primary text-primary-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-          }`}
-        >
-          <Sliders className="w-3.5 h-3.5" />
-          <span>Node Settings</span>
-          <Badge
-            variant="outline"
-            className={`text-[9px] px-1.5 py-0 font-mono ${
-              activeTab === 'config'
-                ? 'border-primary-foreground/40 text-primary-foreground'
-                : 'border-border text-muted-foreground'
-            }`}
-          >
-            Policies
-          </Badge>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('studies')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
             activeTab === 'studies'
               ? 'bg-primary text-primary-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
           <HardDrive className="w-3.5 h-3.5" />
-          <span>Patients &amp; Diagnostics</span>
+          <span>Patients &amp; Storage</span>
           {localCount > 0 && (
             <Badge
               variant="outline"
@@ -260,48 +226,46 @@ export function AdminClinicNodeSettings() {
                   : 'bg-primary/10 text-primary border-primary/20'
               }`}
             >
-              {localCount}
+              {localCount} Cases
             </Badge>
           )}
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('tools')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
-            activeTab === 'tools'
+          onClick={() => setActiveTab('config')}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'config'
               ? 'bg-primary text-primary-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
-          <Wrench className="w-3.5 h-3.5" />
-          <span>Diagnostic Tools</span>
+          <Sliders className="w-3.5 h-3.5" />
+          <span>Harvester &amp; S3 Policies</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('system')}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'system'
+              ? 'bg-primary text-primary-foreground shadow-xs'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Activity className="w-3.5 h-3.5" />
+          <span>System Health &amp; Hardware</span>
+          <span
+            className={`w-2 h-2 rounded-full ${
+              telemetry.online ? 'bg-emerald-400' : 'bg-rose-400'
+            }`}
+          />
         </button>
       </div>
 
       {/* Tab Panels */}
-      {activeTab === 'overview' && (
-        <ClinicNodeOverviewTab
-          telemetry={telemetry}
-          nodes={nodes}
-          selectedNodeId={selectedNodeId}
-          loading={loading}
-          onRefresh={() => fetchTelemetry(selectedNodeId)}
-          onAction={handleAction}
-        />
-      )}
-
-      {activeTab === 'config' && (
-        <ClinicNodeConfigTab
-          telemetry={telemetry}
-          selectedNodeId={selectedNodeId}
-          loading={loading}
-          onAction={handleAction}
-        />
-      )}
-
       {activeTab === 'studies' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <ClinicLivePatientQueryCard
             localStudies={telemetry.localStudies || []}
             onAction={handleAction}
@@ -320,13 +284,32 @@ export function AdminClinicNodeSettings() {
         </div>
       )}
 
-      {activeTab === 'tools' && (
-        <ClinicNodeToolsTab
+      {activeTab === 'config' && (
+        <ClinicNodeConfigTab
           telemetry={telemetry}
           selectedNodeId={selectedNodeId}
           loading={loading}
           onAction={handleAction}
         />
+      )}
+
+      {activeTab === 'system' && (
+        <div className="space-y-4">
+          <ClinicNodeOverviewTab
+            telemetry={telemetry}
+            nodes={nodes}
+            selectedNodeId={selectedNodeId}
+            loading={loading}
+            onRefresh={() => fetchTelemetry(selectedNodeId)}
+            onAction={handleAction}
+          />
+          <ClinicNodeToolsTab
+            telemetry={telemetry}
+            selectedNodeId={selectedNodeId}
+            loading={loading}
+            onAction={handleAction}
+          />
+        </div>
       )}
     </div>
   );

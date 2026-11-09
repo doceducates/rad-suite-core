@@ -68,7 +68,7 @@ export function AtlasLogo({
       {variant !== 'icon' && (
         <div className="flex items-center gap-2">
           <span className={cn('font-bold tracking-tight text-foreground font-sans', currentSize.text)}>
-            Voxen <span className="text-emerald-500 dark:text-emerald-400 font-black">Atlas</span>
+            DocEducates <span className="text-emerald-500 dark:text-emerald-400 font-black">Atlas</span>
           </span>
           {showBadge && (
             <span

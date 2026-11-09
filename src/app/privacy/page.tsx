@@ -1,11 +1,16 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { config } from '@/lib/config';
 import { LegalPageLayout, LegalSection } from '@/components/legal/legal-page-layout';
+import { AtlasPrivacyContent } from '@/components/legal/atlas-privacy-content';
 import { ShieldCheck, Lock, Key, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Rad Suite by SehatAI',
-  description: 'Privacy Policy and Google API Services User Data Policy compliance for Rad Suite diagnostic radiology workstation.',
+  title: 'Privacy Policy | DocEducates & Rad Suite',
+  description: 'Privacy Policy and Google API Services User Data Policy compliance for DocEducates Atlas and Rad Suite.',
 };
 
 const SECTIONS: LegalSection[] = [
@@ -20,7 +25,15 @@ const SECTIONS: LegalSection[] = [
   { id: 'contact', title: '9. Contact & Data Protection Officer' },
 ];
 
-export default function PrivacyPolicyPage() {
+export default async function PrivacyPolicyPage() {
+  const headerList = await headers();
+  const host = headerList.get('host') || '';
+  const isAtlas = host.toLowerCase().includes('atlas') || config.isAtlasMode;
+
+  if (isAtlas) {
+    return <AtlasPrivacyContent />;
+  }
+
   return (
     <LegalPageLayout
       title="Privacy Policy"

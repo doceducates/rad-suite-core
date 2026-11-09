@@ -218,7 +218,7 @@ export function HospitalPacsClientView({
           setCurrentPage(1);
         }}
         onOpenImportFolder={() => setIsFolderImportOpen(true)}
-        onOpenPacsServers={() => setIsPacsServersOpen(true)}
+        onOpenPacsServers={isAdmin ? () => setIsPacsServersOpen(true) : undefined}
         allowedSources={allowedSources}
         isAdmin={isAdmin}
         loading={loading}

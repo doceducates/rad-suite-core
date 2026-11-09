@@ -58,15 +58,15 @@ export function PacsServersModal({ isOpen, onClose, isAdmin = false }: PacsServe
       const res = await fetch('/api/pacs/ping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ host: srv.host, port: Number(srv.port) }),
+        body: JSON.stringify({ host: srv.host, port: Number(srv.port), serverId: srv.id }),
       });
       const data = await res.json();
-      if (data.success && data.online) {
+      if (data.success && (data.reachable || data.online)) {
         setPingStates((prev) => ({ ...prev, [srv.id]: 'online' }));
-        notify.success(`${srv.name} (${srv.host}:${srv.port}) is reachable!`);
+        notify.success(data.message || `${srv.name} (${srv.host}:${srv.port}) is reachable!`);
       } else {
         setPingStates((prev) => ({ ...prev, [srv.id]: 'offline' }));
-        notify.warning(`${srv.name} did not respond: ${data.message || 'Host unreachable'}`);
+        notify.warning(data.error || data.message || `${srv.name} did not respond: Host unreachable`);
       }
     } catch {
       setPingStates((prev) => ({ ...prev, [srv.id]: 'offline' }));
@@ -80,33 +80,21 @@ export function PacsServersModal({ isOpen, onClose, isAdmin = false }: PacsServe
       notify.warning('Please complete all required PACS server fields');
       return;
     }
-
     setSaving(true);
     try {
       const res = await fetch('/api/pacs/servers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
-          aeTitle: aeTitle.trim().toUpperCase(),
-          host: host.trim(),
-          port: parseInt(port.trim(), 10),
-          callingAeTitle: callingAeTitle.trim().toUpperCase() || 'RADSUITE',
-          retrieveProtocol,
-          description: description.trim(),
-          isDefault: false,
-          isActive: true,
+          name: name.trim(), aeTitle: aeTitle.trim().toUpperCase(), host: host.trim(),
+          port: parseInt(port.trim(), 10), callingAeTitle: callingAeTitle.trim().toUpperCase() || 'RADSUITE',
+          retrieveProtocol, description: description.trim(), isDefault: false, isActive: true,
         }),
       });
-
       const data = await res.json();
       if (data.success && data.server) {
         notify.success(`PACS server "${data.server.name}" added successfully`);
-        setName('');
-        setAeTitle('');
-        setHost('');
-        setPort('104');
-        setDescription('');
+        setName(''); setAeTitle(''); setHost(''); setPort('104'); setDescription('');
         setIsAdding(false);
         loadServers();
       } else {
@@ -120,7 +108,6 @@ export function PacsServersModal({ isOpen, onClose, isAdmin = false }: PacsServe
   };
 
   const handleDelete = async (id: string, srvName: string) => {
-    if (!window.confirm(`Are you sure you want to remove PACS server "${srvName}"?`)) return;
     try {
       const res = await fetch(`/api/pacs/servers?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       const data = await res.json();
@@ -267,6 +254,16 @@ export function PacsServersModal({ isOpen, onClose, isAdmin = false }: PacsServe
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-foreground text-xs">{srv.name}</span>
+                      {srv.id === 'pacs-clinic-edge' && (
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-primary/40 text-primary">
+                          Clinic Edge Node
+                        </Badge>
+                      )}
+                      {srv.id === 'pacs-default' && (
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-secondary/40 text-secondary">
+                          Hospital Central
+                        </Badge>
+                      )}
                       {isSystemDefault && (
                         <Badge variant="info" className="text-[10px] py-0 px-1.5">
                           Default Preset

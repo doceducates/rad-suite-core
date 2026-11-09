@@ -14,7 +14,7 @@ export function AtlasLandingFooter() {
           <div className="md:col-span-2 space-y-4">
             <AtlasLogo variant="full" size="md" href="/" />
             <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
-              Voxen Anatomy Academy by <span className="font-semibold text-foreground">DocEducates</span>.
+              DocEducates Anatomy Academy.
               A next-generation, high-performance cross-sectional anatomy and 3D learning platform
               built to empower medical students, surgical trainees, and radiology residents worldwide.
             </p>
@@ -93,7 +93,7 @@ export function AtlasLandingFooter() {
         {/* Bottom Disclaimer */}
         <div className="pt-8 border-t border-border/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
           <p>
-            &copy; {new Date().getFullYear()} DocEducates & Voxen Medical Imaging. All rights reserved.
+            &copy; {new Date().getFullYear()} DocEducates Academy. All rights reserved.
           </p>
           <div className="flex items-center gap-4 text-muted-foreground">
             <span>For Educational & Pedagogical Use</span>

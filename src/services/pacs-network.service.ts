@@ -6,7 +6,7 @@
 
 import net from 'net';
 
-export const ALLOWED_PACS_PORTS = new Set([104, 2762, 4242, 8040, 8042, 11112, 18042]);
+export const ALLOWED_PACS_PORTS = new Set([104, 2762, 4242, 8040, 8042, 11112, 11115, 18042]);
 
 export function isAllowedPacsHost(host: string): boolean {
   if (!host || typeof host !== 'string') return false;

@@ -6,6 +6,7 @@ import { users, sessions, inviteCodes } from '@/db/schema';
 import { encryptSecret, decryptSecret } from '@/lib/crypto';
 import type { User, UserRole } from '@/types';
 import { inviteService } from './invite.service';
+import { config } from '@/lib/config';
 import { SESSION_COOKIE_NAME, SESSION_TTL_MS, hashPassword, verifyPassword } from './auth-crypto';
 
 export { SESSION_COOKIE_NAME, SESSION_TTL_MS, hashPassword, verifyPassword };
@@ -296,6 +297,11 @@ export async function registerUser(input: RegisterUserInput): Promise<{ user: Us
     assignedTitle = input.title?.trim() || 'System Administrator';
     assignedStatus = 'active';
     allowedScreens = JSON.stringify(['*']);
+  } else if (config.isAtlasMode || input.role === 'student') {
+    assignedRole = 'student';
+    assignedTitle = input.title?.trim() || 'Medical Student / Anatomy Learner';
+    assignedStatus = 'active';
+    allowedScreens = JSON.stringify(['dashboard', 'atlas', 'settings']);
   } else {
     assignedRole = input.role === 'pgr' || input.role === 'resident' ? 'pgr' : 'consultant';
     assignedTitle = input.title?.trim() || (assignedRole === 'pgr' ? 'Resident Radiologist (PGR)' : 'Consultant Radiologist');

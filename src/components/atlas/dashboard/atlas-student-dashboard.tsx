@@ -64,7 +64,7 @@ export function AtlasStudentDashboard({
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Voxen Anatomy Academy &bull; Student Command Center</span>
+              <span>DocEducates Anatomy Academy &bull; Student Command Center</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-headline font-bold text-foreground">
               Welcome back, {userName}

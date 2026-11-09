@@ -1,11 +1,16 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { config } from '@/lib/config';
 import { LegalPageLayout, LegalSection } from '@/components/legal/legal-page-layout';
+import { AtlasTermsContent } from '@/components/legal/atlas-terms-content';
 import { ShieldAlert, AlertTriangle, FileCheck, CheckCircle } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
-  title: 'Terms of Service | Rad Suite by SehatAI',
-  description: 'Terms and Conditions governing the use of Rad Suite diagnostic radiology workstation and Google Drive clinical synchronization services.',
+  title: 'Terms of Service | DocEducates & Rad Suite',
+  description: 'Terms and Conditions governing the use of DocEducates Atlas and Rad Suite diagnostic workstation.',
 };
 
 const SECTIONS: LegalSection[] = [
@@ -21,7 +26,15 @@ const SECTIONS: LegalSection[] = [
   { id: 'contact', title: '10. Contact Information' },
 ];
 
-export default function TermsOfServicePage() {
+export default async function TermsOfServicePage() {
+  const headerList = await headers();
+  const host = headerList.get('host') || '';
+  const isAtlas = host.toLowerCase().includes('atlas') || config.isAtlasMode;
+
+  if (isAtlas) {
+    return <AtlasTermsContent />;
+  }
+
   return (
     <LegalPageLayout
       title="Terms of Service"

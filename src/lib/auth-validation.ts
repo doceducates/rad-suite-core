@@ -9,7 +9,7 @@ export const RegisterSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid institutional email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  role: z.enum(['consultant', 'pgr', 'admin', 'radiologist', 'resident', 'technologist']).optional(),
+  role: z.enum(['consultant', 'pgr', 'admin', 'radiologist', 'resident', 'technologist', 'student']).optional(),
   title: z.string().optional(),
   licenseNo: z.string().optional(),
   department: z.string().optional(),
@@ -28,7 +28,7 @@ export const PreRegisterSchema = z.object({
 });
 
 export const CreateInviteCodeSchema = z.object({
-  role: z.enum(['admin', 'consultant', 'pgr', 'radiologist', 'resident', 'technologist', 'service']).optional(),
+  role: z.enum(['admin', 'consultant', 'pgr', 'radiologist', 'resident', 'technologist', 'student', 'service']).optional(),
   allowedScreens: z.array(z.string()).optional(),
   maxUses: z.number().int().min(1).max(1000).optional(),
   expiresInDays: z.number().int().min(1).max(365).optional(),
@@ -44,7 +44,7 @@ export const RedeemInviteSchema = z.object({
 });
 
 export const UpdateUserRbacSchema = z.object({
-  role: z.enum(['admin', 'consultant', 'pgr', 'radiologist', 'resident', 'technologist', 'service']).optional(),
+  role: z.enum(['admin', 'consultant', 'pgr', 'radiologist', 'resident', 'technologist', 'student', 'service']).optional(),
   status: z.enum(['active', 'waitlisted', 'pending_invite', 'suspended']).optional(),
   allowedScreens: z.array(z.string()).optional(),
   allowedStorageSources: z.array(z.string()).optional(),
@@ -58,7 +58,7 @@ export const CreateUserSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid institutional email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  role: z.enum(['admin', 'consultant', 'pgr', 'radiologist', 'resident', 'technologist', 'service']).default('consultant'),
+  role: z.enum(['admin', 'consultant', 'pgr', 'radiologist', 'resident', 'technologist', 'student', 'service']).default('consultant'),
   status: z.enum(['active', 'waitlisted', 'pending_invite', 'suspended']).default('active'),
   allowedScreens: z.array(z.string()).optional(),
   allowedStorageSources: z.array(z.string()).optional(),

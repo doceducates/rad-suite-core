@@ -1,22 +1,41 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
+import { AtlasLoginView } from '@/components/auth/atlas-login-view';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { Eye, EyeOff, Lock, Mail, ArrowRight, ShieldAlert } from 'lucide-react';
+import { config } from '@/lib/config';
 
 export default function LoginPage() {
   const router = useRouter();
+  const [isAtlas, setIsAtlas] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.hostname.toLowerCase().includes('atlas') || config.isAtlasMode;
+    }
+    return config.isAtlasMode;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsAtlas(window.location.hostname.toLowerCase().includes('atlas') || config.isAtlasMode);
+    }
+  }, []);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  if (isAtlas) {
+    return <AtlasLoginView />;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

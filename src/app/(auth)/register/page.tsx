@@ -7,8 +7,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
+import { AtlasRegisterView } from '@/components/auth/atlas-register-view';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { Eye, EyeOff, Lock, Mail, User as UserIcon, Building2, Phone, ShieldCheck, Key, ShieldAlert } from 'lucide-react';
+import { config } from '@/lib/config';
 
 function RegisterForm() {
   const router = useRouter();
@@ -251,6 +253,23 @@ function RegisterForm() {
 }
 
 export default function RegisterPage() {
+  const [isAtlas, setIsAtlas] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.hostname.toLowerCase().includes('atlas') || config.isAtlasMode;
+    }
+    return config.isAtlasMode;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsAtlas(window.location.hostname.toLowerCase().includes('atlas') || config.isAtlasMode);
+    }
+  }, []);
+
+  if (isAtlas) {
+    return <AtlasRegisterView />;
+  }
+
   return (
     <AuthSplitLayout
       title="Request Early Access"
