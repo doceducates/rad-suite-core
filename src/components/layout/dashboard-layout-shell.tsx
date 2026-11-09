@@ -59,9 +59,9 @@ export function DashboardLayoutShell({ user, children }: DashboardLayoutShellPro
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <Navbar
           userName={user?.name}
-          userRole={user?.title || user?.role}
+          userRole={user?.role}
           userEmail={user?.email}
-          userStatus={user?.status || (user?.role === 'admin' ? 'Alpha Admin' : 'Workstation PRO')}
+          userStatus={user?.status || (user?.role === 'admin' ? 'Alpha Admin' : user?.role === 'student' ? 'Active Learner' : 'Workstation PRO')}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
         <main

@@ -38,6 +38,10 @@ export function UserProfileDropdown({
   const [showGuide, setShowGuide] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const isStudentOrAtlas =
+    userRole?.toLowerCase().includes('student') ||
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+
   // Close on outside click or Escape key
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -134,7 +138,7 @@ export function UserProfileDropdown({
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
                   <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                  <span>{userStatus || 'PRO Workstation'}</span>
+                  <span>{userStatus || (isStudentOrAtlas ? 'Academy Learner' : 'PRO Workstation')}</span>
                 </span>
               </div>
             </div>
@@ -145,10 +149,12 @@ export function UserProfileDropdown({
             <ProfileThemeControls onCloseMenu={() => setIsOpen(false)} />
           </div>
 
-          {/* 3. HMIS Gateway & Session Lock Controls */}
-          <div className="pt-2">
-            <ProfileHmisControls onCloseMenu={() => setIsOpen(false)} />
-          </div>
+          {/* 3. HMIS Gateway & Session Lock Controls (Clinical Workstation Only) */}
+          {!isStudentOrAtlas && (
+            <div className="pt-2">
+              <ProfileHmisControls onCloseMenu={() => setIsOpen(false)} />
+            </div>
+          )}
 
           {/* 4. Dashboard Settings & System Navigation */}
           <div className="pt-2 space-y-0.5">
@@ -161,7 +167,7 @@ export function UserProfileDropdown({
               className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-on-surface hover:bg-surface-container transition-colors cursor-pointer text-left"
             >
               <Settings className="w-3.5 h-3.5 text-secondary" />
-              <span>Workstation Settings</span>
+              <span>{isStudentOrAtlas ? 'Atlas Preferences' : 'Workstation Settings'}</span>
             </button>
 
             <button
@@ -192,7 +198,7 @@ export function UserProfileDropdown({
               className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-on-surface hover:bg-surface-container transition-colors cursor-pointer text-left"
             >
               <Info className="w-3.5 h-3.5 text-secondary" />
-              <span>About Rad Suite</span>
+              <span>{isStudentOrAtlas ? 'About DocEducates Atlas' : 'About Rad Suite'}</span>
             </button>
           </div>
 

@@ -33,6 +33,7 @@ export interface GoogleLoginState {
   mode?: 'web' | 'desktop' | 'popup';
   desktopAuthId?: string;
   inviteCode?: string;
+  role?: string;
   redirect?: string;
   userId?: string;
   timestamp: number;

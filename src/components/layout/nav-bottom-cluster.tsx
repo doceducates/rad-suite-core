@@ -20,6 +20,10 @@ export function NavBottomCluster({
 }: NavBottomClusterProps) {
   const { theme, setTheme } = useTheme();
 
+  const isStudentOrAtlas =
+    userRole?.toLowerCase().includes('student') ||
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+
   const toggleTheme = () => {
     setTheme(theme === 'dark' ? 'light' : 'dark');
   };
@@ -27,8 +31,8 @@ export function NavBottomCluster({
   if (collapsed) {
     return (
       <div className="p-2 border-t border-outline-variant/60 flex flex-col items-center gap-2">
-        {/* HMIS Quick Logout Icon Button */}
-        <HmisLogoutButton variant="icon" />
+        {/* HMIS Quick Logout Icon Button (Clinical Only) */}
+        {!isStudentOrAtlas && <HmisLogoutButton variant="icon" />}
 
         {/* Theme Toggle Button */}
         <div className="relative group">
@@ -62,8 +66,8 @@ export function NavBottomCluster({
 
   return (
     <div className="p-3 border-t border-outline-variant/60 space-y-2.5 bg-surface-container-lowest/50">
-      {/* HMIS Quick Session Release Button */}
-      <HmisLogoutButton variant="sidebar" />
+      {/* HMIS Quick Session Release Button (Clinical Only) */}
+      {!isStudentOrAtlas && <HmisLogoutButton variant="sidebar" />}
 
       <div className="flex items-center justify-between gap-2">
         {/* User Info */}
@@ -74,7 +78,9 @@ export function NavBottomCluster({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-semibold text-on-surface truncate">{userName}</div>
-            <div className="text-[10px] text-secondary truncate">{userRole} · Diagnostic Workstation</div>
+            <div className="text-[10px] text-secondary truncate">
+              {userRole} · {isStudentOrAtlas ? 'DocEducates Academy' : 'Diagnostic Workstation'}
+            </div>
           </div>
         </div>
 

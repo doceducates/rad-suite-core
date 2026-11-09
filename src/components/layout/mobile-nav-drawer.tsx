@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { X, User as UserIcon, FilePlus } from 'lucide-react';
 import { RadSuiteLogo } from '@/components/brand/radsuite-logo';
+import { AtlasLogo } from '@/components/brand/atlas-logo';
 import { cn } from '@/lib/utils';
 import { NAV_ITEMS, NAV_CATEGORIES, NavCategory, isRouteActive } from './nav-items';
 import { NavItemRow } from './nav-item-row';
@@ -34,6 +35,11 @@ export function MobileNavDrawer({
   const pathname = usePathname();
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
+  const isStudentOrAtlas =
+    userRole === 'student' ||
+    userRole?.toLowerCase().includes('student') ||
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -53,6 +59,11 @@ export function MobileNavDrawer({
 
   const categories: NavCategory[] = ['clinical', 'imaging', 'system'];
 
+  const studentGroups = [
+    { label: 'Academy Hub', items: ['dashboard', 'atlas'] },
+    { label: 'Preferences', items: ['settings'] },
+  ];
+
   return (
     <div className="fixed inset-0 z-50 md:hidden flex" role="dialog" aria-modal="true">
       {/* Backdrop */}
@@ -67,7 +78,11 @@ export function MobileNavDrawer({
         {/* Header with Brand & Close Button */}
         <div className="h-16 px-4 border-b border-outline-variant/60 flex items-center justify-between shrink-0">
           <div onClick={onClose} className="cursor-pointer">
-            <RadSuiteLogo variant="full" size="sm" href="/dashboard" />
+            {isStudentOrAtlas ? (
+              <AtlasLogo variant="full" size="sm" href="/dashboard" />
+            ) : (
+              <RadSuiteLogo variant="full" size="sm" href="/dashboard" />
+            )}
           </div>
 
           <button
@@ -82,78 +97,109 @@ export function MobileNavDrawer({
 
         {/* Scrollable Navigation List */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 min-h-0">
-          {/* Quick Manual Report Action Button */}
-          <div className="px-1">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                setIsManualModalOpen(true);
-              }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-primary text-on-primary font-semibold text-xs shadow-xs hover:bg-primary/90 transition-all cursor-pointer"
-            >
-              <FilePlus className="w-4 h-4" />
-              <span>New Manual Report</span>
-            </button>
-          </div>
+          {/* Quick Manual Report Action Button (Clinical Only) */}
+          {!isStudentOrAtlas && (
+            <div className="px-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  setIsManualModalOpen(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-primary text-on-primary font-semibold text-xs shadow-xs hover:bg-primary/90 transition-all cursor-pointer"
+              >
+                <FilePlus className="w-4 h-4" />
+                <span>New Manual Report</span>
+              </button>
+            </div>
+          )}
 
-          {categories.map((category) => {
-            const items = NAV_ITEMS.filter((item) => {
-              if (item.category !== category) return false;
-              if (item.roles && !item.roles.includes(userRole as any)) return false;
-              if (userRole !== 'admin') {
-                if (item.id === 'pacs') return true;
-                if (allowedScreens && !allowedScreens.includes('*') && !allowedScreens.includes(item.id)) {
-                  return false;
+          {isStudentOrAtlas ? (
+            studentGroups.map((group) => {
+              const items = group.items
+                .map((id) => NAV_ITEMS.find((n) => n.id === id))
+                .filter((x): x is typeof NAV_ITEMS[0] => Boolean(x));
+              if (items.length === 0) return null;
+
+              return (
+                <div key={group.label} className="space-y-1">
+                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-secondary/70">
+                    {group.label}
+                  </div>
+                  <div className="space-y-0.5">
+                    {items.map((item) => {
+                      const active = isRouteActive(pathname, item.href);
+                      return (
+                        <div key={item.id} onClick={onClose}>
+                          <NavItemRow item={item} isActive={active} collapsed={false} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            categories.map((category) => {
+              const items = NAV_ITEMS.filter((item) => {
+                if (item.category !== category) return false;
+                if (item.roles && !item.roles.includes(userRole as any)) return false;
+                if (userRole !== 'admin') {
+                  if (item.id === 'pacs') return true;
+                  if (allowedScreens && !allowedScreens.includes('*') && !allowedScreens.includes(item.id)) {
+                    return false;
+                  }
                 }
-              }
-              return true;
-            });
+                return true;
+              });
 
-            if (items.length === 0) return null;
+              if (items.length === 0) return null;
 
-            return (
-              <div key={category} className="space-y-1">
-                <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-secondary/70">
-                  {NAV_CATEGORIES[category]}
-                </div>
-                <div className="space-y-0.5">
-                  {items.map((item) => {
-                    const active = isRouteActive(pathname, item.href);
-                    return (
-                      <div key={item.id} onClick={onClose}>
-                        <NavItemRow item={item} isActive={active} collapsed={false} />
+              return (
+                <div key={category} className="space-y-1">
+                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-secondary/70">
+                    {NAV_CATEGORIES[category]}
+                  </div>
+                  <div className="space-y-0.5">
+                    {items.map((item) => {
+                      const active = isRouteActive(pathname, item.href);
+                      return (
+                        <div key={item.id} onClick={onClose}>
+                          <NavItemRow item={item} isActive={active} collapsed={false} />
+                        </div>
+                      );
+                    })}
+                    {category === 'system' && (
+                      <div onClick={onClose}>
+                        <PluginSlot
+                          slotId="navigation:sidebar"
+                          className="space-y-0.5"
+                          renderItem={(contribution) => (
+                            <PluginSidebarItem
+                              key={contribution.id}
+                              contribution={contribution}
+                              collapsed={false}
+                              pathname={pathname}
+                            />
+                          )}
+                        />
                       </div>
-                    );
-                  })}
-                  {category === 'system' && (
-                    <div onClick={onClose}>
-                      <PluginSlot
-                        slotId="navigation:sidebar"
-                        className="space-y-0.5"
-                        renderItem={(contribution) => (
-                          <PluginSidebarItem
-                            key={contribution.id}
-                            contribution={contribution}
-                            collapsed={false}
-                            pathname={pathname}
-                          />
-                        )}
-                      />
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
 
         {/* Bottom User Profile & Utility Cluster */}
         <div className="p-3 border-t border-outline-variant/60 bg-surface-container shrink-0 space-y-2">
-          {/* HMIS Quick Session Release Button */}
-          <div onClick={onClose}>
-            <HmisLogoutButton variant="sidebar" />
-          </div>
+          {/* HMIS Quick Session Release Button (Clinical Only) */}
+          {!isStudentOrAtlas && (
+            <div onClick={onClose}>
+              <HmisLogoutButton variant="sidebar" />
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-2 px-1">
             <ThemeToggle />
@@ -165,7 +211,9 @@ export function MobileNavDrawer({
             </div>
             <div className="truncate">
               <div className="text-xs font-semibold text-on-surface truncate leading-tight">{userName}</div>
-              <div className="text-[10px] text-secondary truncate leading-tight">{userTitle}</div>
+              <div className="text-[10px] text-secondary truncate leading-tight">
+                {userTitle || (isStudentOrAtlas ? 'Medical Student / Anatomy Learner' : userRole)}
+              </div>
             </div>
           </div>
         </div>

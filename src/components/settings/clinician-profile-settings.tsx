@@ -66,6 +66,17 @@ export function ClinicianProfileSettings({
     if (role !== undefined) setUserRole(role);
   }, [role]);
 
+  const isStudent = userRole === 'student';
+  const designationPresets = isStudent
+    ? [
+        'Medical Student',
+        'Anatomy Learner',
+        'Surgical Resident',
+        'Radiology Resident',
+        'Postgraduate Researcher',
+      ]
+    : DESIGNATION_PRESETS;
+
   const initials = name
     ? name
         .split(' ')
@@ -118,7 +129,8 @@ export function ClinicianProfileSettings({
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-primary" /> Clinician Profile & Verified Credentials
+            <ShieldCheck className="w-4 h-4 text-primary" />{' '}
+            {isStudent ? 'Student Profile & Academic Credentials' : 'Clinician Profile & Verified Credentials'}
           </CardTitle>
           <div className="flex items-center gap-2">
             <span
@@ -128,7 +140,7 @@ export function ClinicianProfileSettings({
               {initials}
             </span>
             <Badge variant="outline" className="font-mono text-[10px] uppercase">
-              Role: {userRole}
+              {isStudent ? 'Role: Student Learner' : `Role: ${userRole}`}
             </Badge>
           </div>
         </div>
@@ -136,7 +148,9 @@ export function ClinicianProfileSettings({
       <CardContent>
         <form onSubmit={handleSave} className="space-y-4">
           <p className="text-zinc-500 dark:text-zinc-400 text-[11px]">
-            Your clinician name and PMDC license appear on all finalized diagnostic radiology reports, PACS audits, and collaborative peer reviews.
+            {isStudent
+              ? 'Your student profile details are used for self-quiz progress tracking, study records, and academy certification.'
+              : 'Your clinician name and PMDC license appear on all finalized diagnostic radiology reports, PACS audits, and collaborative peer reviews.'}
           </p>
 
           {userRole === 'admin' && (
@@ -152,13 +166,13 @@ export function ClinicianProfileSettings({
             {/* Full Name */}
             <div className="space-y-1.5">
               <label className="font-medium text-zinc-800 dark:text-zinc-200 block text-[11px] flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-zinc-400" /> Full Clinician Name
+                <User className="w-3.5 h-3.5 text-zinc-400" /> {isStudent ? 'Full Name' : 'Full Clinician Name'}
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Dr. Jane Doe"
+                placeholder={isStudent ? 'e.g. Mudassir Ahmad' : 'e.g. Dr. Jane Doe'}
                 required
                 className="w-full px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs"
               />
@@ -167,13 +181,13 @@ export function ClinicianProfileSettings({
             {/* Medical License */}
             <div className="space-y-1.5">
               <label className="font-medium text-zinc-800 dark:text-zinc-200 block text-[11px] flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-zinc-400" /> PMDC / Medical Registration No
+                <Award className="w-3.5 h-3.5 text-zinc-400" /> {isStudent ? 'Student ID / Registration No' : 'PMDC / Medical Registration No'}
               </label>
               <input
                 type="text"
                 value={licenseNo}
                 onChange={(e) => setLicenseNo(e.target.value)}
-                placeholder="e.g. 12345-P"
+                placeholder={isStudent ? 'e.g. STD-2026-01' : 'e.g. 12345-P'}
                 className="w-full px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
               />
             </div>
@@ -181,19 +195,19 @@ export function ClinicianProfileSettings({
             {/* Designation / Title */}
             <div className="space-y-1.5 md:col-span-2">
               <label className="font-medium text-zinc-800 dark:text-zinc-200 block text-[11px] flex items-center gap-1.5">
-                <Stethoscope className="w-3.5 h-3.5 text-zinc-400" /> Clinical Designation & Role
+                <Stethoscope className="w-3.5 h-3.5 text-zinc-400" /> {isStudent ? 'Academic Level & Specialty' : 'Clinical Designation & Role'}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Resident Radiologist (PGR)"
+                placeholder={isStudent ? 'e.g. Medical Student / Anatomy Learner' : 'e.g. Resident Radiologist (PGR)'}
                 className="w-full px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs"
               />
               {/* Designation quick presets */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="text-[10px] text-zinc-400">Presets:</span>
-                {DESIGNATION_PRESETS.map((preset) => (
+                {designationPresets.map((preset) => (
                   <button
                     key={preset}
                     type="button"

@@ -62,7 +62,15 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleCollapse]);
 
+  const isAtlasHost = typeof window !== 'undefined' && window.location.hostname.includes('atlas');
+  const isStudent = userRole === 'student' || isAtlasHost;
+
   const categories: NavCategory[] = ['clinical', 'imaging', 'system'];
+
+  const studentGroups = [
+    { label: 'Academy Hub', items: ['dashboard', 'atlas'] },
+    { label: 'Preferences', items: ['settings'] },
+  ];
 
   return (
     <aside
@@ -78,7 +86,7 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       )}>
         {!collapsed ? (
           <>
-            {userRole === 'student' ? (
+            {isStudent ? (
               <AtlasLogo variant="full" size="sm" href="/dashboard" />
             ) : (
               <RadSuiteLogo variant="full" size="sm" href="/dashboard" />
@@ -107,7 +115,7 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
       </div>
 
       {/* Quick Manual Report Action Button (Clinical Users Only) */}
-      {userRole !== 'student' && (
+      {!isStudent && (
         <div className={cn('shrink-0 border-b border-outline-variant/60', collapsed ? 'p-2 flex justify-center' : 'px-3 py-2.5')}>
           <button
             type="button"
@@ -127,50 +135,77 @@ export function Sidebar({ userRole = 'radiologist', userName, userTitle, allowed
 
       {/* Categorized Navigation Body */}
       <nav className="flex-1 p-2 space-y-3 overflow-y-auto overflow-x-hidden min-h-0 scrollbar-none">
-        {categories.map((cat) => {
-          const items = NAV_ITEMS.filter((i) => i.category === cat)
-            .filter((i) => !i.roles || (userRole && i.roles.includes(userRole as any)))
-            .filter((i) => {
-              if (userRole === 'admin') return true;
-              if (i.id === 'pacs') return true; // Keep visible with disabled/restricted screen
-              if (!allowedScreens || allowedScreens.includes('*')) return true;
-              return allowedScreens.includes(i.id);
-            });
-          if (items.length === 0) return null;
+        {isStudent ? (
+          studentGroups.map((group) => {
+            const items = group.items
+              .map((id) => NAV_ITEMS.find((n) => n.id === id))
+              .filter((x): x is typeof NAV_ITEMS[0] => Boolean(x));
+            if (items.length === 0) return null;
 
-          return (
-            <div key={cat} className="space-y-0.5">
-              {!collapsed && (
-                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-secondary/70 font-mono">
-                  {NAV_CATEGORIES[cat]}
-                </div>
-              )}
-              {items.map((item) => (
-                <NavItemRow
-                  key={item.id}
-                  item={item}
-                  isActive={isRouteActive(pathname, item.href)}
-                  collapsed={collapsed}
-                />
-              ))}
+            return (
+              <div key={group.label} className="space-y-0.5">
+                {!collapsed && (
+                  <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-secondary/70 font-mono">
+                    {group.label}
+                  </div>
+                )}
+                {items.map((item) => (
+                  <NavItemRow
+                    key={item.id}
+                    item={item}
+                    isActive={isRouteActive(pathname, item.href)}
+                    collapsed={collapsed}
+                  />
+                ))}
+              </div>
+            );
+          })
+        ) : (
+          categories.map((cat) => {
+            const items = NAV_ITEMS.filter((i) => i.category === cat)
+              .filter((i) => !i.roles || (userRole && i.roles.includes(userRole as any)))
+              .filter((i) => {
+                if (userRole === 'admin') return true;
+                if (i.id === 'pacs') return true;
+                if (!allowedScreens || allowedScreens.includes('*')) return true;
+                return allowedScreens.includes(i.id);
+              });
+            if (items.length === 0) return null;
 
-              {cat === 'system' && (
-                <PluginSlot
-                  slotId="navigation:sidebar"
-                  className="space-y-0.5"
-                  renderItem={(contribution) => (
-                    <PluginSidebarItem
-                      key={contribution.id}
-                      contribution={contribution}
-                      collapsed={collapsed}
-                      pathname={pathname}
-                    />
-                  )}
-                />
-              )}
-            </div>
-          );
-        })}
+            return (
+              <div key={cat} className="space-y-0.5">
+                {!collapsed && (
+                  <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-secondary/70 font-mono">
+                    {NAV_CATEGORIES[cat]}
+                  </div>
+                )}
+                {items.map((item) => (
+                  <NavItemRow
+                    key={item.id}
+                    item={item}
+                    isActive={isRouteActive(pathname, item.href)}
+                    collapsed={collapsed}
+                  />
+                ))}
+
+                {cat === 'system' && (
+                  <PluginSlot
+                    slotId="navigation:sidebar"
+                    className="space-y-0.5"
+                    renderItem={(contribution) => (
+                      <PluginSidebarItem
+                        key={contribution.id}
+                        contribution={contribution}
+                        collapsed={collapsed}
+                        pathname={pathname}
+                      />
+                    )}
+                  />
+                )}
+              </div>
+            );
+          })
+        )}
       </nav>
 
       {/* Docked Power Bottom Cluster */}

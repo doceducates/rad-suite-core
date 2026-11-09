@@ -1,10 +1,12 @@
 'use client';
 
-// Layer 4: Workstation Main Navbar (<120 lines)
+// Layer 4: Workstation Main Navbar (<130 lines)
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, Search } from 'lucide-react';
 import { RadSuiteLogo } from '@/components/brand/radsuite-logo';
+import { AtlasLogo } from '@/components/brand/atlas-logo';
 import { DesktopHistoryControls } from '@/components/common/DesktopHistoryControls';
 import { AtlasNavbarControls } from './atlas-navbar-controls';
 import { HeaderUserCluster } from './header-user-cluster';
@@ -28,10 +30,15 @@ export function Navbar({
   const pathname = usePathname();
   const [isPacsSearchOpen, setIsPacsSearchOpen] = useState(false);
 
+  const isStudentOrAtlas =
+    userRole?.toLowerCase().includes('student') ||
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+
   const isAtlas = pathname === '/atlas' || pathname?.startsWith('/atlas');
 
-  // Global ⌘K / Ctrl+K listener for instant PACS & case search
+  // Global ⌘K / Ctrl+K listener for instant PACS & case search (Clinical Only)
   useEffect(() => {
+    if (isStudentOrAtlas) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) return;
@@ -42,7 +49,7 @@ export function Navbar({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isStudentOrAtlas]);
 
   return (
     <header className="h-14 border-b border-outline-variant/60 bg-surface/85 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between sticky top-0 z-30 transition-colors select-none shrink-0 gap-2">
@@ -59,7 +66,11 @@ export function Navbar({
 
         {/* Mobile-only brand logo mark when sidebar is hidden */}
         <div className="md:hidden">
-          <RadSuiteLogo variant="compact" size="sm" href="/dashboard" />
+          {isStudentOrAtlas ? (
+            <AtlasLogo variant="compact" size="sm" href="/dashboard" />
+          ) : (
+            <RadSuiteLogo variant="compact" size="sm" href="/dashboard" />
+          )}
         </div>
 
         {/* Desktop History & Viewport Navigation Controls */}
@@ -70,6 +81,22 @@ export function Navbar({
       <div className="flex-1 flex items-center justify-center px-1 sm:px-3 min-w-0">
         {isAtlas ? (
           <AtlasNavbarControls />
+        ) : isStudentOrAtlas ? (
+          <div className="w-full max-w-md mx-2 flex items-center justify-center">
+            <Link
+              href="/atlas"
+              className="w-full flex items-center bg-surface-container rounded-lg border border-outline-variant/50 px-3 py-1.5 text-on-surface-variant hover:border-primary hover:bg-surface-container-lowest transition-all cursor-pointer shadow-2xs group"
+              title="Search Anatomical Structures & Modules"
+            >
+              <Search className="w-3.5 h-3.5 text-primary mr-2 shrink-0 group-hover:scale-110 transition-transform" />
+              <span className="w-full font-body text-[12px] text-secondary/80 text-left truncate">
+                Search anatomy atlas structures...
+              </span>
+              <kbd className="font-mono text-[9px] bg-surface-container-high px-1.5 py-0.5 rounded text-secondary border border-outline-variant/50 font-semibold ml-1.5 shrink-0">
+                Atlas
+              </kbd>
+            </Link>
+          </div>
         ) : (
           <div className="w-full max-w-md mx-2 flex items-center justify-center">
             <button
@@ -96,9 +123,12 @@ export function Navbar({
         userRole={userRole}
         userEmail={userEmail}
         userStatus={userStatus}
+        showPlugins={!isStudentOrAtlas}
       />
 
-      <PacsSearchModal isOpen={isPacsSearchOpen} onOpenChange={setIsPacsSearchOpen} />
+      {!isStudentOrAtlas && (
+        <PacsSearchModal isOpen={isPacsSearchOpen} onOpenChange={setIsPacsSearchOpen} />
+      )}
     </header>
   );
 }

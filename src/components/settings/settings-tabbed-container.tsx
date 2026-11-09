@@ -73,60 +73,64 @@ export function SettingsTabbedContainer({
     router.replace(`/settings?tab=${tab}`, { scroll: false });
   };
 
-  const isAdmin = currentUser?.role === 'admin';
+  const isStudent =
+    currentUser?.role === 'student' ||
+    (typeof window !== 'undefined' && window.location.hostname.includes('atlas'));
+  const isAdmin = currentUser?.role === 'admin' && !isStudent;
 
-  // Allowed clinical tabs for non-admin clinicians
-  const allowedNonAdminTabs: SettingsTab[] = ['profile', 'hmis', 'google', 'display', 'plugins'];
+  const allowedTabs: SettingsTab[] = isStudent
+    ? ['profile', 'display']
+    : isAdmin
+    ? ['profile', 'hmis', 'google', 'display', 'ai', 'pacs', 'clinic-node', 'storage', 'plugins', 'mcp']
+    : ['profile', 'hmis', 'google', 'display', 'plugins'];
 
-  // Non-admins strictly redirected away from admin-only infrastructure tabs (pacs, clinic-node, storage, ai)
   useEffect(() => {
-    if (!isAdmin && !allowedNonAdminTabs.includes(activeTab)) {
+    if (!allowedTabs.includes(activeTab)) {
       setActiveTab('profile');
       router.replace('/settings?tab=profile', { scroll: false });
     }
-  }, [isAdmin, activeTab, router]);
+  }, [allowedTabs, activeTab, router]);
 
-  const clinicalTabs: { id: SettingsTab; label: string; icon: any; badge?: string }[] = isAdmin
+  const clinicalTabs = isStudent
     ? [
-        { id: 'profile', label: 'Clinician Profile', icon: ShieldCheck },
-        { id: 'hmis', label: 'Punjab HMIS Portal', icon: Building2 },
-        { id: 'google', label: 'Google Docs & Drive', icon: FileText },
-        { id: 'display', label: 'Workstation Display', icon: Palette },
-        { id: 'ai', label: 'AI Diagnostic Engines', icon: Cpu, badge: 'Admin' },
+        { id: 'profile' as const, label: 'Student Profile', icon: User },
+        { id: 'display' as const, label: 'Display & 3D Themes', icon: Palette },
+      ]
+    : isAdmin
+    ? [
+        { id: 'profile' as const, label: 'Clinician Profile', icon: ShieldCheck },
+        { id: 'hmis' as const, label: 'Punjab HMIS Portal', icon: Building2 },
+        { id: 'google' as const, label: 'Google Docs & Drive', icon: FileText },
+        { id: 'display' as const, label: 'Workstation Display', icon: Palette },
+        { id: 'ai' as const, label: 'AI Diagnostic Engines', icon: Cpu, badge: 'Admin' },
       ]
     : [
-        { id: 'profile', label: 'Clinician Profile', icon: ShieldCheck },
-        { id: 'hmis', label: 'Punjab HMIS Portal', icon: Building2 },
-        { id: 'google', label: 'Google Docs & Drive', icon: FileText },
-        { id: 'display', label: 'Workstation Display', icon: Palette },
-        { id: 'plugins', label: 'Plugins & Add-ons', icon: Blocks },
+        { id: 'profile' as const, label: 'Clinician Profile', icon: ShieldCheck },
+        { id: 'hmis' as const, label: 'Punjab HMIS Portal', icon: Building2 },
+        { id: 'google' as const, label: 'Google Docs & Drive', icon: FileText },
+        { id: 'display' as const, label: 'Workstation Display', icon: Palette },
+        { id: 'plugins' as const, label: 'Plugins & Add-ons', icon: Blocks },
       ];
 
-  const adminTabs: { id: SettingsTab; label: string; icon: any; badge?: string }[] = isAdmin
+  const adminTabs = isAdmin
     ? [
-        { id: 'mcp', label: 'AI Agents & MCP', icon: Bot, badge: 'Admin' },
-        { id: 'pacs', label: 'PACS & DICOM Routing', icon: Server, badge: 'Admin' },
-        { id: 'clinic-node', label: 'Clinic PC Node', icon: HardDrive, badge: 'Admin' },
-        { id: 'storage', label: 'Storage & Architecture', icon: Database, badge: 'Admin' },
-        { id: 'plugins', label: 'Plugins & Modules', icon: Blocks, badge: 'Admin' },
+        { id: 'mcp' as const, label: 'AI Agents & MCP', icon: Bot, badge: 'Admin' },
+        { id: 'pacs' as const, label: 'PACS & DICOM Routing', icon: Server, badge: 'Admin' },
+        { id: 'clinic-node' as const, label: 'Clinic PC Node', icon: HardDrive, badge: 'Admin' },
+        { id: 'storage' as const, label: 'Storage & Architecture', icon: Database, badge: 'Admin' },
+        { id: 'plugins' as const, label: 'Plugins & Modules', icon: Blocks, badge: 'Admin' },
       ]
     : [];
 
   const initials = currentUser?.name
-    ? currentUser.name
-        .split(' ')
-        .map((p) => p[0])
-        .filter(Boolean)
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
+    ? currentUser.name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
     : 'DR';
 
   const isCurrentTabAdminOnly = ['pacs', 'clinic-node', 'storage', 'mcp'].includes(activeTab);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto text-xs font-sans">
-      {/* Clinician Workstation Header Summary */}
+      {/* Header Summary Card */}
       <Card className="bg-surface-container-low border-outline-variant/60">
         <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -139,48 +143,46 @@ export function SettingsTabbedContainer({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-base font-bold text-on-surface font-headline leading-tight">
-                  {currentUser?.name || 'Lead Radiologist'}
+                  {currentUser?.name || (isStudent ? 'Student Learner' : 'Lead Radiologist')}
                 </h1>
                 <Badge
                   variant="outline"
                   className={cn(
                     'font-mono text-[10px] uppercase font-semibold',
-                    isAdmin
+                    isStudent
+                      ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                      : isAdmin
                       ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10'
                       : 'border-primary/40 text-primary bg-primary/10'
                   )}
                 >
-                  {isAdmin ? 'System Administrator' : currentUser?.role || 'Radiologist'}
+                  {isStudent ? 'Medical Student' : isAdmin ? 'System Administrator' : currentUser?.role || 'Radiologist'}
                 </Badge>
               </div>
               <p className="text-[11px] text-secondary mt-0.5">
-                {currentUser?.title || 'Resident Radiologist'} • {currentUser?.department || 'Radiology'} • License:{' '}
-                <span className="font-mono text-primary">{currentUser?.licenseNo || 'REG-00001'}</span>
+                {currentUser?.title || (isStudent ? 'Anatomy Learner' : 'Resident Radiologist')} • {currentUser?.department || (isStudent ? 'Medical Sciences' : 'Radiology')} • {isStudent ? 'Student ID' : 'License'}:{' '}
+                <span className="font-mono text-primary">{currentUser?.licenseNo || (isStudent ? 'STD-2026-01' : 'REG-00001')}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-center">
-            <span className="text-[11px] px-2.5 py-1 rounded-lg border border-outline-variant/60 bg-surface-container font-mono text-secondary">
-              Station ID: #{currentUser?.hmisHospitalId || '0'}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSelectTab('hmis')}
-              className="gap-1 text-xs"
-            >
-              <span>Bridge Status</span>
-              <ExternalLink className="w-3 h-3 text-secondary" />
-            </Button>
-          </div>
+          {!isStudent && (
+            <div className="flex items-center gap-2 self-start sm:self-center">
+              <span className="text-[11px] px-2.5 py-1 rounded-lg border border-outline-variant/60 bg-surface-container font-mono text-secondary">
+                Station ID: #{currentUser?.hmisHospitalId || '0'}
+              </span>
+              <Button variant="outline" size="sm" onClick={() => handleSelectTab('hmis')} className="gap-1 text-xs">
+                <span>Bridge Status</span>
+                <ExternalLink className="w-3 h-3 text-secondary" />
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Segmented Responsive Tab Bar */}
+      {/* Tab Navigation */}
       <div className="flex flex-col gap-2 border-b border-outline-variant/60 pb-2">
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
-          {/* Clinical Workstation Group */}
           <div className="flex items-center gap-1 shrink-0">
             {clinicalTabs.map((tab) => {
               const Icon = tab.icon;
@@ -192,9 +194,7 @@ export function SettingsTabbedContainer({
                   onClick={() => handleSelectTab(tab.id)}
                   className={cn(
                     'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap',
-                    isActive
-                      ? 'bg-primary text-white shadow-xs font-semibold'
-                      : 'text-secondary hover:text-on-surface hover:bg-surface-container'
+                    isActive ? 'bg-primary text-white shadow-xs font-semibold' : 'text-secondary hover:text-on-surface hover:bg-surface-container'
                   )}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -204,49 +204,37 @@ export function SettingsTabbedContainer({
             })}
           </div>
 
-          {/* Divider */}
-          <div className="h-4 w-px bg-outline-variant/60 mx-1 shrink-0" />
-
-          {/* Administrative Control Group */}
-          <div className="flex items-center gap-1 shrink-0">
-            {adminTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.id)}
-                  className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap',
-                    isActive
-                      ? 'bg-amber-600 dark:bg-amber-500 text-white shadow-xs font-semibold'
-                      : 'text-secondary hover:text-on-surface hover:bg-surface-container',
-                    !isAdmin && 'opacity-60'
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                  <span
-                    className={cn(
-                      'text-[9px] font-mono px-1 py-0.2 rounded border',
-                      isActive
-                        ? 'border-white/40 bg-white/20 text-white'
-                        : 'border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10'
-                    )}
-                  >
-                    Admin
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {adminTabs.length > 0 && (
+            <>
+              <div className="h-4 w-px bg-outline-variant/60 mx-1 shrink-0" />
+              <div className="flex items-center gap-1 shrink-0">
+                {adminTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleSelectTab(tab.id)}
+                      className={cn(
+                        'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap',
+                        isActive ? 'bg-amber-600 dark:bg-amber-500 text-white shadow-xs font-semibold' : 'text-secondary hover:text-on-surface hover:bg-surface-container'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                      <span className="text-[9px] font-mono px-1 py-0.2 rounded border border-amber-500/30 text-amber-500 bg-amber-500/10">Admin</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       {/* Tab Panes */}
       <div className="min-h-[400px]">
-        {/* Guard for non-admin on admin tabs */}
         {isCurrentTabAdminOnly && !isAdmin ? (
           <Card className="text-center p-8 border-amber-500/30 bg-amber-500/5 space-y-3">
             <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 mx-auto">
@@ -254,12 +242,10 @@ export function SettingsTabbedContainer({
             </div>
             <h2 className="text-base font-bold text-on-surface">Administrator Access Required</h2>
             <p className="text-xs text-secondary max-w-md mx-auto">
-              System-level AI model weights, PACS DICOM SCP routes, Clinic Node telemetry, and storage dialects are strictly restricted to Hospital System Administrators.
+              System-level AI model weights, PACS DICOM SCP routes, Clinic Node telemetry, and storage dialects are strictly restricted to Hospital Administrators.
             </p>
             <div className="pt-2">
-              <Button size="sm" onClick={() => handleSelectTab('profile')}>
-                Return to Clinician Profile
-              </Button>
+              <Button size="sm" onClick={() => handleSelectTab('profile')}>Return to Profile</Button>
             </div>
           </Card>
         ) : (
@@ -275,8 +261,7 @@ export function SettingsTabbedContainer({
                 onProfileUpdated={handleProfileUpdated}
               />
             )}
-
-            {activeTab === 'hmis' && (
+            {activeTab === 'hmis' && !isStudent && (
               <HmisProfileSettings
                 initialHospitalId={currentUser?.hmisHospitalId}
                 initialUsername={currentUser?.hmisUsername}
@@ -286,26 +271,15 @@ export function SettingsTabbedContainer({
                 onProfileUpdated={handleProfileUpdated}
               />
             )}
-
-            {activeTab === 'google' && <GoogleSyncSettings />}
-
+            {activeTab === 'google' && !isStudent && <GoogleSyncSettings />}
             {activeTab === 'display' && <WorkstationDisplaySettings />}
-
-            {activeTab === 'ai' && <AiProviderCockpit />}
-
-            {activeTab === 'pacs' && <AdminPacsSettings initialServers={pacsServers} />}
-
-            {activeTab === 'clinic-node' && <AdminClinicNodeSettings />}
-
-            {activeTab === 'storage' && <SystemStorageSettings />}
-
-            {activeTab === 'mcp' && <AdminMcpSettings isAdmin={isAdmin} />}
-
-            {activeTab === 'plugins' && (
-              <PluginManagerSettings
-                isAdmin={isAdmin}
-                currentUserEmail={currentUser?.email}
-              />
+            {activeTab === 'ai' && !isStudent && <AiProviderCockpit />}
+            {activeTab === 'pacs' && !isStudent && <AdminPacsSettings initialServers={pacsServers} />}
+            {activeTab === 'clinic-node' && !isStudent && <AdminClinicNodeSettings />}
+            {activeTab === 'storage' && !isStudent && <SystemStorageSettings />}
+            {activeTab === 'mcp' && !isStudent && <AdminMcpSettings isAdmin={isAdmin} />}
+            {activeTab === 'plugins' && !isStudent && (
+              <PluginManagerSettings isAdmin={isAdmin} currentUserEmail={currentUser?.email} />
             )}
           </>
         )}
