@@ -12,8 +12,7 @@ const {
   resolveDiscreteModality = (m) => (m && m !== 'ALL' && m !== '*' ? m : 'MR'), detectStudyModality = (dm, d, p, fb) => fb || 'MR',
   mergeStudyLists = (lists) => [].concat(...lists), resolveDatesForScope = () => [formatDicomToday()],
   normalizeClinicalDescription = (desc, s, p, b, mod = 'MR') => desc || `${mod} Study`, matchesSyncRules = () => true,
-  orthancHttp = () => Promise.reject(new Error('orthancHttp unavailable')),
-  queryPacsStudies, queryPacsStudiesWithRetry, retrievePacsStudy, countLocalSlicesForAccession, searchPacsOnDemand,
+  orthancHttp = () => Promise.reject(new Error('orthancHttp unavailable')), queryPacsStudies, queryPacsStudiesWithRetry, retrievePacsStudy, countLocalSlicesForAccession, searchPacsOnDemand,
 } = safeRequire('./pacs-query-helpers');
 
 function fetchOrthancBuffer(endpointPath, port = 18042, timeoutMs = 60000) {
@@ -28,22 +27,33 @@ function fetchOrthancBuffer(endpointPath, port = 18042, timeoutMs = 60000) {
   });
 }
 
+async function waitForLocalSlices(accession, expInstances, port, onProgress = null) {
+  let finalLocal = await countLocalSlicesForAccession(accession, port);
+  let cur = finalLocal?.sliceCount || 0, last = cur, stable = 0;
+  for (let w = 0; w < 30; w++) {
+    if (expInstances > 0 && cur >= expInstances) break;
+    await new Promise((r) => setTimeout(r, 2000));
+    finalLocal = await countLocalSlicesForAccession(accession, port);
+    cur = finalLocal?.sliceCount || 0;
+    if (cur > last) { last = cur; stable = 0; if (onProgress) onProgress(cur); }
+    else if (cur > 0 && cur === last && ++stable >= 4) break;
+  }
+  return { finalLocal, sliceCount: cur || expInstances || 0 };
+}
+
 async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => false) {
   if (config.isPrimaryHarvester === false) {
     return { totalFound: 0, newFound: 0, matched: 0, retrieved: 0, skipped: 0, message: 'Secondary node: PACS harvesting disabled' };
   }
   const port = config.orthancHttpPort || 18042, inv = getInventory(), uq = getUploadQueue();
-  const schedMods = config.harvestSchedule?.modalities && config.harvestSchedule.modalities.length > 0 ? config.harvestSchedule.modalities : null;
+  const schedMods = config.harvestSchedule?.modalities?.length ? config.harvestSchedule.modalities : null;
   const rawMods = (Array.isArray(options.modalities) && options.modalities.length > 0) ? options.modalities : (options.modality ? [options.modality] : (schedMods || config.syncRules?.allowedModalities || ['MR']));
-  const modalities = Array.from(new Set(rawMods.map((m) => resolveDiscreteModality(m))));
-  const targetMods = modalities.map((m) => (m === 'MRI' ? 'MR' : m.toUpperCase()));
-  const scope = options.scope || config.harvestSchedule?.scope || 'last_2_days';
-  const dates = resolveDatesForScope(scope, options.date, options.dates);
+  const modalities = Array.from(new Set(rawMods.map((m) => resolveDiscreteModality(m)))), targetMods = modalities.map((m) => (m === 'MRI' ? 'MR' : m.toUpperCase()));
+  const scope = options.scope || config.harvestSchedule?.scope || 'last_2_days', dates = resolveDatesForScope(scope, options.date, options.dates);
   const schedKws = (config.harvestSchedule?.keywords?.length ? config.harvestSchedule.keywords : config.syncRules?.descriptionKeywords) || [];
   const harvestKws = schedKws.map((k) => k.toLowerCase().trim()).filter(Boolean);
   const bypassKeywords = options.bypassKeywords !== undefined ? Boolean(options.bypassKeywords) : Boolean(config.harvestSchedule?.bypassKeywords);
-  const results = { totalFound: 0, newFound: 0, matched: 0, retrieved: 0, skipped: 0, datesQueried: dates, modalitiesQueried: modalities, details: [] };
-  const allDiscovered = [], toDownload = [];
+  const results = { totalFound: 0, newFound: 0, matched: 0, retrieved: 0, skipped: 0, datesQueried: dates, modalitiesQueried: modalities, details: [] }, allDiscovered = [], toDownload = [];
 
   for (const dateStr of dates) {
     for (const modality of modalities) {
@@ -59,8 +69,9 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
           const desc = (st.studyDescription || '').toLowerCase().trim();
           if (desc.length > 0 && !harvestKws.some((kw) => desc.includes(kw))) { results.skipped++; continue; }
         }
-        const alreadyInSandbox = inv?.isAlreadyPresent ? inv.isAlreadyPresent(st.accession || st.studyUid, st.modality) : false;
-        if (alreadyInSandbox || isAlreadySyncedFn(st.accession || st.studyUid, st.modality)) {
+        const pacsSlices = Number(st.numInstances || 0);
+        const alreadyInSandbox = inv?.isAlreadyPresent ? inv.isAlreadyPresent(st.accession || st.studyUid, st.modality, pacsSlices) : false;
+        if (alreadyInSandbox || isAlreadySyncedFn(st.accession || st.studyUid, st.modality, pacsSlices)) {
           results.skipped++;
           results.details.push({ accession: st.accession, modality: st.modality, status: 'already_present_skipped' });
           continue;
@@ -77,17 +88,12 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
     }
   }
 
-  const curHour = new Date().getHours();
-  const isDaytime = curHour >= 8 && curHour < 17;
+  const curHour = new Date().getHours(), isDaytime = curHour >= 8 && curHour < 17;
   const dynKws = (schedKws || config.syncRules?.descriptionKeywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
   const getPrio = (st) => {
-    const desc = (st.studyDescription || '').toLowerCase();
-    const isMatch = dynKws.some((kw) => desc.includes(kw));
-    const sl = Number(st.numInstances || 0);
-    if (isDaytime && sl > 400) return -100; // Defer massive >400-slice studies during daytime
-    return isMatch ? 1000 : 100; // Dynamic keyword match gets top priority
+    const isMatch = dynKws.some((kw) => (st.studyDescription || '').toLowerCase().includes(kw));
+    return (isDaytime && Number(st.numInstances || 0) > 400) ? -100 : (isMatch ? 1000 : 100);
   };
-
   const myPart = Number(config.peerCooperation?.partition ?? ((config.nodeId || '').includes('1ldu8l1') || (config.nodeId || '').includes('secondary') ? 1 : 0));
   const getB = (st) => { const d = String(st.accession || st.studyUid || '').replace(/\D/g, ''); return d ? Number(d.slice(-1)) % 2 : 0; };
   const todayDicom = formatDicomToday(), yesterdayDicom = formatDicomYesterday();
@@ -133,16 +139,13 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
         await fetchSingleAccession(st.accession, port, true, { date: st.studyDate });
       }
       if (pollTimer) clearInterval(pollTimer);
-      let finalLocal = await countLocalSlicesForAccession(st.accession, port);
-      if (finalLocal && st.numInstances > 0 && finalLocal.sliceCount < st.numInstances) {
-        await new Promise((r) => setTimeout(r, 2000));
-        try { await retrievePacsStudy(st.queryId, st.answerIndex, port); } catch {}
-        finalLocal = await countLocalSlicesForAccession(st.accession, port);
-      }
-      const finalSlices = finalLocal?.sliceCount || st.numInstances || 0;
+      const expInstances = Number(st.numInstances || 0);
+      const { finalLocal, sliceCount: finalSlices } = await waitForLocalSlices(st.accession, expInstances, port, (c) => {
+        if (inv?.updatePacsDownloadProgress) inv.updatePacsDownloadProgress(st.accession, c, expInstances, st.modality);
+      });
       if (inv?.markInSandbox) inv.markInSandbox(st.accession, { ...st, sliceCount: finalSlices, orthancStudyId: finalLocal?.orthancStudyId });
       if (uq?.enqueueStudy && matchesSyncRules({ modality: st.modality, studyDescription: st.studyDescription }, config.syncRules)) {
-        uq.enqueueStudy({ ...st, totalSlices: st.numInstances || finalSlices });
+        uq.enqueueStudy({ ...st, totalSlices: expInstances || finalSlices });
       }
       if (typeof options.onStudyDownloaded === 'function') { try { options.onStudyDownloaded(st.accession); } catch {} }
       results.retrieved++;
@@ -182,8 +185,8 @@ async function fetchSingleAccession(accession, port = 18042, force = false, opti
 
   if (inv?.startPacsDownload) inv.startPacsDownload(target);
   await retrievePacsStudy(queryId, target.answerIndex, port);
-  const finalLocal = await countLocalSlicesForAccession(target.accession || accession, port);
-  const finalSlices = finalLocal?.sliceCount || target.numInstances || 0;
+  const expInstances = Number(target.numInstances || 0);
+  const { finalLocal, sliceCount: finalSlices } = await waitForLocalSlices(target.accession || accession, expInstances, port);
   if (inv?.markInSandbox) inv.markInSandbox(target.accession || accession, { ...target, sliceCount: finalSlices, orthancStudyId: finalLocal?.orthancStudyId });
   const uq = getUploadQueue();
   if (uq?.enqueueStudy && matchesSyncRules({ modality: target.modality, studyDescription: target.studyDescription }, cfg.syncRules)) {
@@ -214,13 +217,9 @@ async function syncLocalOrthancStudies(handleInstanceUploadFn, isAlreadySyncedFn
     const tags = st.MainDicomTags || {}, pTags = st.PatientMainDicomTags || {};
     const acc = (tags.AccessionNumber || 'NO_ACC').trim().toUpperCase(), studyUid = tags.StudyInstanceUID || st.ID;
     if (filterAccession && acc !== filterAccession.trim().toUpperCase()) continue;
-    if (!filterAccession && isAlreadySyncedFn(acc)) continue;
 
-    // Prioritize today and yesterday: background auto-poll skips older historical cases
     const stDate = tags.StudyDate || '';
-    const isRecent = activeCfg.syncRules?.todayOnly
-      ? stDate === todayDicom
-      : (stDate === todayDicom || stDate === yesterdayDicom);
+    const isRecent = activeCfg.syncRules?.todayOnly ? stDate === todayDicom : (stDate === todayDicom || stDate === yesterdayDicom);
     if (!filterAccession && !isRecent) continue;
 
     const seriesList = [];
@@ -238,8 +237,8 @@ async function syncLocalOrthancStudies(handleInstanceUploadFn, isAlreadySyncedFn
           try {
             const fTags = await orthancHttp('GET', `/instances/${instances[0]}/tags?simplify`, null, port);
             if (fTags.PatientAge) detectedAge = String(fTags.PatientAge).replace(/^0*(\d+).*$/, '$1');
-            if (!detectedSex && fTags.PatientSex) detectedSex = fTags.PatientSex;
-            if (!detectedDob && fTags.PatientBirthDate) detectedDob = fTags.PatientBirthDate;
+            detectedSex = detectedSex || fTags.PatientSex || '';
+            detectedDob = detectedDob || fTags.PatientBirthDate || '';
           } catch {}
         }
         seriesList.push({ sId, sTags, mod, instances, seriesTime: sTags.SeriesTime || '' });
@@ -248,6 +247,7 @@ async function syncLocalOrthancStudies(handleInstanceUploadFn, isAlreadySyncedFn
 
     const firstSeriesTags = seriesList[0]?.sTags || {};
     const normDesc = normalizeClinicalDescription(tags.StudyDescription, firstSeriesTags.SeriesDescription, firstSeriesTags.ProtocolName, firstSeriesTags.BodyPartExamined, primaryMod, pTags.PatientName);
+    if (!filterAccession && isAlreadySyncedFn(acc, primaryMod, totalStudyInstances)) continue;
     if (!filterAccession && uq?.isClaimedByPeer && uq.isClaimedByPeer(acc, primaryMod)) continue;
     const invData = inv?.loadInventory ? inv.loadInventory() : null;
     const invKey = inv?.findStudyKey ? inv.findStudyKey(invData, acc, primaryMod) : `${acc}_${primaryMod}`;

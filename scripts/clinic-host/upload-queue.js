@@ -80,7 +80,10 @@ function recordSyncedStudy(st) {
     status: 'synced',
   };
   if (existingIdx >= 0) {
-    list[existingIdx] = { ...list[existingIdx], ...entry };
+    const prev = list[existingIdx];
+    entry.sliceCount = Math.max(Number(prev.sliceCount || 0), Number(entry.sliceCount || 0));
+    entry.totalSlices = Math.max(Number(prev.totalSlices || 0), Number(entry.totalSlices || entry.sliceCount || 0));
+    list[existingIdx] = { ...prev, ...entry };
   } else {
     list.unshift(entry);
     if (list.length > 500) list.pop();
@@ -103,6 +106,7 @@ function isAlreadySynced(accessionOrUid, modality = null, minSlices = 0) {
     const currentSlices = Number(s.sliceCount || 0);
     const expected = Number(s.totalSlices || s.totalPacsSlices || minSlices || 0);
     if (expected > 0 && currentSlices < expected) return false;
+    if (minSlices > 0 && currentSlices < minSlices) return false;
     if (currentSlices < effectiveMin) return false;
     return true;
   });

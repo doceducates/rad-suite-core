@@ -305,12 +305,14 @@ function markFailed(accession, errorMsg, modality = 'MR') {
   }
 }
 
-function isAlreadyPresent(accessionOrUid, modality = 'MR') {
+function isAlreadyPresent(accessionOrUid, modality = 'MR', minExpectedSlices = 0) {
   if (!accessionOrUid) return false;
-  const st = loadInventory().studies[findStudyKey(loadInventory(), accessionOrUid, modality)];
+  const inv = loadInventory();
+  const st = inv.studies[findStudyKey(inv, accessionOrUid, modality)];
   if (!st) return false;
   const count = st.sandboxSlices || st.sliceCount || 0;
-  if ((st.totalPacsSlices || 0) > 0 && count > 0 && count < st.totalPacsSlices) return false;
+  const exp = Math.max(Number(st.totalPacsSlices || 0), Number(minExpectedSlices || 0));
+  if (exp > 0 && count > 0 && count < exp) return false;
   return st.state === 'synced' || st.state === 'uploading' || st.state === 'in_sandbox';
 }
 
