@@ -1,0 +1,45 @@
+{
+  "id": "clinic-edge",
+  "name": "Hospital Core PACS Harvester & Clinic Gateway Node",
+  "version": "1.0.0",
+  "description": "Silent Windows Session 0 DIMSE C-GET Orthanc harvester, reverse-command dispatcher, and two-tier LAN pre-caching.",
+  "author": "Edge Telemetry Infrastructure",
+  "slots": [
+    {
+      "slotId": "navigation:sidebar",
+      "id": "clinic-edge-sidebar",
+      "title": "Clinic Edge Node",
+      "icon": "Radio",
+      "order": 40,
+      "actionUrl": "/clinic-node",
+      "roles": ["admin"]
+    },
+    {
+      "slotId": "pacs:source",
+      "id": "hospital-dimse-source",
+      "title": "Hospital PACS (C-GET)",
+      "icon": "HardDrive",
+      "order": 1,
+      "actionUrl": "/pacs"
+    },
+    {
+      "slotId": "settings:tab",
+      "id": "clinic-node-settings",
+      "title": "Clinic Node Diagnostics",
+      "icon": "Cpu",
+      "order": 50,
+      "actionUrl": "/settings?tab=clinic-node"
+    }
+  ],
+  "backendPort": 8040,
+  "permissions": [
+    "network",
+    "filesystem",
+    "pacs"
+  ],
+  "enabled": true,
+  "authorized": true,
+  "installedAt": "2026-10-25T12:18:22.823Z",
+  "authorizedBy": "mudassir@radsuite.pk",
+  "authorizedAt": "2026-10-25T12:18:22.823Z"
+}

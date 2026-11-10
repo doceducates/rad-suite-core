@@ -92,6 +92,26 @@ scripts/clinic-host/*.exe
 scripts/clinic-host/data/
 plugins/*
 !plugins/.gitkeep
+!plugins/clinic-edge/
+!plugins/anatomy-atlas/
+!plugins/hmis-gateway/
+!plugins/clinical-ai/
+plugins/clinic-edge/*
+!plugins/clinic-edge/manifest.json
+!plugins/clinic-edge/package.json
+!plugins/clinic-edge/README.md
+plugins/anatomy-atlas/*
+!plugins/anatomy-atlas/manifest.json
+!plugins/anatomy-atlas/package.json
+!plugins/anatomy-atlas/README.md
+plugins/hmis-gateway/*
+!plugins/hmis-gateway/manifest.json
+!plugins/hmis-gateway/package.json
+!plugins/hmis-gateway/README.md
+plugins/clinical-ai/*
+!plugins/clinical-ai/manifest.json
+!plugins/clinical-ai/package.json
+!plugins/clinical-ai/README.md
 test-plugins-sandbox/
 
 # Builds and Tauri artifacts

@@ -1,0 +1,33 @@
+{
+  "id": "anatomy-atlas",
+  "name": "3D Human Anatomy Atlas & Vitrea MPR Slicing Engine",
+  "version": "2.0.0",
+  "description": "Full interactive 3D human body atlas with 11 anatomical systems, real-time Vitrea-style MPR slicing synchronized with DICOM studies, 2,919 anatomical structures, and clinical annotations.",
+  "author": "Rad Suite Scientific Team & Antigravity",
+  "enabled": true,
+  "authorized": true,
+  "slots": [
+    {
+      "slotId": "navigation:sidebar",
+      "id": "nav-anatomy-atlas",
+      "title": "3D Anatomy Atlas",
+      "icon": "BookOpen",
+      "actionUrl": "/atlas",
+      "order": 40
+    },
+    {
+      "slotId": "workstation:tab",
+      "id": "tab-atlas-companion",
+      "title": "3D Atlas Reference",
+      "componentName": "Atlas3DCompanionTab",
+      "order": 60
+    }
+  ],
+  "capabilities": {
+    "directxAcceleration": true,
+    "webgpu": true,
+    "syncWithDicomMpr": true,
+    "totalStructures": 2919,
+    "systemsCount": 11
+  }
+}

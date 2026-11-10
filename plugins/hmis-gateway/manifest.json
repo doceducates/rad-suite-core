@@ -1,0 +1,35 @@
+{
+  "id": "hmis-gateway",
+  "name": "Punjab HMIS Portal Automation Bridge",
+  "version": "1.0.0",
+  "description": "Bi-directional synchronization, draft vault, and Livewire automation bridge for Punjab Government Hospital HMIS.",
+  "author": "Health Department Integration Team",
+  "slots": [
+    {
+      "slotId": "workstation:tab",
+      "id": "hmis-worklist-tab",
+      "title": "Government Hospital Worklist",
+      "icon": "FileCheck",
+      "order": 30,
+      "actionUrl": "/worklist?filter=hmis"
+    },
+    {
+      "slotId": "navigation:sidebar",
+      "id": "hmis-sidebar-link",
+      "title": "HMIS Bridge",
+      "icon": "Send",
+      "order": 45,
+      "actionUrl": "/hmis"
+    }
+  ],
+  "backendPort": 3788,
+  "permissions": [
+    "network",
+    "hmis"
+  ],
+  "enabled": true,
+  "authorized": true,
+  "installedAt": "2026-10-25T12:18:16.201Z",
+  "authorizedBy": "mudassir@radsuite.pk",
+  "authorizedAt": "2026-10-25T12:18:16.201Z"
+}

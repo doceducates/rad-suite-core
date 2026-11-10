@@ -1,0 +1,7 @@
+{
+  "name": "plugin-anatomy-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cross-Sectional Anatomy Atlas & Self-Quiz Plugin for Rad Suite",
+  "main": "index.js"
+}
