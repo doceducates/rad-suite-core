@@ -249,7 +249,7 @@ export class PluginManagerService {
       for (const slot of p.manifest.slots) {
         if (slot.slotId === slotId) {
           if (slot.roles && slot.roles.length > 0) {
-            if (!userRole || (userRole !== 'admin' && !slot.roles.includes(userRole))) {
+            if (!userRole || (userRole !== 'admin' && userRole !== 'service' && !slot.roles.includes(userRole))) {
               continue;
             }
           }
