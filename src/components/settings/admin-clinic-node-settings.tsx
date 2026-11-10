@@ -7,6 +7,7 @@ import { ClinicNodeConfigTab } from '@/components/clinic-node/clinic-node-config
 import { ClinicNodeToolsTab } from '@/components/clinic-node/clinic-node-tools-tab';
 import { ClinicUnifiedPatientTable } from '@/components/clinic-node/clinic-unified-patient-table';
 import { notify } from '@/services/notification.service';
+import { clinicTaskTracker } from '@/services/clinic-task-tracker.service';
 import type { ClinicNodeTelemetry, ClinicActionType } from '@/services/clinic-node.service';
 
 const INITIAL_TELEMETRY: ClinicNodeTelemetry = {
@@ -35,10 +36,14 @@ export function AdminClinicNodeSettings() {
     setLoading(true);
     try {
       const activeId = nodeId || selectedNodeId;
+      clinicTaskTracker.setActiveNodeId(activeId);
       const res = await fetch(`/api/clinic-node?nodeId=${encodeURIComponent(activeId)}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.telemetry) setTelemetry(data.telemetry);
+        if (data.telemetry) {
+          setTelemetry(data.telemetry);
+          clinicTaskTracker.syncWithTelemetry(data.telemetry);
+        }
         if (Array.isArray(data.nodes) && data.nodes.length > 0) {
           setNodes(data.nodes);
           // Smart Auto-Selection: prefer populated or online nodes over empty placeholders
@@ -72,6 +77,20 @@ export function AdminClinicNodeSettings() {
 
   const handleAction = async (action: ClinicActionType, payload?: any) => {
     try {
+      if (action === 'save-all-settings') {
+        await clinicTaskTracker.trackSettingsSave(selectedNodeId, payload, async (act, p) => {
+          const res = await fetch('/api/clinic-node', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nodeId: selectedNodeId, action: act, payload: p }),
+          });
+          const data = await res.json();
+          if (!data.success) throw new Error(data.error || 'Failed executing action');
+          return data;
+        });
+        await fetchTelemetry();
+        return;
+      }
       const res = await fetch('/api/clinic-node', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

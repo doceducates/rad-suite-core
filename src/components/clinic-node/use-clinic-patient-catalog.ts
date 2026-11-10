@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { notify } from '@/services/notification.service';
+import { clinicTaskTracker } from '@/services/clinic-task-tracker.service';
 import type { LocalResidentStudy, ClinicActionType } from '@/services/clinic-node.service';
 import type { UnifiedPatientStudy } from './clinic-patient-row';
 import { buildUnifiedCatalog, matchesStudyDate } from './clinic-catalog-builder';
@@ -39,6 +40,16 @@ export function useClinicPatientCatalog({
 
   // Selection State
   const [selectedAccessions, setSelectedAccessions] = useState<Set<string>>(new Set());
+  const [trackedVersion, setTrackedVersion] = useState(0);
+
+  useEffect(() => {
+    return clinicTaskTracker.subscribe(() => setTrackedVersion((v) => v + 1));
+  }, []);
+
+  const isStudyUploading = useCallback((acc: string) => {
+    if (uploadingAcc === acc || isBatchProcessing) return true;
+    return clinicTaskTracker.getTrackedUploads().some((t) => t.accession === acc && (t.status === 'saving' || t.status === 'pending'));
+  }, [uploadingAcc, isBatchProcessing, trackedVersion]);
 
   // 1. Build Master Unified Catalog combining Sandbox + Synced + Queried PACS
   const allMergedStudies = useMemo(() => {
@@ -149,26 +160,15 @@ export function useClinicPatientCatalog({
 
   const handlePullStudy = async (studyOrAcc: UnifiedPatientStudy | string, mod = 'MR') => {
     const acc = typeof studyOrAcc === 'string' ? studyOrAcc.trim() : studyOrAcc.accessionNumber;
+    const patientName = typeof studyOrAcc === 'string' ? acc : (studyOrAcc.patientName || acc);
     const studyMod = typeof studyOrAcc === 'string' ? mod : (studyOrAcc.modality || mod);
     if (!acc) return;
 
     setPullingAcc(acc);
     try {
-      const res = await fetch('/api/pacs/hospital-query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accession: acc, modality: studyMod }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        notify.success(`C-GET pull triggered on Clinic PC for ${acc}.`);
-        setPullAccInput('');
-        if (onRefreshNode) onRefreshNode();
-      } else {
-        throw new Error(data.error || 'Failed pulling study from PACS');
-      }
-    } catch (err: any) {
-      notify.error(err.message || 'Error pulling study from PACS');
+      await clinicTaskTracker.enqueuePull([{ accession: acc, patientName, modality: studyMod }]);
+      setPullAccInput('');
+      if (onRefreshNode) onRefreshNode();
     } finally {
       setPullingAcc(null);
     }
@@ -177,20 +177,10 @@ export function useClinicPatientCatalog({
   const handleUploadStudy = async (study: UnifiedPatientStudy) => {
     setUploadingAcc(study.accessionNumber);
     try {
-      const res = await fetch('/api/pacs/bulk-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessions: [study.accessionNumber] }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        notify.success(`Study ${study.accessionNumber} queued for S3 upload.`);
-        if (onRefreshNode) onRefreshNode();
-      } else {
-        throw new Error(data.error || 'Failed queueing S3 upload');
-      }
-    } catch (err: any) {
-      notify.error(err.message || 'Error queueing S3 upload');
+      await clinicTaskTracker.enqueueUpload([
+        { accession: study.accessionNumber, patientName: study.patientName, modality: study.modality }
+      ]);
+      if (onRefreshNode) onRefreshNode();
     } finally {
       setUploadingAcc(null);
     }
@@ -211,22 +201,15 @@ export function useClinicPatientCatalog({
   };
 
   const handleBatchUpload = async () => {
-    const targets = Array.from(selectedAccessions);
+    const targets = allMergedStudies.filter((s) => selectedAccessions.has(s.accessionNumber));
+    if (targets.length === 0) return;
     setIsBatchProcessing(true);
     try {
-      const res = await fetch('/api/pacs/bulk-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessions: targets }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        notify.success(`Queued ${targets.length} studies for S3 upload.`);
-        setSelectedAccessions(new Set());
-        if (onRefreshNode) onRefreshNode();
-      }
-    } catch {
-      notify.error('Failed batch S3 upload');
+      await clinicTaskTracker.enqueueUpload(
+        targets.map((s) => ({ accession: s.accessionNumber, patientName: s.patientName, modality: s.modality }))
+      );
+      setSelectedAccessions(new Set());
+      if (onRefreshNode) onRefreshNode();
     } finally {
       setIsBatchProcessing(false);
     }
@@ -251,13 +234,15 @@ export function useClinicPatientCatalog({
   };
 
   const handleBatchPull = async () => {
-    const targets = Array.from(selectedAccessions);
+    const targets = allMergedStudies.filter((s) => selectedAccessions.has(s.accessionNumber));
+    if (targets.length === 0) return;
     setIsBatchProcessing(true);
     try {
-      for (const acc of targets) {
-        await handlePullStudy(acc);
-      }
+      await clinicTaskTracker.enqueuePull(
+        targets.map((s) => ({ accession: s.accessionNumber, patientName: s.patientName, modality: s.modality }))
+      );
       setSelectedAccessions(new Set());
+      if (onRefreshNode) onRefreshNode();
     } finally {
       setIsBatchProcessing(false);
     }
@@ -300,6 +285,7 @@ export function useClinicPatientCatalog({
     uploadingAcc,
     purgingAcc,
     isBatchProcessing,
+    isStudyUploading,
     handleToggleSelect,
     handleToggleSelectAll,
     handleQueryScanner,

@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { NotificationHost } from '@/components/ui/notification-host';
 import { HmisBatchResultsHost } from '@/components/hmis/hmis-batch-results-modal';
 import { DesktopClientHost } from '@/components/desktop/DesktopClientHost';
+import { ClinicBackgroundHost } from '@/components/clinic-node/clinic-background-host';
 import { config } from '@/lib/config';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -72,6 +73,7 @@ export default function RootLayout({
           <NotificationHost />
           <HmisBatchResultsHost />
           <DesktopClientHost />
+          <ClinicBackgroundHost />
         </ThemeProvider>
       </body>
     </html>

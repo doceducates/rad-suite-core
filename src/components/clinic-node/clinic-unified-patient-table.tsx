@@ -53,6 +53,7 @@ export function ClinicUnifiedPatientTable({
     uploadingAcc,
     purgingAcc,
     isBatchProcessing,
+    isStudyUploading,
     handleToggleSelect,
     handleToggleSelectAll,
     handleQueryScanner,
@@ -179,7 +180,7 @@ export function ClinicUnifiedPatientTable({
                     isSelected={selectedAccessions.has(st.accessionNumber)}
                     onToggleSelect={handleToggleSelect}
                     isPulling={pullingAcc === st.accessionNumber}
-                    isUploading={uploadingAcc === st.accessionNumber}
+                    isUploading={isStudyUploading(st.accessionNumber)}
                     isPurging={purgingAcc === st.accessionNumber}
                     onPull={handlePullStudy}
                     onUpload={handleUploadStudy}
