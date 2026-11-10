@@ -3,14 +3,25 @@
 import React from 'react';
 import { Search, UploadCloud, DownloadCloud, Radio, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DateRangeDropdown, type DateRangePreset } from '@/components/ui/date-range-dropdown';
+
+const CLINIC_DATE_PRESETS: DateRangePreset[] = [
+  { id: 'all', label: 'All Dates', shortLabel: 'All Dates' },
+  { id: 'today', label: "Today's Scans", shortLabel: 'Today' },
+  { id: 'yesterday', label: "Yesterday's Scans", shortLabel: 'Yesterday' },
+  { id: '48h', label: 'Last 48 Hours', shortLabel: '48h' },
+  { id: '7d', label: 'Past 7 Days', shortLabel: '7d' },
+];
 
 interface ClinicPatientFiltersProps {
   search: string;
   setSearch: (val: string) => void;
   modality: string;
   setModality: (val: string) => void;
-  datePreset: 'today' | 'yesterday' | '48h' | '7d' | 'all';
-  setDatePreset: (val: 'today' | 'yesterday' | '48h' | '7d' | 'all') => void;
+  datePreset: string;
+  customFrom?: string;
+  customTo?: string;
+  onDateChange: (preset: string, customFrom?: string, customTo?: string) => void;
   stageFilter: 'all' | 'sandbox' | 's3' | 'pacs';
   setStageFilter: (val: 'all' | 'sandbox' | 's3' | 'pacs') => void;
   pullAccInput: string;
@@ -31,7 +42,9 @@ export function ClinicPatientFilters({
   modality,
   setModality,
   datePreset,
-  setDatePreset,
+  customFrom,
+  customTo,
+  onDateChange,
   stageFilter,
   setStageFilter,
   pullAccInput,
@@ -103,18 +116,15 @@ export function ClinicPatientFilters({
           ))}
         </div>
 
-        {/* Date Preset Dropdown */}
-        <select
+        {/* Smart Date Range Dropdown with Responsive Modal Calendar */}
+        <DateRangeDropdown
           value={datePreset}
-          onChange={(e) => setDatePreset(e.target.value as any)}
-          className="px-2.5 py-1 rounded-xl border border-border bg-background text-foreground text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer h-8"
-        >
-          <option value="all">All Dates</option>
-          <option value="today">Today's Scans</option>
-          <option value="yesterday">Yesterday's Scans</option>
-          <option value="48h">Last 48 Hours</option>
-          <option value="7d">Last 7 Days</option>
-        </select>
+          onChange={onDateChange}
+          customFrom={customFrom}
+          customTo={customTo}
+          presets={CLINIC_DATE_PRESETS}
+          className="shrink-0"
+        />
 
         {/* Storage Stage Dropdown */}
         <select

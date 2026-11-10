@@ -87,7 +87,7 @@ export function ClinicNodeHeader({
           </button>
 
           {dropdownOpen && (
-            <div className="absolute left-0 top-full mt-1.5 z-40 w-72 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg p-1.5 space-y-1">
+            <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-border bg-surface-container-highest/98 dark:bg-surface-container-highest border-outline-variant/80 shadow-2xl backdrop-blur-xl p-1.5 space-y-1 text-on-surface">
               <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground border-b border-border/60">
                 Registered Clinic Nodes ({allNodes.length})
               </div>
@@ -98,8 +98,8 @@ export function ClinicNodeHeader({
                     key={n.nodeId}
                     className={`flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-colors ${
                       n.nodeId === selectedNodeId
-                        ? 'bg-primary/10 text-primary font-semibold'
-                        : 'hover:bg-muted/50 cursor-pointer text-foreground'
+                        ? 'bg-primary/15 text-primary font-semibold'
+                        : 'hover:bg-surface-container-high/80 cursor-pointer text-foreground'
                     }`}
                   >
                     <div

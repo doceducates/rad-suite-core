@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { notify } from '@/services/notification.service';
 import type { LocalResidentStudy, ClinicActionType } from '@/services/clinic-node.service';
 import type { UnifiedPatientStudy } from './clinic-patient-row';
-import { buildUnifiedCatalog } from './clinic-catalog-builder';
+import { buildUnifiedCatalog, matchesStudyDate } from './clinic-catalog-builder';
 
 interface UseClinicPatientCatalogProps {
   localStudies?: LocalResidentStudy[];
@@ -22,7 +22,9 @@ export function useClinicPatientCatalog({
   const [queriedPacsStudies, setQueriedPacsStudies] = useState<UnifiedPatientStudy[]>([]);
   const [search, setSearch] = useState('');
   const [modality, setModality] = useState('ALL');
-  const [datePreset, setDatePreset] = useState<'today' | 'yesterday' | '48h' | '7d' | 'all'>('all');
+  const [datePreset, setDatePreset] = useState<string>('all');
+  const [customFrom, setCustomFrom] = useState<string>('');
+  const [customTo, setCustomTo] = useState<string>('');
   const [stageFilter, setStageFilter] = useState<'all' | 'sandbox' | 's3' | 'pacs'>('all');
   const [pullAccInput, setPullAccInput] = useState('');
   const [isQueryingScanner, setIsQueryingScanner] = useState(false);
@@ -51,6 +53,9 @@ export function useClinicPatientCatalog({
       if (stageFilter === 's3' && st.s3Status !== 'synced') return false;
       if (stageFilter === 'pacs' && (st.location === 'sandbox' || st.s3Status === 'synced' || st.hasLocalSeries)) return false;
 
+      // Filter by Date
+      if (!matchesStudyDate(st.studyDate, datePreset, customFrom, customTo)) return false;
+
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         const matchesName = st.patientName.toLowerCase().includes(q);
@@ -61,7 +66,7 @@ export function useClinicPatientCatalog({
       }
       return true;
     });
-  }, [allMergedStudies, modality, stageFilter, search]);
+  }, [allMergedStudies, modality, stageFilter, datePreset, customFrom, customTo, search]);
 
   const totalPages = Math.ceil(filteredStudies.length / pageSize) || 1;
   const paginatedStudies = useMemo(() => {
@@ -77,6 +82,8 @@ export function useClinicPatientCatalog({
       if (search.trim()) params.set('search', search.trim());
       if (modality !== 'ALL') params.set('modality', modality);
       if (datePreset !== 'all') params.set('datePreset', datePreset);
+      if (customFrom) params.set('customFrom', customFrom);
+      if (customTo) params.set('customTo', customTo);
       params.set('limit', '50');
 
       const res = await fetch(`/api/pacs/hospital-query?${params.toString()}`);
@@ -108,7 +115,14 @@ export function useClinicPatientCatalog({
     } finally {
       setIsQueryingScanner(false);
     }
-  }, [search, modality, datePreset]);
+  }, [search, modality, datePreset, customFrom, customTo]);
+
+  const handleDateChange = useCallback((preset: string, from?: string, to?: string) => {
+    setDatePreset(preset);
+    setCustomFrom(from || '');
+    setCustomTo(to || '');
+    setCurrentPage(1);
+  }, []);
 
   const handleToggleSelect = (acc: string) => {
     setSelectedAccessions((prev) => {
@@ -272,6 +286,9 @@ export function useClinicPatientCatalog({
     setModality,
     datePreset,
     setDatePreset,
+    customFrom,
+    customTo,
+    handleDateChange,
     stageFilter,
     setStageFilter,
     pullAccInput,
