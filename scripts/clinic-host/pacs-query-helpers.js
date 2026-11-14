@@ -251,33 +251,8 @@ async function queryPacsStudies(filters = {}, port = 18042) {
 }
 
 async function queryPacsStudiesWithRetry(filters = {}, port = 18042) {
-  const pass1 = await queryPacsStudies(filters, port);
-  if (filters.accession || filters.patientId) {
-    if (pass1.studies.length > 0) return pass1;
-    await new Promise((r) => setTimeout(r, 1000));
-    try {
-      const pass2 = await queryPacsStudies(filters, port);
-      if (pass2.studies.length > 0) return pass2;
-      const curMod = resolveDiscreteModality(filters.modality);
-      if (filters.allowCtFallback && curMod === 'MR' && (!filters.modality || filters.modality === 'ALL' || filters.modality === '*')) {
-        const pass3Ct = await queryPacsStudies({ ...filters, modality: 'CT' }, port);
-        if (pass3Ct.studies.length > 0) return pass3Ct;
-      }
-      return pass2;
-    } catch { return pass1; }
-  }
-  await new Promise((r) => setTimeout(r, 1000));
-  try {
-    const pass2 = await queryPacsStudies(filters, port);
-    let merged = mergeStudyLists([pass1.studies, pass2.studies]), pass3Count = 0;
-    if (pass2.studies.length > pass1.studies.length) {
-      await new Promise((r) => setTimeout(r, 1000));
-      const pass3 = await queryPacsStudies(filters, port);
-      pass3Count = pass3.studies.length;
-      merged = mergeStudyLists([merged, pass3.studies]);
-    }
-    return { queryId: pass2.queryId || pass1.queryId, studies: merged, tripleTapTriggered: true, passCounts: [pass1.studies.length, pass2.studies.length, pass3Count].filter(Boolean) };
-  } catch { return pass1; }
+  // Polite single query: AGENTS.md Anti-Choking Invariant. Never fire rapid-fire 1s back-to-back associations.
+  return await queryPacsStudies(filters, port);
 }
 
 async function retrievePacsStudy(queryId, answerIndex, port = 18042) {

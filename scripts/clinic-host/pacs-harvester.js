@@ -132,11 +132,7 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
         const cur = await countLocalSlicesForAccession(st.accession, port);
         if (cur && inv?.updatePacsDownloadProgress) inv.updatePacsDownloadProgress(st.accession, cur.sliceCount, st.numInstances, st.modality);
       }, 2000);
-      try {
-        await retrievePacsStudy(st.queryId, st.answerIndex, port);
-      } catch (rErr) {
-        await fetchSingleAccession(st.accession, port, true, { date: st.studyDate });
-      }
+      await retrievePacsStudy(st.queryId, st.answerIndex, port);
       if (pollTimer) clearInterval(pollTimer);
       const expInstances = Number(st.numInstances || 0);
       const { finalLocal, sliceCount: finalSlices } = await waitForLocalSlices(st.accession, expInstances, port, (c) => {

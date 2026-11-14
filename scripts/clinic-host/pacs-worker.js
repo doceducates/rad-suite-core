@@ -39,6 +39,7 @@ let harvestTimer = null;
 let lastHarvestResult = null;
 let lastPacsProbe = { connected: false, latencyMs: 0, message: 'Not yet probed' };
 let pacsLock = Promise.resolve();
+let harvestCooldownUntil = 0;
 
 function runExclusivePacsTask(taskFn) {
   const run = pacsLock.then(() => taskFn());
@@ -94,12 +95,21 @@ async function probePacsConnection(config) {
 
 async function executeHarvest(opts = {}) {
   if (isHarvesting) return { status: 'already_running' };
+  if (!opts.force && Date.now() < harvestCooldownUntil) {
+    const remainingMins = Math.ceil((harvestCooldownUntil - Date.now()) / 60000);
+    console.log(`[PACS_WORKER] Circuit breaker active. Skipping harvest (${remainingMins}m remaining).`);
+    return { status: 'circuit_breaker_active', remainingMins };
+  }
   isHarvesting = true;
   const cfg = loadConfig();
 
   try {
     await probePacsConnection(cfg);
     sendToSupervisor('pacs-status', { pacsStatus: lastPacsProbe });
+    if (!lastPacsProbe.connected) {
+      console.warn(`[PACS_WORKER] HMIS_PACS unreachable (${lastPacsProbe.message}). Aborting harvest.`);
+      return { status: 'pacs_unreachable', error: lastPacsProbe.message };
+    }
 
     const harvester = safeRequire('./pacs-harvester');
     const inv = safeRequire('./local-inventory');
@@ -149,6 +159,10 @@ async function executeHarvest(opts = {}) {
     return lastHarvestResult;
   } catch (err) {
     console.error('[PACS_WORKER] Harvest error:', err.message);
+    if (/timeout|connection|protocol|500/i.test(err.message)) {
+      harvestCooldownUntil = Date.now() + 15 * 60 * 1000;
+      console.warn(`[PACS_WORKER] Circuit breaker tripped by PACS error. Cooldown 15m.`);
+    }
     lastHarvestResult = { timestamp: new Date().toISOString(), error: err.message };
     sendToSupervisor('harvest-result', { lastHarvestResult });
     return { error: err.message };
