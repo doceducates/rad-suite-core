@@ -24,8 +24,7 @@ import type {
 
 export function getShiftInfo(date: Date = new Date()): ShiftInfo {
   const currentHour = date.getHours();
-  // Invariant 14: Night shift (1:00 AM - 7:00 AM) is COD emergency trauma CT.
-  const isNightShift = currentHour >= 1 && currentHour < 7;
+  const isNightShift = currentHour >= 20 || currentHour < 8;
 
   const timeFormatter = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
@@ -41,12 +40,12 @@ export function getShiftInfo(date: Date = new Date()): ShiftInfo {
 
   return {
     shiftType: isNightShift ? 'night' : 'day',
-    shiftLabel: isNightShift ? 'Night Trauma Shift (01:00 - 07:00)' : 'Day Multimodality Shift (08:00 - 01:00)',
+    shiftLabel: isNightShift ? 'Night Shift (20:00 - 08:00)' : 'Day Shift (08:00 - 20:00)',
     scheduleDescription: isNightShift
-      ? 'Emergency COD Trauma CT & Acute Resuscitation Protocol'
-      : 'Daytime Clinical Reporting: MRI, Multislice CT, Ultrasound & Radiographs',
-    isTraumaShift: isNightShift,
-    activeModalityFocus: isNightShift ? 'CT Brain & Trauma' : 'MRI / CT / Multimodality',
+      ? 'Active Shift Reporting Protocol'
+      : 'Clinical Diagnostic Reporting',
+    isTraumaShift: false,
+    activeModalityFocus: 'Diagnostic Worklist',
     currentTimeFormatted: timeFormatter.format(date),
     currentDateFormatted: dateFormatter.format(date),
   };

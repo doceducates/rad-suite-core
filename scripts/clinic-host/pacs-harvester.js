@@ -88,11 +88,10 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
     }
   }
 
-  const curHour = new Date().getHours(), isDaytime = curHour >= 8 && curHour < 17;
   const dynKws = (schedKws || config.syncRules?.descriptionKeywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
   const getPrio = (st) => {
     const isMatch = dynKws.some((kw) => (st.studyDescription || '').toLowerCase().includes(kw));
-    return (isDaytime && Number(st.numInstances || 0) > 400) ? -100 : (isMatch ? 1000 : 100);
+    return isMatch ? 1000 : 100;
   };
   const myPart = Number(config.peerCooperation?.partition ?? ((config.nodeId || '').includes('1ldu8l1') || (config.nodeId || '').includes('secondary') ? 1 : 0));
   const getB = (st) => { const d = String(st.accession || st.studyUid || '').replace(/\D/g, ''); return d ? Number(d.slice(-1)) % 2 : 0; };
@@ -150,8 +149,8 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
       if (typeof options.onStudyDownloaded === 'function') { try { options.onStudyDownloaded(st.accession); } catch {} }
       results.retrieved++;
       results.details.push({ accession: st.accession, patientName: st.patientName, slices: finalSlices, totalPacs: st.numInstances, status: 'in_sandbox' });
-      // Polite pacing delay (20s during daytime, 3s off-peak) between studies to release PACS threads and allow scanner auto-pushes
-      const coolDelayMs = isDaytime ? 20000 : 3000;
+      // Polite pacing delay (5s) between studies to release PACS threads and avoid port exhaustion
+      const coolDelayMs = 5000;
       await new Promise((r) => setTimeout(r, coolDelayMs));
     } catch (err) {
       if (pollTimer) clearInterval(pollTimer);

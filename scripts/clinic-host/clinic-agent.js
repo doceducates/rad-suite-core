@@ -45,8 +45,8 @@ function loadConfig() {
       nodeId: 'auto', name: 'auto', primaryHostname: '', radSuiteUrl: process.env.RADSUITE_URL || 'https://radiology.sehatai.org',
       clinicNodeToken: process.env.CLINIC_NODE_TOKEN || 'clinic-secret-token', orthancHttpPort: 18042,
       pacs: { host: '172.29.43.250', port: 8040 }, s3: { endpoint: 'https://s3.sehatai.org', region: 'us-east-1', bucket: 'rad-suite' },
-      syncRules: { allowedModalities: ['MR'], bypassKeywords: true, syncMode: 'auto_filtered' },
-      harvestSchedule: { enabled: true, intervalMinutes: 10, concurrency: 1, modalities: ['MR'], scope: 'last_2_days' },
+      syncRules: { allowedModalities: ['MR'], bypassKeywords: false, syncMode: 'auto_filtered', descriptionKeywords: ['spine', 'cervical', 'dorsal', 'thoracic', 'lumbar', 'lumbosacral', 'ls', 'lss', 'cs', 'css', 'ds', 'dss', 'dl'] },
+      harvestSchedule: { enabled: true, intervalMinutes: 10, concurrency: 1, modalities: ['MR'], scope: 'today', bypassKeywords: false },
     };
   }
   const host = (os.hostname() || 'pc').toUpperCase().trim(), autoId = `node-${host.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;

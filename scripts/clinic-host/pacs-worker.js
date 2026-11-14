@@ -31,7 +31,7 @@ function loadConfig() {
   } catch (err) {
     console.error('[PACS_WORKER] Error loading config:', err.message);
   }
-  return { orthancHttpPort: 18042, pacs: { host: '172.29.43.250', port: 8040 }, harvestSchedule: { enabled: true, intervalMinutes: 10, modalities: ['MR'], scope: 'last_2_days' } };
+  return { orthancHttpPort: 18042, pacs: { host: '172.29.43.250', port: 8040 }, harvestSchedule: { enabled: true, intervalMinutes: 10, modalities: ['MR'], scope: 'today', bypassKeywords: false } };
 }
 
 let isHarvesting = false;

@@ -23,8 +23,22 @@
     "allowedModalities": [
       "MR"
     ],
-    "descriptionKeywords": [],
-    "bypassKeywords": true,
+    "descriptionKeywords": [
+      "spine",
+      "cervical",
+      "dorsal",
+      "thoracic",
+      "lumbar",
+      "lumbosacral",
+      "ls",
+      "lss",
+      "cs",
+      "css",
+      "ds",
+      "dss",
+      "dl"
+    ],
+    "bypassKeywords": false,
     "syncMode": "auto_filtered",
     "todayOnly": true
   },
@@ -36,7 +50,7 @@
       "MR"
     ],
     "scope": "today",
-    "bypassKeywords": true
+    "bypassKeywords": false
   },
   "syncPaused": false,
   "syncSchedule": {

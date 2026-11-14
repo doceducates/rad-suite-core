@@ -23,15 +23,6 @@ export function inferModality(
     return 'CT';
   }
 
-  // 0b. Hospital Scanner Operating Schedule (Rule 14):
-  // MRI scanner operates daytime (08:00 AM - 01:00 AM).
-  // Between 01:00 AM and 07:30 AM, MRI is offline; emergency scans are performed on CT.
-  // Any generic study with empty/default description during this window is strictly CT.
-  const isGenericDesc = !desc || desc.toUpperCase() === 'MR STUDY' || desc.toUpperCase() === 'STUDY' || desc.toUpperCase() === 'SCAN';
-  if (hour >= 1 && hour < 8 && isGenericDesc && !/\b(MRI|T2|T1|STIR|DWI|MRCP)\b/i.test(desc)) {
-    return 'CT';
-  }
-
   // 1. Detect CT from description keywords
   if (
     /^(ct|hrct|ncct|cect|cta|ctpa)\b/i.test(desc) ||

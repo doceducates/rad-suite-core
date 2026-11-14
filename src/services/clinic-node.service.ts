@@ -177,6 +177,8 @@ export function recordClinicHeartbeat(payload: Partial<ClinicNodeTelemetry> & { 
   const diskAction = readPendingActionDisk(targetId);
   const currentAction = current.pendingAction || diskAction;
   writePendingActionDisk(targetId, null);
+  const isSettingsInFlight = typeof currentAction === 'string' &&
+    (currentAction.startsWith('save-all-settings') || currentAction.startsWith('set-sync-rules') || currentAction.startsWith('set-harvest-schedule'));
 
   const updated: ClinicNodeTelemetry = {
     ...current,
@@ -196,11 +198,11 @@ export function recordClinicHeartbeat(payload: Partial<ClinicNodeTelemetry> & { 
     googleDrive: payload.googleDrive || current.googleDrive,
     pacsStatus: payload.pacsStatus || current.pacsStatus,
     s3Status: payload.s3Status || current.s3Status,
-    syncRules: current.syncRules ? current.syncRules : (payload.syncRules || DEFAULT_TELEMETRY.syncRules),
+    syncRules: isSettingsInFlight ? (current.syncRules || DEFAULT_TELEMETRY.syncRules) : (payload.syncRules || current.syncRules || DEFAULT_TELEMETRY.syncRules),
     lastCommandOutput: payload.lastCommandOutput !== undefined ? payload.lastCommandOutput : current.lastCommandOutput,
     syncPaused: payload.syncPaused !== undefined ? payload.syncPaused : (current.syncPaused !== undefined ? current.syncPaused : false),
     schedule: payload.schedule !== undefined ? payload.schedule : current.schedule,
-    harvestSchedule: current.harvestSchedule ? current.harvestSchedule : payload.harvestSchedule,
+    harvestSchedule: isSettingsInFlight ? (current.harvestSchedule || DEFAULT_TELEMETRY.harvestSchedule) : (payload.harvestSchedule || current.harvestSchedule || DEFAULT_TELEMETRY.harvestSchedule),
     diagnostics: payload.diagnostics !== undefined ? payload.diagnostics : current.diagnostics,
     compression: payload.compression || current.compression,
     heartbeatIntervalMs: payload.heartbeatIntervalMs || current.heartbeatIntervalMs,

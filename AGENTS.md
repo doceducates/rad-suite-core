@@ -80,10 +80,10 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **Tier 2 (WAN Sync Filter)**: Limited internet upload to VPS/S3 is governed strictly by `syncRules`. Evaluate `matchesSyncRules()` at the study level BEFORE queueing or generating slice tasks. Non-matching studies remain in sandbox without uploading.
 - **Tier 3/4 (VPS Hot-Staging & Polite Archival)**: VPS retains recent cases (today/yesterday) for 2–3 days / 10 GB quota, serving them directly to web viewer (0–1ms). Background archiver paces S3 uploads (250ms delay, 429 backoff) and only prunes studies once synced to S3. Reference: [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md).
 
-## 14. Modality Separation & Scanner Schedule Invariant
-- **Strict COD Emergency CT Isolation**: Patient names with `COD` (Call On Duty) are strictly emergency CT Brain Plain trauma scans. C-FIND Study root queries omit modality tags `(0008,0060)`—never default them to MR.
-- **Scanner Schedule Integrity**: MRI scanner runs daytime (8:00 AM – 1:00 AM); night shift (1:00 AM – 7:00 AM) is exclusively CT. DICOM study times `(0008,0030)` are genuine machine acquisition times, not download times.
-- Reference: [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md).
+## 14. Strict Modality & Selective Keyword Filtering Invariant
+- **Zero-Bypass Anti-Choking**: `bypassKeywords` must remain `false` by default. Only studies matching configured modalities (strictly `MR` by default) and clinical keywords are retrieved and uploaded to prevent system choking from thousands of unvetted slices.
+- **Pure Filter Independence**: Modality filtering is governed strictly by user-configured filters and DICOM metadata, with zero artificial daytime vs nighttime scanner schedule assumptions.
+- Reference: [`docs/architecture/clinic-edge-node-rules.md`](docs/architecture/clinic-edge-node-rules.md).
 
 ## 15. Modular Plugin & Open Core Invariant
 - **Open Core Separation**: Diagnostic primitives (DICOM viewer, structured TipTap reporting, Anatomy Atlas `/atlas`, Vitrea 3D VRT, standard DIMSE) remain in open core.

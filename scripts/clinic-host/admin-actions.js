@@ -164,17 +164,11 @@ async function handleAdminAction(actionPayload, context) {
   }
 
   if (actionPayload === 'ping-pacs') {
-    const pacsHost = (config.pacs && config.pacs.host) || '172.29.43.250';
-    const pacsPort = (config.pacs && config.pacs.port) || 8040;
-    const diag = getDiagnostics();
-    const probe = diag.probeTcp ? await diag.probeTcp(pacsHost, pacsPort, 2500) : { success: true, latencyMs: 1 };
+    const pacsHost = config.pacs?.host || '172.29.43.250', pacsPort = config.pacs?.port || 8040;
+    const diag = getDiagnostics(), probe = diag.probeTcp ? await diag.probeTcp(pacsHost, pacsPort, 2500) : { success: true, latencyMs: 1 };
     try {
-      const uploader = getUploader();
-      const metrics = getMetrics();
-      if (diag.runPreFlightDiagnostics) {
-        const d = await diag.runPreFlightDiagnostics(config, uploader.s3Upload, metrics.getDiskUsage);
-        setLastDiagnostics(d);
-      }
+      const uploader = getUploader(), metrics = getMetrics();
+      if (diag.runPreFlightDiagnostics) setLastDiagnostics(await diag.runPreFlightDiagnostics(config, uploader.s3Upload, metrics.getDiskUsage));
     } catch {}
     return respond(setLastCommandOutput, sendHeartbeat, 'ping-pacs', probe.success ? `HMIS_PACS REACHABLE (${probe.latencyMs}ms)` : '', probe.success ? '' : `Unreachable: ${probe.error}`, probe.success ? 0 : 1);
   }
@@ -205,17 +199,11 @@ async function handleAdminAction(actionPayload, context) {
       for (const f of files) {
         const code = await fetchRemoteFile(`${baseUrl}/api/clinic-node/agent-script?file=${f}`, config.clinicNodeToken);
         if (code && code.length > 50) {
-          const target = path.join(__dirname, f);
-          const tmp = path.join(path.dirname(target), `tmp_${f}`);
+          const target = path.join(__dirname, f), tmp = path.join(path.dirname(target), `tmp_${f}`);
           fs.writeFileSync(tmp, code, 'utf8');
           const chk = await runNode(['--check', tmp], 15000);
-          if (chk.error) {
-            try { fs.unlinkSync(tmp); } catch {}
-            throw new Error(`Syntax validation failed for ${f}: ${chk.stderr || chk.stdout}`);
-          }
-          try {
-            if (fs.existsSync(target)) fs.copyFileSync(target, `${target}.bak`);
-          } catch {}
+          if (chk.error) { try { fs.unlinkSync(tmp); } catch {} throw new Error(`Syntax error in ${f}: ${chk.stderr || chk.stdout}`); }
+          try { if (fs.existsSync(target)) fs.copyFileSync(target, `${target}.bak`); } catch {}
           fs.renameSync(tmp, target);
           try { delete require.cache[require.resolve(target)]; } catch {}
           updated.push(f);
@@ -225,32 +213,23 @@ async function handleAdminAction(actionPayload, context) {
       setTimeout(() => process.exit(0), 2000);
       return;
     } catch (e) {
-      // 2. Autonomous Rollback from Snapshot
       for (const f of files) {
-        const snap = path.join(snapshotDir, f);
-        const target = path.join(__dirname, f);
-        if (fs.existsSync(snap)) {
-          try { fs.copyFileSync(snap, target); } catch {}
-        }
+        const snap = path.join(snapshotDir, f), target = path.join(__dirname, f);
+        if (fs.existsSync(snap)) { try { fs.copyFileSync(snap, target); } catch {} }
       }
-      return respond(setLastCommandOutput, sendHeartbeat, 'update-script', `Rolled back to snapshot (${updated.join(', ')})`, `Update aborted and safely rolled back: ${e.message}`, 1);
+      return respond(setLastCommandOutput, sendHeartbeat, 'update-script', `Rolled back to snapshot (${updated.join(', ')})`, `Update aborted: ${e.message}`, 1);
     }
   }
 
   if (actionPayload === 'clear-cache') {
     try {
-      const harvester = getHarvester();
-      const orthancHttp = harvester.orthancHttp;
+      const harvester = getHarvester(), orthancHttp = harvester.orthancHttp;
       if (!orthancHttp) throw new Error('Harvester module unavailable');
       const studies = await orthancHttp('GET', '/studies', null, orthancPort);
       let deleted = 0;
-      if (Array.isArray(studies)) {
-        for (const id of studies) { await orthancHttp('DELETE', `/studies/${id}`, null, orthancPort); deleted++; }
-      }
-      try {
-        const syncedPath = path.join(__dirname, 'synced-studies.json');
-        if (fs.existsSync(syncedPath)) fs.unlinkSync(syncedPath);
-      } catch {}
+      if (Array.isArray(studies)) { for (const id of studies) { await orthancHttp('DELETE', `/studies/${id}`, null, orthancPort); deleted++; } }
+      const syncedPath = path.join(__dirname, 'synced-studies.json');
+      try { if (fs.existsSync(syncedPath)) fs.unlinkSync(syncedPath); } catch {}
       return respond(setLastCommandOutput, sendHeartbeat, 'clear-cache', `Cleared ${deleted} cached studies and reset sync ledger.`);
     } catch (e) {
       return respond(setLastCommandOutput, sendHeartbeat, 'clear-cache', '', e.message, 1);
@@ -288,6 +267,23 @@ async function handleAdminAction(actionPayload, context) {
   if (actionPayload.startsWith('set-sync-rules:')) {
     try { config.syncRules = JSON.parse(actionPayload.slice('set-sync-rules:'.length)); saveConfig(config); } catch {}
     return respond(setLastCommandOutput, sendHeartbeat, 'set-sync-rules', 'Sync rules updated.');
+  }
+  if (actionPayload.startsWith('set-harvest-schedule:')) {
+    try { config.harvestSchedule = JSON.parse(actionPayload.slice('set-harvest-schedule:'.length)); saveConfig(config); } catch {}
+    return respond(setLastCommandOutput, sendHeartbeat, 'set-harvest-schedule', 'Harvest schedule updated.');
+  }
+  if (actionPayload.startsWith('save-all-settings:')) {
+    try {
+      const p = JSON.parse(actionPayload.slice('save-all-settings:'.length));
+      if (p.harvestSchedule) config.harvestSchedule = p.harvestSchedule;
+      if (p.syncRules) config.syncRules = p.syncRules;
+      if (p.stallWatchdog) config.stallWatchdog = p.stallWatchdog;
+      if (p.peerCooperation) config.peerCooperation = p.peerCooperation;
+      if (p.schedule) config.syncSchedule = p.schedule;
+      if (p.autoRetention) config.autoRetention = p.autoRetention;
+      saveConfig(config);
+    } catch {}
+    return respond(setLastCommandOutput, sendHeartbeat, 'save-all-settings', 'All settings applied and saved to agent-config.json.');
   }
 
   if (actionPayload === 'pause-sync' || actionPayload === 'resume-sync') {

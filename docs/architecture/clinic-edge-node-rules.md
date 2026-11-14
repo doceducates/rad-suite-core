@@ -42,25 +42,22 @@ This document defines the strict operational rules, data invariants, and failure
 
 ---
 
-## 3. Study Discovery & Keyword Filtering Rules
+## 3. Modality & Selective Keyword Filtering Rules
+- **Anti-Choking Invariant**:
+  - `bypassKeywords: false` MUST be enforced to prevent downloading thousands of unvetted CT/MRI slices that choke the edge machine and hospital PACS port 8040.
+  - Allowed modalities default strictly to `['MR']`. Non-selected modalities (CT, CR, US) are ignored.
 - **Harvest Schedule vs. Sync Rules**:
-  - `harvestSchedule`: Governs what the edge node queries and pulls from the Hospital PACS into the local medical sandbox.
-  - `syncRules`: Governs which studies are approved for WAN upload to VPS/S3.
-- **The Keyword Bottleneck Pitfall**:
-  - Setting `bypassKeywords: false` with a narrow keyword list (e.g. only `["spine", "brain"]`) will silently drop all MSK and body cases (Knee, Shoulder, Ankle, Hips, MRCP, Pelvis, Abdomen, Orbits).
-  - To sync all scanned MRI studies, **`bypassKeywords: true` must be enabled** in `syncRules`.
-- **Modality Scope**:
-  - MRI scanner runs primarily daytime (08:00–01:00).
-  - Night shifts (01:00–07:00) are reserved for emergency trauma CT scans.
-  - Emergency CT Brain Plain trauma scans (`COD` - Call On Duty) must never be filtered out when querying all modalities.
+  - `harvestSchedule`: Governs what the edge node queries and pulls from the Hospital PACS into the local medical sandbox (default: `MR` with `bypassKeywords: false`).
+  - `syncRules`: Governs which studies are approved for WAN upload to VPS/S3 (default: `MR` with configured clinical description keywords).
+- **Keyword Filtering Control**:
+  - Clinical keywords (e.g. spine, cervical, dorsal, lumbar, etc.) ensure only prioritized diagnostic exams are retrieved without manual intervention.
 
 ---
 
 ## 4. DIMSE Association & PACS Port Protection
 - **Association Pool Protection**: Hospital PACS association pools are restricted (often 2–5 concurrent threads).
-- **Anti-Choking Rule**:
-  - Daytime bulk harvesting without keyword limits on large 2,000+ slice CT volumes is strictly prohibited to avoid crashing PACS port `8040` (`ECONNREFUSED`).
-  - The edge node must serialise C-FIND and C-GET operations.
+- **Serialised C-GET**:
+  - The edge node serialises C-FIND and C-GET operations with polite pacing between studies (5s delay) to release PACS threads and prevent port exhaustion (`ECONNREFUSED`).
   - Before issuing ad-hoc C-FIND/C-ECHO queries, inspect Orthanc jobs (`GET /jobs`) and cancel any hung or non-urgent `DicomGetScu` tasks.
 
 ---

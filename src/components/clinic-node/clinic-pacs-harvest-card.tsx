@@ -209,12 +209,12 @@ export function ClinicPacsHarvestCard({
               onChange={(e) => handleBypassChange(e.target.checked)}
               className="rounded border-border text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer"
             />
-            <span>Download All Studies (Off-Peak / Unfiltered)</span>
+            <span>Download All Studies (Unfiltered)</span>
           </label>
           <p className="text-[10px] text-muted-foreground leading-tight">
             {bypassKeywords
-              ? 'Downloads every study of selected modalities into local SSD. (During daytime 08:00–17:00, studies >400 slices are deferred to protect scanner bandwidth).'
-              : 'Selective keyword mode: Only downloads studies matching your configured keywords (Recommended for daytime scanning shifts to keep port 8040 unchoked).'}
+              ? 'Downloads every study of selected modalities into local SSD without keyword filtering.'
+              : 'Selective keyword mode: Only downloads studies matching your configured keywords to keep port 8040 unchoked.'}
           </p>
         </div>
 

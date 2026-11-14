@@ -31,7 +31,7 @@ function loadConfig() {
   } catch (err) {
     console.error('[UPLOADER_WORKER] Error loading config:', err.message);
   }
-  return { orthancHttpPort: 18042, radSuiteUrl: 'https://radiology.sehatai.org', clinicNodeToken: 'clinic-secret-token', syncRules: { allowedModalities: ['MR'], bypassKeywords: true, syncMode: 'auto_filtered' } };
+  return { orthancHttpPort: 18042, radSuiteUrl: 'https://radiology.sehatai.org', clinicNodeToken: 'clinic-secret-token', syncRules: { allowedModalities: ['MR'], bypassKeywords: false, syncMode: 'auto_filtered' } };
 }
 
 let isSyncRunning = false;
