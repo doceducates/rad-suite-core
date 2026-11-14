@@ -27,6 +27,7 @@ $files = @(
   "storage-actions.js",
   "local-inventory.js",
   "pacs-harvester.js",
+  "pacs-query-helpers.js",
   "diagnostics.js",
   "upload-queue.js",
   "s3-uploader.js",

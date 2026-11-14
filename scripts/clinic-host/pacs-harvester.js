@@ -276,7 +276,6 @@ async function syncLocalOrthancStudies(handleInstanceUploadFn, isAlreadySyncedFn
 
     let studyUploaded = 0;
     const uploader = safeRequire('./s3-uploader');
-    const sliceTasks = [];
     const seriesWorkerCount = Math.min(2, seriesList.length);
     let seriesIdx = 0;
 
@@ -310,30 +309,26 @@ async function syncLocalOrthancStudies(handleInstanceUploadFn, isAlreadySyncedFn
         }
 
         if (!seriesZipDone) {
-          for (let i = 0; i < instances.length; i++) {
-            sliceTasks.push({
-              instanceId: instances[i], patientName: (pTags.PatientName || 'PATIENT').replace(/[^a-zA-Z0-9_-]/g, '_'),
-              patientId: pTags.PatientID || '', patientAge: detectedAge, patientSex: detectedSex, patientBirthDate: detectedDob,
-              studyDate: tags.StudyDate || formatDicomToday(), studyTime: tags.StudyTime || '', seriesTime,
-              accessionNumber: acc, modality: mod, studyUid, seriesNumber: sNum,
-              seriesDescription: seriesDesc, sopUid: instances[i], instanceNumber: String(i + 1),
-              studyDescription: resolvedDesc, totalSlices: String(totalStudyInstances || instances.length), forceSync: Boolean(filterAccession),
-            });
-          }
+          // Zero Loose DCM Invariant: Stream consolidated Study ZIP directly to S3
+          try {
+            const studyZipBuf = await fetchOrthancBuffer(`/studies/${st.ID}/archive`, port, 180000);
+            if (studyZipBuf && studyZipBuf.length > 0 && uploader.uploadStudyZipToS3) {
+              const s3Res = await uploader.uploadStudyZipToS3(activeCfg, {
+                accessionNumber: acc, patientName: (pTags.PatientName || 'PATIENT').replace(/[^a-zA-Z0-9_-]/g, '_'),
+                patientId: pTags.PatientID || '', modality: primaryMod, studyDate: tags.StudyDate || formatDicomToday(),
+                studyTime: tags.StudyTime || '', studyDescription: normDesc, studyUid, totalSlices: totalStudyInstances,
+              }, studyZipBuf);
+              if (s3Res && s3Res.success) {
+                studyUploaded = totalStudyInstances;
+                uploadedSlices += totalStudyInstances;
+                break;
+              }
+            }
+          } catch (s3ZipErr) { console.warn('[STUDY_S3_ZIP_ERR]', s3ZipErr.message); }
         }
       }
     }));
 
-    if (sliceTasks.length > 0) {
-      let taskIdx = 0;
-      const workerCount = Math.min(5, sliceTasks.length);
-      await Promise.all(Array.from({ length: workerCount }, async () => {
-        while (taskIdx < sliceTasks.length) {
-          const task = sliceTasks[taskIdx++];
-          try { if (await handleInstanceUploadFn(task)) { studyUploaded++; uploadedSlices++; } await new Promise((r) => setTimeout(r, 20)); } catch {}
-        }
-      }));
-    }
     if (totalStudyInstances > 0 && studyUploaded >= totalStudyInstances && uq?.completeStudyUpload) {
       uq.completeStudyUpload(`${acc}_${primaryMod}`, { accessionNumber: acc, patientName: pTags.PatientName, patientId: pTags.PatientID, modality: primaryMod, studyDescription: normDesc, studyDate: tags.StudyDate, studyTime: tags.StudyTime, studyUid, totalSlices: totalStudyInstances });
       syncedStudies++;

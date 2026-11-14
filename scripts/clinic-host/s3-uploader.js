@@ -198,15 +198,43 @@ async function uploadSeriesZipToStaging(config, seriesMeta, zipBuffer) {
   });
 }
 
+async function uploadStudyZipToS3(config, studyMeta, zipBuffer) {
+  const creds = config.s3 || config;
+  if (!creds || !creds.bucket) throw new Error('S3 credentials not configured');
+  const year = (studyMeta.studyDate || '2026').slice(0, 4);
+  const month = (studyMeta.studyDate || '202610').slice(4, 6);
+  const mod = (studyMeta.modality || 'MR').toUpperCase();
+  const acc = studyMeta.accessionNumber || 'NO_ACC';
+  const pat = (studyMeta.patientName || 'PATIENT').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const studyUid = studyMeta.studyUid || studyMeta.studyInstanceUid || 'STUDY';
+  const s3ZipKey = `dicom/${year}/${month}/${mod}/${acc}_${pat}_${studyUid}.zip`;
+  const res = await s3UploadSingleTarget(creds, s3ZipKey, zipBuffer, 'application/zip', 3);
+  try {
+    const manifest = {
+      accessionNumber: acc, patientName: studyMeta.patientName, patientId: studyMeta.patientId,
+      modality: mod, studyDescription: studyMeta.studyDescription, studyDate: studyMeta.studyDate,
+      studyTime: studyMeta.studyTime, studyInstanceUid: studyUid, totalSlices: studyMeta.totalSlices || 0,
+      zipKey: s3ZipKey, uploadedAt: new Date().toISOString()
+    };
+    const s3ManifestKey = `dicom/${year}/${month}/${mod}/${acc}_${pat}_${studyUid}.manifest.json`;
+    await s3UploadSingleTarget(creds, s3ManifestKey, Buffer.from(JSON.stringify(manifest, null, 2)), 'application/json', 2);
+  } catch {}
+  return { success: true, s3Key: s3ZipKey, res };
+}
+
 async function s3Upload(config, keyPath, buffer, contentType = 'application/dicom', maxRetries = 3, instanceData = null) {
   // 1. Fast VPS Staging First (Bypasses Telegram rate limits, uploads at line speed)
   if (instanceData && config.disableStaging !== true) {
     try {
       const staged = await uploadToStaging(config, instanceData, buffer);
       if (staged && staged.success) return staged;
-    } catch {
-      // Graceful fallback to S3 storage
-    }
+    } catch {}
+  }
+
+  // INVARIANT: Loose .dcm files are strictly forbidden from S3 Cloud Storage
+  if (keyPath.endsWith('.dcm') || contentType === 'application/dicom') {
+    console.warn(`[S3_GUARD] Blocked loose .dcm upload for ${keyPath}. Only ZIP archives permitted in S3.`);
+    return { success: false, error: 'Loose .dcm uploads prohibited in S3. Use consolidated Study ZIP.' };
   }
 
   const primaryCreds = config.s3 || config;
@@ -252,4 +280,4 @@ async function s3Upload(config, keyPath, buffer, contentType = 'application/dico
   }
 }
 
-module.exports = { s3Upload, s3UploadSingle, uploadToStaging, uploadSeriesZipToStaging };
+module.exports = { s3Upload, s3UploadSingle, s3UploadSingleTarget, uploadToStaging, uploadSeriesZipToStaging, uploadStudyZipToS3 };

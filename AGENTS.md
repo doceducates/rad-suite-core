@@ -104,6 +104,7 @@ When working on specific features, refer to the authoritative documentation file
 | **Hospital PACS & Storage Sources** | [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md) | DIMSE C-GET, hospital PACS direct harvester, 5-tier federated aggregator |
 | **Two-Tier PACS & Anti-Choking** | [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md) | Port 8040 anti-choking invariant, daytime focused keywords, Vitrea 192.168.0.151 ingestion, scanner recovery |
 | **Clinic PC Edge Nodes** | [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md) | Reverse-command heartbeat, Windows Session 0 service, SigV4 edge, OTA |
+| **Edge Node Rules & Invariants** | [`docs/architecture/clinic-edge-node-rules.md`](docs/architecture/clinic-edge-node-rules.md) | Zero loose DCM in S3, two-tier staging, keyword bypass rules, DIMSE protection |
 | **Edge Commands & Diagnostics** | [`docs/architecture/edge-node-remote-commands.md`](docs/architecture/edge-node-remote-commands.md) | Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, multi-node targeting, DIMSE concurrency |
 | **Clinic Gateway Microservice** | [`docs/architecture/clinic-gateway.md`](docs/architecture/clinic-gateway.md) | Standalone edge hub, two-stage PACS/S3 progress ledger, remote exec |
 | **Auth, Users & Role Admin** | [`docs/architecture/auth-and-security.md`](docs/architecture/auth-and-security.md) | Dual-identifier login, case-sensitive usernames, AES-256-GCM, admin role |
@@ -115,11 +116,21 @@ When working on specific features, refer to the authoritative documentation file
 | **Google Docs & Drive Sync** | [`docs/integrations/google-docs-drive.md`](docs/integrations/google-docs-drive.md) | Restricted OAuth (`drive.file`), clinical folder tree, native doc upload, auto-sync |
 | **Anatomy Atlas & High-Speed Rendering** | [`docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md`](docs/features/ANATOMY_ATLAS_CROSS_SECTIONAL.md) | 49 eAnatomy modules, 60–120 FPS RAF cine scrub, off-thread img.decode ring buffer, zero-reflow SVG projection |
 | **Vitrea 3D VRT & GIR Raymarcher** | [`docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md`](docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md) | 6-tap normal gradient, Blinn-Phong GIR specular, stochastic jitter, early ray exit, Vitrea presets |
+| **Clinical Diff & Templates** | [`docs/features/clinical-revision-diff-and-templates.md`](docs/features/clinical-revision-diff-and-templates.md) | Milestone snapshots (v1/v2/v3), LCS diff viewer, pure bullets vs H3, two-tier impression |
 | **MCP & AI Agent Connectivity** | [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md) | Universal Stdio/SSE MCP server, tenant isolation, RBAC scopes, extensible tool registry |
+| **Clinical Reporting & Rules** | [`docs/reporting/CLINICAL_REPORTING_RULES.md`](docs/reporting/CLINICAL_REPORTING_RULES.md) | Official 2-heading format, pure bullets, impression synthesis, age gates, golden templates |
 | **Full Documentation Index** | [`docs/INDEX.md`](docs/INDEX.md) | Master table of contents and complete map of all documentation |
 
 ## 17. Model Context Protocol (MCP) & AI Agent Invariant
 - **Universal Tool Registry & RBAC**: All AI agent interactions MUST register via `McpToolRegistry` with default-deny RBAC scopes.
 - **Tenant Isolation & Zero-Submit**: Every tool enforces row-level `tenantId`. Mutations are strictly confined to draft state (`status: 'draft'`).
 - **Tamper-Evident Audit**: Every tool execution triggers `auditService.log()`. Reference: [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md).
+
+## 18. Clinical Reporting & Impression Synthesis Invariant
+- **Strict 2-Heading Official Template (Default)**: All clinical reports default strictly to LGH Official standard: `<h3><strong>Technique</strong></h3>` and `<h3><strong>Findings</strong></h3>`. Zero intermediate subheadings inside Findings (no `Alignment:`, `Soft Tissues:`, etc.)—pure bullet points `<ul><li><p>...</p></li></ul>` only. Bold abnormal terms inline.
+- **Impression Synthesis & Subsumption Rule**: Impressions MUST be concise clinical syntheses (1–2 bullet points maximum). Never repeat findings. Subsume disc desiccation, osteophytes, and minor bulges into the primary spondylosis diagnosis. Omit non-compressive upper levels when dominant lower pathology exists. Zero measurements or clock hours in impression.
+- **Age-Gated Diagnostic Rule & Age Verification**: Patients under 30 must never be diagnosed with "spondylosis" (report as "mild disc bulges", "Schmorl's nodes", or "muscular spasm"). Never rely solely on scanner console DICOM age tags (`0010,1010`) which are frequently mistyped at registration (e.g. 11Y vs 27Y); verify clinical concordance and always give precedence to radiologist dictation.
+- **Voice Transcription Discrepancy Gate**: If voice-to-text repeats the same level/structure with conflicting findings or ambiguous swaps (e.g. ACL vs PCL), the AI MUST NOT guess or silently invert. If unambiguous upgrade, apply and highlight prominently (`⚠️ Clarification: ...`); if ambiguous, MUST ask the radiologist before saving.
+- **Auto-Fix Highlighting & Automated AI Critical Flagging**: Any corrected dictation slips/typos must be explicitly listed in the response (`📝 Transcription Polish: ...`). Acute cord compression, cauda equina syndrome, complete ligament tear, or acute hemorrhage are **automatically flagged by the AI** (never requiring manual tagging by the radiologist) using a clean siren emoji `<span title="🚨 Critical Finding: [Details]">🚨</span>` (hover shows specific critical finding) and setting `critical_finding = 1` / `priority = 'stat'` in `radsuite.db`.
+- Reference: [`docs/reporting/CLINICAL_REPORTING_RULES.md`](docs/reporting/CLINICAL_REPORTING_RULES.md).
 

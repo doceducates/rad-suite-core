@@ -201,15 +201,17 @@ function orthancHttp(method, endpointPath, payload = null, port = 18042, timeout
 }
 
 async function queryPacsStudies(filters = {}, port = 18042) {
-  const dateStr = filters.accession ? '' : resolveDicomDate(filters.date);
-  const modFilter = resolveDiscreteModality(filters.modality);
+  const isAccQuery = Boolean(filters.accession && String(filters.accession).trim().length > 0);
+  const dateStr = isAccQuery ? '' : resolveDicomDate(filters.date);
+  const isAllMod = !filters.modality || String(filters.modality).trim().toUpperCase() === 'ALL' || String(filters.modality).trim() === '*';
+  const modFilter = isAccQuery || isAllMod ? '' : resolveDiscreteModality(filters.modality);
   const patIdFilter = formatPatientIdFilter(filters.patientId);
 
   const queryPayload = {
     Level: 'Study',
     Query: {
-      StudyDate: dateStr, StudyTime: '', ModalitiesInStudy: filters.accession ? '' : modFilter, Modality: '',
-      AccessionNumber: filters.accession ? String(filters.accession).trim() : '',
+      StudyDate: dateStr, StudyTime: '', ModalitiesInStudy: isAccQuery ? '' : modFilter, Modality: '',
+      AccessionNumber: isAccQuery ? String(filters.accession).trim() : '',
       PatientID: patIdFilter, PatientName: '', StudyDescription: '', StudyInstanceUID: '',
       NumberOfStudyRelatedInstances: '', NumberOfStudyRelatedSeries: '',
       PatientAge: '', PatientBirthDate: '', PatientSex: '',
@@ -227,8 +229,8 @@ async function queryPacsStudies(filters = {}, port = 18042) {
       const c = await orthancHttp('GET', `/queries/${queryId}/answers/${idx}/content?simplify`, null, port);
       const rawName = c.PatientName || 'PATIENT';
       const cleanName = typeof rawName === 'string' ? rawName.replace(/\^/g, ' ').replace(/\s+/g, ' ').trim() : 'PATIENT';
-      const detectedMod = detectStudyModality(c.ModalitiesInStudy || c.Modality, c.StudyDescription, cleanName, modFilter, c.StudyTime);
-      if (modFilter && modFilter !== 'ALL' && modFilter !== '*' && detectedMod !== modFilter) {
+      const detectedMod = detectStudyModality(c.ModalitiesInStudy || c.Modality, c.StudyDescription, cleanName, modFilter || 'MR', c.StudyTime);
+      if (!isAccQuery && modFilter && modFilter !== 'ALL' && modFilter !== '*' && detectedMod !== modFilter) {
         continue;
       }
       const rawAge = c.PatientAge ? String(c.PatientAge).replace(/^0*(\d+).*$/, '$1') : '';
