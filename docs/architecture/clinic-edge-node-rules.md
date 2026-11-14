@@ -71,3 +71,13 @@ This document defines the strict operational rules, data invariants, and failure
   - **Resolution**:
     1. Technicians can push directly to Orthanc (`172.29.40.103:11115` AET `RADIANT`).
     2. Radiologists can export cases from Vitrea/RadiAnt and import directly via the Rad Suite Workstation Import UI (`/workspace`).
+
+---
+
+## 6. Structured Daily Logging & 3-Day Retention Invariant
+- **Rule**: Edge daemons (`clinic-agent.js`, `clinic-watchdog.js`, `pacs-worker.js`, `uploader-worker.js`) MUST use structured daily rolling logs managed by `clinic-logger.js`.
+- **Retention Invariant**:
+  - Keep strictly **2 to 3 days of logs** (`clinic-node-YYYY-MM-DD.log`). Files older than 72 hours (3 days) are automatically deleted on startup and every 60 minutes.
+  - Runaway legacy static service logs (`agent.err.log`, `watchdog.err.log`, `orthanc.err.log`) exceeding 5 MB are automatically truncated to preserve a maximum 1 MB tail to protect disk space.
+- **Remote Diagnostics**:
+  - Radiologists and remote agents can query recent edge logs via reverse heartbeat (`action: 'get-logs'` with optional `{ lines, level, service }`) or trigger retention maintenance (`action: 'prune-logs'`) directly from the Web Workstation (`/clinic-node` -> System Health / Tools).

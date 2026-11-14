@@ -32,10 +32,15 @@ $files = @(
   "upload-queue.js",
   "s3-uploader.js",
   "system-metrics.js",
-  "clinic-watchdog.js"
+  "clinic-watchdog.js",
+  "pacs-worker.js",
+  "uploader-worker.js",
+  "sync-case-slices.js",
+  "wifi-hopper.js",
+  "clinic-logger.js"
 )
 
-Write-Host "[+] Downloading all 10 edge scripts atomically from $RadSuiteUrl..." -ForegroundColor Green
+Write-Host "[+] Downloading all $($files.Count) edge scripts atomically from $RadSuiteUrl..." -ForegroundColor Green
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
 
 $downloadedCount = 0

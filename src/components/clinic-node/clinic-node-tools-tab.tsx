@@ -51,6 +51,8 @@ export function ClinicNodeToolsTab({
         onExecute={(command) => onAction('exec', { command })}
         onUpdateScript={() => onAction('update-script')}
         onUninstallAgent={() => onAction('uninstall-agent')}
+        onGetLogs={(options) => onAction('get-logs', options || { lines: 150 })}
+        onPruneLogs={() => onAction('prune-logs')}
         online={telemetry.online}
       />
 

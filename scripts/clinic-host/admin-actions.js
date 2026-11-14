@@ -182,21 +182,10 @@ async function handleAdminAction(actionPayload, context) {
   if (actionPayload === 'update-script') {
     const baseUrl = (config.radSuiteUrl || 'https://radiology.sehatai.org').replace(/\/+$/, '');
     const files = [
-      'clinic-agent.js',
-      'pacs-worker.js',
-      'uploader-worker.js',
-      'admin-actions.js',
-      'storage-actions.js',
-      'local-inventory.js',
-      'pacs-harvester.js',
-      'pacs-query-helpers.js',
-      'diagnostics.js',
-      'upload-queue.js',
-      's3-uploader.js',
-      'system-metrics.js',
-      'clinic-watchdog.js',
-      'sync-case-slices.js',
-      'wifi-hopper.js',
+      'clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js',
+      'storage-actions.js', 'local-inventory.js', 'pacs-harvester.js', 'pacs-query-helpers.js',
+      'diagnostics.js', 'upload-queue.js', 's3-uploader.js', 'system-metrics.js',
+      'clinic-watchdog.js', 'sync-case-slices.js', 'wifi-hopper.js', 'clinic-logger.js'
     ];
     const snapshotDir = path.join(__dirname, 'snapshots', 'last_known_good');
     if (!fs.existsSync(snapshotDir)) {
@@ -321,6 +310,13 @@ async function handleAdminAction(actionPayload, context) {
       return respond(setLastCommandOutput, sendHeartbeat, 'run-diagnostics', `Diagnostics passed: HTTP [${diag.orthancHttp.status}], S3 [${diag.s3Write.status}], PACS [${diag.hospitalPacs.status}]`);
     } catch (e) {
       return respond(setLastCommandOutput, sendHeartbeat, 'run-diagnostics', '', e.message, 1);
+    }
+  }
+
+  if (actionPayload === 'get-logs' || actionPayload.startsWith('get-logs:') || actionPayload === 'prune-logs') {
+    const logger = safeReq('./clinic-logger');
+    if (logger.handleLogAdminAction) {
+      return await logger.handleLogAdminAction(actionPayload, setLastCommandOutput, sendHeartbeat);
     }
   }
 

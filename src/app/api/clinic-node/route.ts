@@ -41,6 +41,8 @@ const ClinicActionSchema = z.object({
     'set-peer-cooperation',
     'uninstall-agent',
     'save-all-settings',
+    'get-logs',
+    'prune-logs',
   ]),
   payload: z.any().optional(),
 });

@@ -173,7 +173,9 @@ export type ClinicActionType =
   | 'purge-local-study' | 'purge-synced-older-than' | 'set-harvest-schedule'
   | 'set-stall-watchdog' | 'set-peer-cooperation'
   | 'uninstall-agent'
-  | 'save-all-settings';
+  | 'save-all-settings'
+  | 'get-logs'
+  | 'prune-logs';
 
 export interface ActiveDownloadStatus {
   accession: string;

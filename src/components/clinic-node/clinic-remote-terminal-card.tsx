@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Terminal, Play, RotateCcw, ArrowUpCircle, CheckCircle2, AlertTriangle, Copy, Check, Trash2 } from 'lucide-react';
+import { Terminal, Play, RotateCcw, ArrowUpCircle, CheckCircle2, AlertTriangle, Copy, Check, Trash2, FileText, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/modal';
 import type { ClinicCommandResult } from '@/services/clinic-node.service';
@@ -11,10 +11,14 @@ interface ClinicRemoteTerminalCardProps {
   onExecute: (command: string) => Promise<void>;
   onUpdateScript: () => Promise<void>;
   onUninstallAgent?: () => Promise<void>;
+  onGetLogs?: (options?: { lines?: number; level?: string; service?: string }) => Promise<void>;
+  onPruneLogs?: () => Promise<void>;
   online: boolean;
 }
 
 const PRESET_COMMANDS = [
+  { label: 'View Today Logs', cmd: 'powershell -Command "Get-Content C:\\MedicalSandbox\\Logs\\clinic-node-*.log -Tail 50"' },
+  { label: 'List Logs Dir', cmd: 'dir C:\\MedicalSandbox\\Logs' },
   { label: 'Query Orthanc', cmd: 'sc.exe query Orthanc' },
   { label: 'Check Port 11115', cmd: 'netstat -ano | findstr 11115' },
   { label: 'Process List', cmd: 'tasklist /fi "imagename eq orthanc.exe"' },
@@ -27,11 +31,15 @@ export function ClinicRemoteTerminalCard({
   onExecute,
   onUpdateScript,
   onUninstallAgent,
+  onGetLogs,
+  onPruneLogs,
   online,
 }: ClinicRemoteTerminalCardProps) {
   const [command, setCommand] = useState('sc.exe query Orthanc');
   const [running, setRunning] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [fetchingLogs, setFetchingLogs] = useState(false);
+  const [pruningLogs, setPruningLogs] = useState(false);
   const [uninstalling, setUninstalling] = useState(false);
   const [uninstallModalOpen, setUninstallModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -89,7 +97,41 @@ export function ClinicRemoteTerminalCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onGetLogs && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                setFetchingLogs(true);
+                try { await onGetLogs({ lines: 150 }); } finally { setFetchingLogs(false); }
+              }}
+              disabled={fetchingLogs || !online}
+              className="gap-1.5 text-xs text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/10"
+              title="Query the latest structured diagnostic logs from the Clinic PC"
+            >
+              <FileText className={`w-3.5 h-3.5 ${fetchingLogs ? 'animate-spin' : ''}`} />
+              <span>{fetchingLogs ? 'Fetching...' : 'Query Logs'}</span>
+            </Button>
+          )}
+
+          {onPruneLogs && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                setPruningLogs(true);
+                try { await onPruneLogs(); } finally { setPruningLogs(false); }
+              }}
+              disabled={pruningLogs || !online}
+              className="gap-1.5 text-xs text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
+              title="Enforce 2-3 days log retention and truncate oversized files"
+            >
+              <Scissors className={`w-3.5 h-3.5 ${pruningLogs ? 'animate-spin' : ''}`} />
+              <span>{pruningLogs ? 'Pruning...' : 'Prune (3d Limit)'}</span>
+            </Button>
+          )}
+
           <Button
             variant="outline"
             size="sm"

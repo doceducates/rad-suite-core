@@ -19,6 +19,9 @@ function safeRequire(modPath) {
   try { return require(modPath); } catch { return {}; }
 }
 
+const logger = safeRequire('./clinic-logger');
+if (logger.patchConsole) logger.patchConsole('UPLOADER');
+
 function loadConfig() {
   try {
     if (fs.existsSync(CONFIG_PATH)) {

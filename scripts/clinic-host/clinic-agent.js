@@ -18,6 +18,10 @@ function safeRequire(modPath) {
   try { delete require.cache[require.resolve(modPath)]; return require(modPath); } catch { return {}; }
 }
 
+const logger = safeRequire('./clinic-logger');
+if (logger.patchConsole) logger.patchConsole('SUPERVISOR');
+if (logger.pruneLogs) { logger.pruneLogs(3); setInterval(() => logger.pruneLogs(3), 3600000); }
+
 const PORT = process.env.PORT || 3005;
 const HOST = '127.0.0.1';
 const CONFIG_PATH = path.join(__dirname, 'agent-config.json');
@@ -70,7 +74,7 @@ function fetchUrlText(url, token) {
 
 async function selfHealScripts(config) {
   const baseUrl = (config.radSuiteUrl || 'https://radiology.sehatai.org').replace(/\/+$/, '');
-  const files = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'local-inventory.js', 'storage-actions.js', 'pacs-harvester.js', 'pacs-query-helpers.js', 'upload-queue.js', 's3-uploader.js', 'diagnostics.js', 'system-metrics.js', 'admin-actions.js', 'clinic-watchdog.js', 'wifi-hopper.js'];
+  const files = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'local-inventory.js', 'storage-actions.js', 'pacs-harvester.js', 'pacs-query-helpers.js', 'upload-queue.js', 's3-uploader.js', 'diagnostics.js', 'system-metrics.js', 'admin-actions.js', 'clinic-watchdog.js', 'wifi-hopper.js', 'clinic-logger.js'];
   const healed = [];
   for (const f of files) {
     try {

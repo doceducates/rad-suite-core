@@ -26,6 +26,18 @@ export function isPersonalQueueFilter(filter?: PacsQueryFilter): boolean {
 }
 
 export function matchesDate(studyDateStr: string, filter: PacsQueryFilter, claimedAtStr?: string | null): boolean {
+  // Clinician convenience: If searching for a specific accession, MRN, or numeric identifier,
+  // do not restrict by date range so older cases in the database are immediately found.
+  if (!filter.dateRange || filter.dateRange === 'all') {
+    const cleanQ = (filter.query || '').trim();
+    if (cleanQ && /^\d{5,16}$/.test(cleanQ)) {
+      return true;
+    }
+    if (filter.accessionNumber || filter.patientMrn || (filter as any).patientId) {
+      return true;
+    }
+  }
+
   const studyTime = parseStudyTimestamp(studyDateStr);
   const claimTime = claimedAtStr ? parseStudyTimestamp(claimedAtStr) : 0;
 
@@ -37,17 +49,6 @@ export function matchesDate(studyDateStr: string, filter: PacsQueryFilter, claim
   const isPersonalQueue = isPersonalQueueFilter(filter);
   const time = isPersonalQueue ? (claimTime || studyTime) : (studyTime || claimTime);
   if (!time || isNaN(time)) return true;
-
-  // If clinician is actively searching for a case, do not block older cases by default shift window
-  const hasActiveSearch = Boolean(
-    filter.query?.trim() ||
-    filter.accessionNumber?.trim() ||
-    filter.patientMrn?.trim() ||
-    filter.patientName?.trim()
-  );
-  if (hasActiveSearch && (!filter.dateRange || filter.dateRange === 'shift' || filter.dateRange === 'recent' || filter.dateRange === '48h')) {
-    return true;
-  }
 
   // Custom date range takes precedence when specified
   if (filter.dateRange === 'custom' || filter.dateFrom || filter.dateTo) {
@@ -102,8 +103,10 @@ export function matchesText(study: PacsStudyResult, q?: string): boolean {
 }
 
 export function matchesStatus(study: PacsStudyResult, filterStatus?: string): boolean {
-  if (!filterStatus || filterStatus === 'all') return true;
   const s = (study.status || 'scheduled').toLowerCase();
+  if (filterStatus === 'cancelled') return s === 'cancelled';
+  if (s === 'cancelled') return false; // Retired/cancelled studies hidden unless explicitly requested
+  if (!filterStatus || filterStatus === 'all') return true;
   if (filterStatus === 'scheduled' || filterStatus === 'awaiting_report') return s === 'scheduled' || s === 'awaiting_report';
   if (filterStatus === 'draft') return s === 'draft';
   if (filterStatus === 'preliminary') return s === 'preliminary';
@@ -209,14 +212,13 @@ export function isFilmChargesStudy(studyDescription?: string, cpt?: string): boo
 
 export function matchesFilmCharges(
   study: PacsStudyResult,
-  hideFilmCharges?: boolean,
-  isSearchActive?: boolean
+  hideFilmCharges?: boolean
 ): boolean {
-  // If user searched directly or explicitly toggled show, keep all studies
-  if (isSearchActive || hideFilmCharges === false) {
+  // Only show film charges when user explicitly unchecks / sets hideFilmCharges === false
+  if (hideFilmCharges === false) {
     return true;
   }
-  // By default (hideFilmCharges undefined or true), hide film charges
+  // By default (hideFilmCharges undefined or true), always hide film charges
   return !study.isFilmCharges;
 }
 

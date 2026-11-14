@@ -16,13 +16,19 @@ const http = require('http'), https = require('https'), fs = require('fs'), path
 process.on('uncaughtException', (err) => console.error('[WATCHDOG_UNCAUGHT]', err.message));
 process.on('unhandledRejection', (err) => console.error('[WATCHDOG_REJECTION]', err && err.message));
 
+function safeRequire(modPath) {
+  try { return require(modPath); } catch { return {}; }
+}
+const logger = safeRequire('./clinic-logger');
+if (logger.patchConsole) logger.patchConsole('WATCHDOG');
+
 const SCRIPTS_DIR = __dirname, BASE_DIR = path.resolve(SCRIPTS_DIR, '..');
 const NODE_EXE = fs.existsSync(path.join(BASE_DIR, 'bin', 'node.exe')) ? path.join(BASE_DIR, 'bin', 'node.exe') : 'node.exe';
 const NSSM_EXE = path.join(BASE_DIR, 'bin', 'nssm.exe'), AGENT_JS = path.join(SCRIPTS_DIR, 'clinic-agent.js'), AGENT_BAK = path.join(SCRIPTS_DIR, 'clinic-agent.js.bak');
 const CONFIG_PATH = path.join(SCRIPTS_DIR, 'agent-config.json'), PIPELINE_HB_PATH = path.join(SCRIPTS_DIR, 'pipeline-heartbeat.json');
 
 let lastSoftRestartAt = 0;
-const REQUIRED_FILES = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js', 'storage-actions.js', 'local-inventory.js', 'pacs-harvester.js', 'diagnostics.js', 'upload-queue.js', 's3-uploader.js', 'system-metrics.js'];
+const REQUIRED_FILES = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js', 'storage-actions.js', 'local-inventory.js', 'pacs-harvester.js', 'diagnostics.js', 'upload-queue.js', 's3-uploader.js', 'system-metrics.js', 'clinic-logger.js'];
 
 let consecutiveAgentDown = 0;
 let lastSelfHealAt = 0;
