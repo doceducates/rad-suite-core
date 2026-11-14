@@ -329,9 +329,26 @@ Administrators can safely stop and decommission clinic edge nodes directly from 
    - Prominently accessible on `ClinicPowerCard`. Instantly pauses or resumes automated PACS harvesting and WAN S3 uploads across all workers without navigating sub-tabs.
    - Displays live amber `Sync Paused` badge when paused.
 2. **Hospital PACS Read-Only Invariant Enforcement**:
-   - Strict read-only isolation: queries to `10.0.0.100:8040` (`HMIS_PACS`) are strictly DIMSE `C-FIND` and `C-GET`.
-   - Command Shield: Inline and admin `exec:` handlers reject any command containing `10.0.0.100` combined with destructive verbs (`del`, `delete`, `rmdir`, `-X DELETE`, `format`, `drop`).
+   - Strict read-only isolation: queries to `172.29.43.250:8040` (`HMIS_PACS`) are strictly DIMSE `C-FIND` and `C-GET`.
+   - Command Shield: Inline and admin `exec:` handlers reject any command containing `172.29.43.250` combined with destructive verbs (`del`, `delete`, `rmdir`, `-X DELETE`, `format`, `drop`).
    - Local Sandbox Scoping: Storage purges are strictly restricted to local Orthanc port 18042 (`127.0.0.1`).
+
+---
+
+## 27. Zero-Config Edge Node Auto-Registration & Dynamic Bundle Packaging
+1. **Automated Zero-Config Cloud Handshake (`POST /api/clinic-node/handshake`)**:
+   - Upon initial installation or first boot, `clinic-agent.js` and `install-sandbox.ps1` execute `clinic-handshake-client.js` with hardware fingerprinting (OS hostname, MAC addresses, LAN IP).
+   - The cloud server automatically derives a deterministic `node-<hostname>` ID and checks for physical collisions (appending `-2`, `-3` if different hardware shares an identical computer name).
+   - New nodes are automatically provisioned in `.clinic_nodes_registry.json` and appear live in the workstation UI immediately.
+2. **Cluster Role Partitioning & Bandwidth Protection**:
+   - The first online node is provisioned as `primary` (`isPrimaryHarvester: true`, `partition: 0`).
+   - Any subsequent edge nodes on the hospital network automatically receive `secondary_console` (`isPrimaryHarvester: false`, `partition: 1`, `peerCooperation: true`).
+   - This prevents multiple workstations from competing for PACS DIMSE C-GET bandwidth or crashing port 8040.
+3. **Dynamic Bundle Discovery & Resilient Binary Streaming**:
+   - `src/services/clinic-node-manifest.service.ts` dynamically scans `scripts/clinic-host/` using `getClinicHostFiles()`, guaranteeing that all companion scripts (`clinic-logger.js`, `wifi-hopper.js`, `clinic-agent-recovery.js`, etc.) and future scripts are automatically bundled.
+   - Dedicated manifest route (`GET /api/clinic-node/manifest`) computes composite SHA256 hashes to drive automated OTA updates.
+   - Binary Streaming (`GET /api/clinic-node/agent-script?file=node.exe|Orthanc.exe|nssm.exe`): Serves Windows standalone binaries directly from the VPS, shielding edge installations from hospital firewall blocks on `nodejs.org` or `nssm.cc`.
+
 
 
 
