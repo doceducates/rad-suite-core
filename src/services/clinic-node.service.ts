@@ -28,7 +28,10 @@ import {
   clearNodeDecommissioned,
   isNodeDecommissioned,
   DEFAULT_TELEMETRY,
+  getNodesStore,
 } from './clinic-node-storage';
+export { handshakeClinicNode, type ClinicHandshakePayload, type ClinicHandshakeResult } from './clinic-node-registration.service';
+export { getNodesStore };
 
 const HEARTBEAT_TIMEOUT_MS = 45000;
 
@@ -45,28 +48,7 @@ export function updateClinicNodeConfig(nodeId: string, updates: Partial<ClinicNo
   return { success: true };
 }
 
-function getNodesStore(): Map<string, ClinicNodeTelemetry> {
-  if (!(globalThis as any).__rad_suite_clinic_nodes) {
-    const map = new Map<string, ClinicNodeTelemetry>();
-    const diskMeta = readRegistryDisk();
-    const diskKeys = Object.keys(diskMeta);
 
-    if (diskKeys.length > 0) {
-      for (const [id, meta] of Object.entries(diskMeta)) {
-        map.set(id, {
-          ...DEFAULT_TELEMETRY,
-          nodeId: id,
-          name: meta.name || id,
-          hostname: meta.hostname || '',
-        });
-      }
-    } else {
-      map.set(DEFAULT_TELEMETRY.nodeId, { ...DEFAULT_TELEMETRY });
-    }
-    (globalThis as any).__rad_suite_clinic_nodes = map;
-  }
-  return (globalThis as any).__rad_suite_clinic_nodes;
-}
 
 export function getClinicNodeStatus(nodeId?: string): ClinicNodeTelemetry {
   const store = getNodesStore();

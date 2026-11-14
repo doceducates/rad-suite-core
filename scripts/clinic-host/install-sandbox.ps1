@@ -95,20 +95,38 @@ if (Test-Path $cfgFile) {
 # 5. Bootstrap Portable Node.js (Zero Dev Tools Required)
 $nodeExe = "$BaseDir\bin\node.exe"
 if (-not (Test-Path $nodeExe)) {
+  $localNode = "$sourceDir\node.exe"
   $cmdNode = Get-Command node.exe -ErrorAction SilentlyContinue
   $sysNode = if ($cmdNode) { $cmdNode.Source } else { $null }
-  if ($sysNode) {
+
+  if (Test-Path $localNode) {
+    Write-Host "[+] Local Node.js detected in package: $localNode" -ForegroundColor Green
+    Copy-Item $localNode $nodeExe -Force
+  } elseif ($sysNode) {
     Write-Host "[+] System Node.js detected at: $sysNode" -ForegroundColor Green
     Copy-Item $sysNode $nodeExe -Force
   } else {
-    Write-Host "[*] No Node.js found on system. Downloading portable standalone binary..." -ForegroundColor Yellow
-    $nodeUrl = "https://nodejs.org/dist/v20.18.0/win-x64/node.exe"
+    Write-Host "[*] No local Node.js found. Attempting download from Rad Suite Cloud..." -ForegroundColor Yellow
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+    $cloudNodeUrl = "$RadSuiteUrl/api/clinic-node/agent-script?file=node.exe"
+    $downloadSuccess = $false
     try {
-      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
-      Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeExe -UseBasicParsing -TimeoutSec 120
-      Write-Host "[+] Portable Node.js bootstrapped to $nodeExe" -ForegroundColor Green
-    } catch {
-      Write-Warning "Could not download Node.js automatically: $_. Please ensure internet access is active."
+      Invoke-WebRequest -Uri $cloudNodeUrl -Headers @{ "x-clinic-token" = $ClinicToken } -OutFile $nodeExe -UseBasicParsing -TimeoutSec 120
+      if ((Test-Path $nodeExe) -and ((Get-Item $nodeExe).Length -gt 1000000)) {
+        Write-Host "[+] Node.js downloaded from Rad Suite Cloud." -ForegroundColor Green
+        $downloadSuccess = $true
+      }
+    } catch {}
+
+    if (-not $downloadSuccess) {
+      Write-Host "[*] Downloading portable standalone binary from nodejs.org..." -ForegroundColor Yellow
+      $nodeUrl = "https://nodejs.org/dist/v20.18.0/win-x64/node.exe"
+      try {
+        Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeExe -UseBasicParsing -TimeoutSec 180
+        Write-Host "[+] Portable Node.js bootstrapped to $nodeExe" -ForegroundColor Green
+      } catch {
+        Write-Warning "Could not download Node.js automatically: $_. Please ensure internet access is active."
+      }
     }
   }
 }
@@ -118,21 +136,46 @@ $nssmExe = "$BaseDir\bin\nssm.exe"
 if (-not (Test-Path $nssmExe)) {
   $localNssm = "$sourceDir\nssm.exe"
   if (Test-Path $localNssm) {
+    Write-Host "[+] Local NSSM detected in package: $localNssm" -ForegroundColor Green
     Copy-Item $localNssm $nssmExe -Force
   } else {
-    Write-Host "[*] Downloading lightweight service manager (NSSM)..." -ForegroundColor Yellow
+    Write-Host "[*] Attempting NSSM download from Rad Suite Cloud..." -ForegroundColor Yellow
+    $cloudNssmUrl = "$RadSuiteUrl/api/clinic-node/agent-script?file=nssm.exe"
+    $nssmSuccess = $false
     try {
-      $nssmZip = "$BaseDir\bin\nssm.zip"
-      $nssmUrl = "https://nssm.cc/release/nssm-2.24.zip"
-      Invoke-WebRequest -Uri $nssmUrl -OutFile $nssmZip -UseBasicParsing -TimeoutSec 60
-      Expand-Archive -Path $nssmZip -DestinationPath "$BaseDir\bin\nssm_temp" -Force
-      Copy-Item "$BaseDir\bin\nssm_temp\nssm-2.24\win64\nssm.exe" $nssmExe -Force
-      Remove-Item "$BaseDir\bin\nssm_temp" -Recurse -Force -ErrorAction SilentlyContinue
-      Remove-Item $nssmZip -Force -ErrorAction SilentlyContinue
-      Write-Host "[+] NSSM bootstrapped to $nssmExe" -ForegroundColor Green
-    } catch {
-      Write-Warning "Could not download NSSM automatically. Falling back to native Windows sc.exe"
+      Invoke-WebRequest -Uri $cloudNssmUrl -Headers @{ "x-clinic-token" = $ClinicToken } -OutFile $nssmExe -UseBasicParsing -TimeoutSec 60
+      if ((Test-Path $nssmExe) -and ((Get-Item $nssmExe).Length -gt 50000)) {
+        Write-Host "[+] NSSM downloaded from Rad Suite Cloud." -ForegroundColor Green
+        $nssmSuccess = $true
+      }
+    } catch {}
+
+    if (-not $nssmSuccess) {
+      Write-Host "[*] Downloading lightweight service manager (NSSM) from nssm.cc..." -ForegroundColor Yellow
+      try {
+        $nssmZip = "$BaseDir\bin\nssm.zip"
+        $nssmUrl = "https://nssm.cc/release/nssm-2.24.zip"
+        Invoke-WebRequest -Uri $nssmUrl -OutFile $nssmZip -UseBasicParsing -TimeoutSec 60
+        Expand-Archive -Path $nssmZip -DestinationPath "$BaseDir\bin\nssm_temp" -Force
+        Copy-Item "$BaseDir\bin\nssm_temp\nssm-2.24\win64\nssm.exe" $nssmExe -Force
+        Remove-Item "$BaseDir\bin\nssm_temp" -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item $nssmZip -Force -ErrorAction SilentlyContinue
+        Write-Host "[+] NSSM bootstrapped to $nssmExe" -ForegroundColor Green
+      } catch {
+        Write-Warning "Could not download NSSM automatically. Falling back to native Windows sc.exe"
+      }
     }
+  }
+}
+
+# 6b. Cloud Handshake & Dynamic Auto-Registration
+Write-Host "[+] Initiating Cloud Handshake with $RadSuiteUrl..." -ForegroundColor Cyan
+if (Test-Path $nodeExe) {
+  try {
+    $handshakeOut = & "$nodeExe" "$BaseDir\Scripts\clinic-agent.js" --handshake 2>&1
+    Write-Host "[+] Handshake Output: $handshakeOut" -ForegroundColor Green
+  } catch {
+    Write-Warning "Initial handshake execution skipped: $_"
   }
 }
 
@@ -261,6 +304,14 @@ try {
   Write-Host "[+] 24/7 Always-On power profile applied (Sleep/Hibernate permanently disabled)." -ForegroundColor Green
 } catch {
   Write-Warning "Power profile optimization skipped: $_"
+}
+
+Start-Sleep -Seconds 2
+$agentSvc = Get-Service -Name RadSuiteEdgeAgent -ErrorAction SilentlyContinue
+if ($agentSvc -and $agentSvc.Status -eq 'Running') {
+  Write-Host "[+] Service Health: RadSuiteEdgeAgent is RUNNING in Session 0" -ForegroundColor Green
+} else {
+  Write-Warning "Service RadSuiteEdgeAgent status: $($agentSvc.Status). Logs at $BaseDir\Logs\agent.err.log"
 }
 
 Write-Host "==========================================================" -ForegroundColor Green

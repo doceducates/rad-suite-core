@@ -106,6 +106,29 @@ export function writeRegistryDisk(store: Map<string, ClinicNodeTelemetry>): void
   } catch {}
 }
 
+export function getNodesStore(): Map<string, ClinicNodeTelemetry> {
+  if (!(globalThis as any).__rad_suite_clinic_nodes) {
+    const map = new Map<string, ClinicNodeTelemetry>();
+    const diskMeta = readRegistryDisk();
+    const diskKeys = Object.keys(diskMeta);
+
+    if (diskKeys.length > 0) {
+      for (const [id, meta] of Object.entries(diskMeta)) {
+        map.set(id, {
+          ...DEFAULT_TELEMETRY,
+          nodeId: id,
+          name: meta.name || id,
+          hostname: meta.hostname || '',
+        });
+      }
+    } else {
+      map.set(DEFAULT_TELEMETRY.nodeId, { ...DEFAULT_TELEMETRY });
+    }
+    (globalThis as any).__rad_suite_clinic_nodes = map;
+  }
+  return (globalThis as any).__rad_suite_clinic_nodes;
+}
+
 export function readPendingActionDisk(nodeId: string): string | null {
   try {
     if (fs.existsSync(PENDING_ACTIONS_FILE)) {

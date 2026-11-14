@@ -26,6 +26,10 @@ const PORT = process.env.PORT || 3005;
 const HOST = '127.0.0.1';
 const CONFIG_PATH = path.join(__dirname, 'agent-config.json');
 
+if (process.argv.includes('--handshake')) {
+  return safeRequire('./clinic-handshake-client').runCli?.(CONFIG_PATH);
+}
+
 let lastCommandOutput = null, lastDiagnostics = null, currentScriptVersion = null, pacsWorker = null, uploaderWorker = null;
 let sharedPacsStatus = { connected: false, message: 'Starting pacs-worker...' };
 let sharedActiveDownload = null, sharedDownloadQueue = [], sharedActiveUpload = null, sharedUploadQueue = [];
@@ -51,39 +55,13 @@ function loadConfig() {
   }
   const host = (os.hostname() || 'pc').toUpperCase().trim(), autoId = `node-${host.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;
   let needsSave = false;
-  if (!cfg.nodeId || cfg.nodeId === 'auto' || cfg.nodeId === 'clinic-pc-primary') { cfg.nodeId = autoId; needsSave = true; }
-  if (!cfg.name || cfg.name === 'auto' || cfg.name === 'Primary Workstation') { cfg.name = host; needsSave = true; }
-  if (cfg.primaryHostname !== host) { cfg.primaryHostname = host; needsSave = true; }
+  if (!cfg.nodeId || cfg.nodeId === 'auto' || cfg.nodeId === 'clinic-pc-primary') { cfg.nodeId = autoId; cfg.needsHandshake = true; needsSave = true; }
+  if (!cfg.name || cfg.name === 'auto' || cfg.name === 'Primary Workstation') { cfg.name = host; cfg.needsHandshake = true; needsSave = true; }
+  if (cfg.primaryHostname !== host) { cfg.primaryHostname = host; cfg.needsHandshake = true; needsSave = true; }
   if (needsSave) saveConfig(cfg);
   return cfg;
 }
 
-function fetchUrlText(url, token) {
-  return new Promise((resolve, reject) => {
-    const parsed = new URL(url);
-    const client = parsed.protocol === 'https:' ? https : http;
-    const req = client.get(parsed, { headers: { Authorization: `Bearer ${token}`, 'x-clinic-token': token }, timeout: 12000 }, (res) => {
-      if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
-      let body = '';
-      res.on('data', (c) => (body += c));
-      res.on('end', () => resolve(body));
-    });
-    req.on('error', reject);
-  });
-}
-
-async function selfHealScripts(config) {
-  const baseUrl = (config.radSuiteUrl || 'https://radiology.sehatai.org').replace(/\/+$/, '');
-  const files = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'local-inventory.js', 'storage-actions.js', 'pacs-harvester.js', 'pacs-query-helpers.js', 'upload-queue.js', 's3-uploader.js', 'diagnostics.js', 'system-metrics.js', 'admin-actions.js', 'clinic-watchdog.js', 'wifi-hopper.js', 'clinic-logger.js'];
-  const healed = [];
-  for (const f of files) {
-    try {
-      const code = await fetchUrlText(`${baseUrl}/api/clinic-node/agent-script?file=${f}`, config.clinicNodeToken);
-      if (code && code.length > 50) { fs.writeFileSync(path.join(__dirname, f), code, 'utf8'); healed.push(f); }
-    } catch {}
-  }
-  return healed;
-}
 // Worker Supervisors
 function startPacsWorker() {
   const script = path.join(__dirname, 'pacs-worker.js');
@@ -265,21 +243,8 @@ async function onAdminAction(actionPayload) {
   if (actionPayload === 'uninstall-agent' || actionPayload === 'uninstall') {
     lastCommandOutput = { command: 'uninstall-agent', stdout: 'Teardown initiated: scheduled task deleted, services stopping, agent uninstalling.', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
     await sendHeartbeat().catch(() => {});
-    const baseDir = path.resolve(__dirname, '..'), n1 = path.join(baseDir, 'bin', 'nssm.exe'), n2 = path.join(__dirname, 'nssm.exe');
-    const n = fs.existsSync(n1) ? n1 : (fs.existsSync(n2) ? n2 : null);
-    const teardownCmd = [
-      'ping 127.0.0.1 -n 3 >nul',
-      'schtasks /Delete /TN "RadSuite_Immortal_Lifeline" /F >nul 2>&1',
-      n ? `"${n}" stop RadSuiteWatchdog >nul 2>&1 & "${n}" remove RadSuiteWatchdog confirm >nul 2>&1` : '',
-      n ? `"${n}" stop RadSuiteEdgeAgent >nul 2>&1 & "${n}" remove RadSuiteEdgeAgent confirm >nul 2>&1` : '',
-      n ? `"${n}" stop Orthanc >nul 2>&1 & "${n}" remove Orthanc confirm >nul 2>&1` : '',
-      'sc stop RadSuiteWatchdog >nul 2>&1 & sc delete RadSuiteWatchdog >nul 2>&1',
-      'sc stop RadSuiteEdgeAgent >nul 2>&1 & sc delete RadSuiteEdgeAgent >nul 2>&1',
-      'sc stop Orthanc >nul 2>&1 & sc delete Orthanc >nul 2>&1',
-      'netsh advfirewall firewall delete rule name="RadSuite DICOM Edge (11115)" >nul 2>&1',
-    ].filter(Boolean).join(' & ');
-    require('child_process').spawn('cmd.exe', ['/c', teardownCmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    setTimeout(() => process.exit(0), 1200);
+    const rec = safeRequire('./clinic-agent-recovery');
+    if (rec.executeTeardown) rec.executeTeardown();
     return;
   }
 
@@ -303,7 +268,8 @@ async function onAdminAction(actionPayload) {
     });
   } catch (err) {
     console.error('[SUPERVISOR_ACTION_ERR]', err.message);
-    const healed = await selfHealScripts(config);
+    const rec = safeRequire('./clinic-agent-recovery');
+    const healed = rec.selfHealScripts ? await rec.selfHealScripts(config) : [];
     lastCommandOutput = { command: actionPayload.slice(0, 80), stdout: healed.length > 0 ? `Auto-healed ${healed.length} files` : '', stderr: err.message, exitCode: 1, timestamp: new Date().toISOString() };
     await sendHeartbeat().catch(() => {});
   }
@@ -322,7 +288,12 @@ const server = http.createServer((req, res) => {
   res.end();
 });
 
-server.listen(PORT, HOST, () => {
+server.listen(PORT, HOST, async () => {
+  const initCfg = loadConfig();
+  if (initCfg.needsHandshake !== false) {
+    const hs = safeRequire('./clinic-handshake-client');
+    if (hs.performHandshake) await hs.performHandshake(initCfg, saveConfig, currentScriptVersion).catch(() => {});
+  }
   const runDiag = () => {
     const dm = safeRequire('./diagnostics'), up = safeRequire('./s3-uploader'), met = safeRequire('./system-metrics');
     if (dm.runPreFlightDiagnostics) {
@@ -337,6 +308,11 @@ server.listen(PORT, HOST, () => {
   function scheduleNextHeartbeat() {
     const intervalMs = Math.max(2000, Math.min(120000, loadConfig().heartbeatIntervalMs || 5000));
     setTimeout(async () => {
+      const liveCfg = loadConfig();
+      if (liveCfg.needsHandshake) {
+        const hs = safeRequire('./clinic-handshake-client');
+        if (hs.performHandshake) await hs.performHandshake(liveCfg, saveConfig, currentScriptVersion).catch(() => {});
+      }
       await sendHeartbeat();
       scheduleNextHeartbeat();
     }, intervalMs);

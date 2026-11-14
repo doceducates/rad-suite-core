@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { HardDrive, Download, Plus, Check, Copy } from 'lucide-react';
+import { HardDrive, Download, Plus, Check, Copy, Zap } from 'lucide-react';
 import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +18,7 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
   const [nodeName, setNodeName] = useState('');
   const [hostname, setHostname] = useState('');
   const [modality, setModality] = useState('MR');
-  const [pacsHost, setPacsHost] = useState('127.0.0.1');
+  const [pacsHost, setPacsHost] = useState('172.29.43.250');
   const [pacsPort, setPacsPort] = useState('8040');
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -28,19 +28,16 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
   const configPreview = {
     nodeId: cleanNodeId || 'clinic-new-node',
     name: nodeName.trim() || cleanNodeId || 'Clinic Console',
-    primaryHostname: 'CLINIC-WORKSTATION-01',
-    radSuiteUrl: typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3780',
-    clinicNodeToken: 'node-token-key',
+    primaryHostname: hostname.trim() || 'CLINIC-WORKSTATION-01',
+    radSuiteUrl: typeof window !== 'undefined' ? window.location.origin : 'https://radiology.sehatai.org',
+    clinicNodeToken: 'clinic-secret-token',
     orthancHttpPort: 18042,
     pacs: { host: pacsHost, port: parseInt(pacsPort, 10) || 8040 },
-    s3: {
-      endpoint: 'https://s3.your-domain.com',
-      region: 'us-east-1',
-      bucket: 'rad-suite',
-    },
+    s3: { endpoint: 'https://s3.sehatai.org', region: 'us-east-1', bucket: 'rad-suite' },
     syncRules: {
       allowedModalities: modality === 'ALL' ? [] : [modality],
-      descriptionKeywords: modality === 'MR' ? ['brain', 'spine', 'lumbar', 'cervical'] : [],
+      descriptionKeywords: modality === 'MR' ? ['spine', 'cervical', 'dorsal', 'thoracic', 'lumbar'] : [],
+      bypassKeywords: false,
       syncMode: 'auto_filtered',
     },
   };
@@ -91,8 +88,6 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const downloadBundleUrl = `/api/clinic-node/bundle?nodeId=${encodeURIComponent(cleanNodeId || 'new-node')}`;
-
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="lg">
       <ModalHeader onClose={onClose}>
@@ -101,86 +96,85 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
         </div>
         <div>
           <ModalTitle>Deploy & Connect New Clinic Node</ModalTitle>
-          <ModalDescription>Register a new hospital DICOM workstation and generate pre-configured installation binaries.</ModalDescription>
+          <ModalDescription>Register a new hospital DICOM workstation with automated cloud handshake.</ModalDescription>
         </div>
       </ModalHeader>
 
       <ModalBody className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-on-surface">Friendly Display Name</label>
+        {/* Zero-Config Auto-Registration Fast-Track */}
+        <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-xs text-primary">
+              <Zap className="w-4 h-4 fill-primary" />
+              <span>Zero-Config Auto-Registration (Recommended)</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              No manual configuration required. Download the package, unzip on any Clinic PC, and run <code>install.bat</code>. The node will automatically register its hardware identity and come online.
+            </p>
+          </div>
+          <a href="/api/clinic-node/bundle" download="clinic-node-package.zip" className="shrink-0">
+            <Button size="sm" className="gap-1.5 text-xs whitespace-nowrap">
+              <Download className="w-3.5 h-3.5" />
+              Download Universal Package (.zip)
+            </Button>
+          </a>
+        </div>
+
+        {/* Manual Configuration (Optional) */}
+        <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider pt-1">
+          Or Pre-Configure Specific Settings (Optional)
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-foreground">Friendly Display Name</label>
             <Input
               placeholder="e.g. Secondary Clinic Console"
               value={nodeName}
               onChange={(e) => setNodeName(e.target.value)}
               className="text-xs"
             />
-            <p className="text-[10px] text-secondary">Custom editable label for this PC.</p>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-on-surface">Node ID / Identifier *</label>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-foreground">Node ID / Identifier</label>
             <Input
               placeholder="e.g. node-desktop-5l3rn6b"
               value={nodeId}
               onChange={(e) => setNodeId(e.target.value)}
               className="font-mono text-xs"
             />
-            <p className="text-[10px] text-secondary">Unique system name. Hyphens & letters only.</p>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-on-surface">PC Hostname (os.hostname)</label>
-            <Input
-              placeholder="e.g. DESKTOP-5L3RN6B"
-              value={hostname}
-              onChange={(e) => setHostname(e.target.value)}
-              className="font-mono text-xs"
-            />
-            <p className="text-[10px] text-secondary">Hardware hostname for auto-identification.</p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-on-surface">Target Modality</label>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-foreground">Target Modality</label>
             <select
               value={modality}
               onChange={(e) => setModality(e.target.value)}
-              className="w-full h-9 px-3 rounded-lg bg-surface-container border border-outline-variant/60 text-xs text-on-surface focus:outline-none"
+              className="w-full h-9 px-3 rounded-lg bg-card border border-border text-xs text-foreground focus:outline-none"
             >
               <option value="MR">MRI (Magnetic Resonance)</option>
               <option value="CT">CT (Computed Tomography)</option>
               <option value="CR">CR / Digital X-Ray</option>
               <option value="US">Ultrasound</option>
-              <option value="ALL">All Modalities (General Harvester)</option>
             </select>
-            <p className="text-[10px] text-secondary">Defines automated sync and harvest filters.</p>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-on-surface">Hospital PACS IP</label>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-foreground">Hospital PACS Host</label>
             <Input
               value={pacsHost}
               onChange={(e) => setPacsHost(e.target.value)}
-              placeholder="127.0.0.1 or pacs.hospital.lan"
-              className="font-mono text-xs"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-on-surface">Hospital PACS Port</label>
-            <Input
-              value={pacsPort}
-              onChange={(e) => setPacsPort(e.target.value)}
-              placeholder="8040"
+              placeholder="172.29.43.250"
               className="font-mono text-xs"
             />
           </div>
         </div>
 
         {/* Config JSON Preview */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-on-surface">Pre-Configured agent-config.json</span>
+            <span className="font-semibold text-muted-foreground">Config Preview</span>
             <button
               onClick={handleCopyConfig}
               className="flex items-center gap-1 text-[10px] text-primary hover:underline cursor-pointer"
@@ -189,19 +183,9 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
               {copied ? 'Copied' : 'Copy JSON'}
             </button>
           </div>
-          <pre className="p-2.5 rounded-xl bg-surface-container-high/80 border border-outline-variant/40 font-mono text-[10px] text-on-surface-variant max-h-32 overflow-y-auto">
+          <pre className="p-2 rounded-lg bg-muted/40 border border-border/60 font-mono text-[10px] text-muted-foreground max-h-24 overflow-y-auto">
             {JSON.stringify(configPreview, null, 2)}
           </pre>
-        </div>
-
-        <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 text-[11px] text-on-surface flex items-start gap-2.5">
-          <Download className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <p className="font-semibold text-primary">Pre-Configured Offline Installer Available</p>
-            <p className="text-secondary text-[10px]">
-              You can download a complete offline ZIP containing <code>Orthanc.exe</code>, <code>nssm.exe</code>, and this pre-populated config ready to run on the destination PC.
-            </p>
-          </div>
         </div>
       </ModalBody>
 
@@ -209,14 +193,17 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
         <Button variant="ghost" size="sm" onClick={onClose} disabled={submitting}>
           Cancel
         </Button>
-        <a
-          href={downloadBundleUrl}
-          download={`clinic-node-${cleanNodeId || 'package'}.zip`}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-outline-variant/60 bg-surface-container text-xs font-medium hover:bg-surface-container-high transition-colors"
-        >
-          <Download className="w-3.5 h-3.5 text-primary" />
-          Download Package (.ZIP)
-        </a>
+        {cleanNodeId && (
+          <a
+            href={`/api/clinic-node/bundle?nodeId=${encodeURIComponent(cleanNodeId)}`}
+            download={`clinic-node-${cleanNodeId}.zip`}
+          >
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+              <Download className="w-3.5 h-3.5" />
+              Download Pre-Configured (.zip)
+            </Button>
+          </a>
+        )}
         <Button
           variant="primary"
           size="sm"
@@ -225,7 +212,7 @@ export function ClinicAddNodeModal({ isOpen, onClose, onNodeRegistered }: Clinic
           className="gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
-          {submitting ? 'Registering...' : 'Register Node in Workstation'}
+          {submitting ? 'Registering...' : 'Save Manual Record'}
         </Button>
       </ModalFooter>
     </Modal>
