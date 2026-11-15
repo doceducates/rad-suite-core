@@ -56,6 +56,59 @@ export async function authenticateRequest(req?: NextRequest): Promise<{ user: Us
         return { user: userSession.user };
       }
     }
+
+    // 3. Support HTTP Basic Auth (e.g. IDM or wget prompting for User ID and Password)
+    if (authHeader && authHeader.startsWith('Basic ')) {
+      try {
+        const b64 = authHeader.substring(6).trim();
+        const decoded = Buffer.from(b64, 'base64').toString('utf8');
+        const colonIdx = decoded.indexOf(':');
+        if (colonIdx > 0) {
+          const userIdentifier = decoded.substring(0, colonIdx).trim();
+          const userPass = decoded.substring(colonIdx + 1);
+          const { db } = await import('@/db');
+          const { users } = await import('@/db/schema');
+          const { or, eq, sql } = await import('drizzle-orm');
+          const { verifyPassword } = await import('@/services/auth-crypto');
+
+          const [dbUser] = await db
+            .select()
+            .from(users)
+            .where(
+              or(
+                eq(sql`lower(${users.email})`, userIdentifier.toLowerCase()),
+                eq(sql`lower(${users.hmisUsername})`, userIdentifier.toLowerCase()),
+                eq(sql`lower(${users.name})`, userIdentifier.toLowerCase())
+              )
+            )
+            .limit(1);
+
+          if (dbUser && (await verifyPassword(userPass, dbUser.passwordHash))) {
+            const { getUserById } = await import('@/services/auth.service');
+            const fullUser = await getUserById(dbUser.id);
+            if (fullUser) return { user: fullUser };
+          }
+        }
+      } catch {}
+    }
+
+    // 4. Support download managers & external tools authenticating via query token
+    const queryToken = req.nextUrl?.searchParams?.get('token') || req.nextUrl?.searchParams?.get('auth');
+    if (queryToken) {
+      const userSession = await verifySession(queryToken);
+      if (userSession?.user) {
+        return { user: userSession.user };
+      }
+    }
+
+    // 5. Check cookies on req directly first if req exists
+    const cookieToken = req.cookies?.get('rad_suite_session')?.value || req.cookies?.get('rad_session')?.value;
+    if (cookieToken) {
+      const userSession = await verifySession(cookieToken);
+      if (userSession?.user) {
+        return { user: userSession.user };
+      }
+    }
   }
 
   // Fallback to cookie-based session

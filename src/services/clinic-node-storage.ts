@@ -36,6 +36,16 @@ export function isNodeDecommissioned(nodeId: string): boolean {
   return readDecommissionedNodes().includes(nodeId);
 }
 
+export const DEFAULT_CLINIC_WIFI_NETWORKS = [
+  { ssid: 'Radiology Reporting Rooms', password: '11227862' },
+  { ssid: 'Radiology Reporting', password: '11223344' },
+  { ssid: 'Radiology MRI', password: '11223344' },
+  { ssid: 'Radiology CT', password: '11227861' },
+  { ssid: 'MRI Classroom', password: '112278646' },
+  { ssid: 'HMIS (SHC&ME)', password: 'Security@1122' },
+  { ssid: 'PITB-HIMS', password: 'pitb123456' },
+];
+
 export const DEFAULT_TELEMETRY: ClinicNodeTelemetry = {
   nodeId: 'clinic-pc-primary',
   name: 'Primary Workstation',
@@ -87,6 +97,7 @@ export const DEFAULT_TELEMETRY: ClinicNodeTelemetry = {
   },
   localStudies: [],
   inventorySummary: null,
+  knownNetworks: DEFAULT_CLINIC_WIFI_NETWORKS,
 };
 
 export function readRegistryDisk(): Record<string, { name?: string; hostname?: string }> {
@@ -114,19 +125,26 @@ export function getNodesStore(): Map<string, ClinicNodeTelemetry> {
 
     if (diskKeys.length > 0) {
       for (const [id, meta] of Object.entries(diskMeta)) {
-        map.set(id, {
-          ...DEFAULT_TELEMETRY,
-          nodeId: id,
-          name: meta.name || id,
-          hostname: meta.hostname || '',
-        });
+        if (!isNodeDecommissioned(id)) {
+          map.set(id, {
+            ...DEFAULT_TELEMETRY,
+            nodeId: id,
+            name: meta.name || id,
+            hostname: meta.hostname || '',
+          });
+        }
       }
     } else {
       map.set(DEFAULT_TELEMETRY.nodeId, { ...DEFAULT_TELEMETRY });
     }
     (globalThis as any).__rad_suite_clinic_nodes = map;
   }
-  return (globalThis as any).__rad_suite_clinic_nodes;
+  const store = (globalThis as any).__rad_suite_clinic_nodes as Map<string, ClinicNodeTelemetry>;
+  const decommissioned = readDecommissionedNodes();
+  for (const id of decommissioned) {
+    store.delete(id);
+  }
+  return store;
 }
 
 export function readPendingActionDisk(nodeId: string): string | null {

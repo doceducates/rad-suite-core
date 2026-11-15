@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { db, IS_SQLITE } from '@/db';
 import { users, sessions, inviteCodes } from '@/db/schema';
@@ -124,7 +124,7 @@ export async function getCurrentUser(): Promise<User | null> {
   try {
     const jar = await cookies();
     isRequestContext = true;
-    token = jar.get(SESSION_COOKIE_NAME)?.value;
+    token = jar.get(SESSION_COOKIE_NAME)?.value || jar.get('rad_session')?.value;
   } catch {
     // Non-request context (e.g. CLI, vitest runner)
   }
@@ -212,35 +212,25 @@ export async function getUserHmisCredentials(userId?: string): Promise<{
   password?: string;
   reportingDoctorName?: string;
 }> {
-  if (!userId) {
-    return {
-      hospitalId: '',
-      username: '',
-      password: undefined,
-      reportingDoctorName: undefined,
-    };
+  let target: any = null;
+  if (userId && userId !== 'api-service-account') {
+    const [u] = await db
+      .select({ hmisHospitalId: users.hmisHospitalId, hmisUsername: users.hmisUsername, hmisPassword: users.hmisPassword, hmisReportingDoctorName: users.hmisReportingDoctorName, name: users.name })
+      .from(users).where(eq(users.id, userId as any)).limit(1);
+    if (u?.hmisUsername && u?.hmisPassword) target = u;
   }
-
-  const [u] = await db
-    .select({
-      hmisHospitalId: users.hmisHospitalId,
-      hmisUsername: users.hmisUsername,
-      hmisPassword: users.hmisPassword,
-      hmisReportingDoctorName: users.hmisReportingDoctorName,
-      name: users.name,
-    })
-    .from(users)
-    .where(eq(users.id, userId as any))
-    .limit(1);
-
-  const encryptedPassword = u?.hmisPassword;
-  const decryptedPass = encryptedPassword ? decryptSecret(encryptedPassword) : '';
-
+  if (!target) {
+    const [adm] = await db
+      .select({ hmisHospitalId: users.hmisHospitalId, hmisUsername: users.hmisUsername, hmisPassword: users.hmisPassword, hmisReportingDoctorName: users.hmisReportingDoctorName, name: users.name })
+      .from(users).where(sql`${users.hmisUsername} IS NOT NULL AND ${users.hmisPassword} IS NOT NULL AND ${users.hmisUsername} != ''`).limit(1);
+    target = adm;
+  }
+  const pass = target?.hmisPassword ? decryptSecret(target.hmisPassword) : '';
   return {
-    hospitalId: u?.hmisHospitalId || '',
-    username: u?.hmisUsername || '',
-    password: decryptedPass || undefined,
-    reportingDoctorName: u?.hmisReportingDoctorName || u?.name || undefined,
+    hospitalId: target?.hmisHospitalId || '19',
+    username: target?.hmisUsername || '',
+    password: pass || undefined,
+    reportingDoctorName: target?.hmisReportingDoctorName || target?.name || undefined,
   };
 }
 
