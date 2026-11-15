@@ -1,15 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Activity, Power, RefreshCw, RotateCcw, AlertTriangle, ShieldCheck, PowerOff, Trash2, Pause, Play } from 'lucide-react';
+import { Activity, Power, RefreshCw, RotateCcw, AlertTriangle, ShieldCheck, PowerOff, Trash2, Pause, Play, Network, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/modal';
-import type { ClinicNodeTelemetry } from '@/services/clinic-node.service';
+import { ClinicNetworkPolicyModal } from '@/components/clinic-node/clinic-network-policy-modal';
+import type { ClinicNodeTelemetry, ClinicActionType } from '@/services/clinic-node.service';
 
 interface ClinicPowerCardProps {
   telemetry: ClinicNodeTelemetry;
   onRefresh: () => void;
-  onAction: (action: 'start' | 'stop' | 'restart' | 'reboot' | 'revert-config' | 'ping-pacs' | 'uninstall-agent' | 'pause-sync' | 'resume-sync') => Promise<void>;
+  onAction: (action: ClinicActionType | any, payload?: any) => Promise<void>;
   loading: boolean;
 }
 
@@ -17,11 +18,12 @@ export function ClinicPowerCard({ telemetry, onRefresh, onAction, loading }: Cli
   const [acting, setActing] = useState<string | null>(null);
   const [rebootModalOpen, setRebootModalOpen] = useState(false);
   const [uninstallModalOpen, setUninstallModalOpen] = useState(false);
+  const [networkModalOpen, setNetworkModalOpen] = useState(false);
 
-  const handleAction = async (action: 'start' | 'stop' | 'restart' | 'reboot' | 'revert-config' | 'ping-pacs' | 'uninstall-agent' | 'pause-sync' | 'resume-sync') => {
+  const handleAction = async (action: ClinicActionType | any, payload?: any) => {
     setActing(action);
     try {
-      await onAction(action);
+      await onAction(action, payload);
     } finally {
       setActing(null);
     }
@@ -59,6 +61,27 @@ export function ClinicPowerCard({ telemetry, onRefresh, onAction, loading }: Cli
           <span>Refresh</span>
         </Button>
       </div>
+
+      {/* Air-Gap / Wi-Fi Isolation Active Alert Banner */}
+      {telemetry.wifiIsolation?.active && (
+        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
+            <WifiOff className="w-4 h-4 shrink-0 text-amber-500" />
+            <span>
+              <strong>Pure Ethernet Air-Gap Active:</strong> Wi-Fi disabled & sync paused (~{telemetry.wifiIsolation.remainingMinutes}m remaining).
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={acting !== null}
+            onClick={() => handleAction('restore-wifi')}
+            className="h-6 text-[11px] px-2 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 cursor-pointer shrink-0 font-semibold"
+          >
+            Restore Wi-Fi Now
+          </Button>
+        </div>
+      )}
 
       {/* Engine Status Grid */}
       <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-muted/30 border border-border/50 text-xs">
@@ -141,6 +164,22 @@ export function ClinicPowerCard({ telemetry, onRefresh, onAction, loading }: Cli
         >
           {telemetry.syncPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5" />}
           <span>{acting === 'pause-sync' ? 'Pausing...' : acting === 'resume-sync' ? 'Resuming...' : telemetry.syncPaused ? 'Resume Sync' : 'Pause Sync'}</span>
+        </Button>
+
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={acting !== null}
+          onClick={() => setNetworkModalOpen(true)}
+          className={`gap-1.5 text-xs font-semibold cursor-pointer ${
+            telemetry.wifiIsolation?.active
+              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 shadow-xs'
+              : ''
+          }`}
+          title="Configure Dual-NIC traffic routing and timed Wi-Fi isolation"
+        >
+          {telemetry.wifiIsolation?.active ? <WifiOff className="w-3.5 h-3.5 text-amber-500" /> : <Network className="w-3.5 h-3.5 text-primary" />}
+          <span>{telemetry.wifiIsolation?.active ? `Air-Gap (${telemetry.wifiIsolation.remainingMinutes}m)` : 'Network Routing'}</span>
         </Button>
 
         <Button
@@ -290,6 +329,14 @@ export function ClinicPowerCard({ telemetry, onRefresh, onAction, loading }: Cli
           </Button>
         </ModalFooter>
       </Modal>
+
+      {/* Network Policy & Wi-Fi Air-Gap Modal */}
+      <ClinicNetworkPolicyModal
+        isOpen={networkModalOpen}
+        onClose={() => setNetworkModalOpen(false)}
+        telemetry={telemetry}
+        onAction={handleAction}
+      />
     </div>
   );
 }

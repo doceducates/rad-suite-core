@@ -2,9 +2,10 @@
 
 // Layer 4 (Presentation): Unified Diagnostic Filter Bar (<200 lines)
 import React, { useState } from 'react';
-import { Search, SlidersHorizontal, X, Zap, RotateCcw, Image as ImageIcon } from 'lucide-react';
+import { Search, X, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { WorklistAdvancedDrawer, type AdvancedFilterValues } from './worklist-advanced-drawer';
+import { type AdvancedFilterValues } from './worklist-advanced-drawer';
+import { WorklistMoreDropdown } from './worklist-more-dropdown';
 import { DateRangeDropdown } from '@/components/ui/date-range-dropdown';
 import { WorklistRegionDropdown } from './worklist-region-dropdown';
 import { WorklistDeptDropdown } from './worklist-dept-dropdown';
@@ -14,6 +15,7 @@ import { WorklistModalityDropdown } from './worklist-modality-dropdown';
 interface WorklistFilterBarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onSearchSubmit?: (q: string) => void;
   statusFilter: string;
   onStatusChange: (status: string) => void;
   modalityFilter: string;
@@ -30,11 +32,13 @@ interface WorklistFilterBarProps {
   filmChargesHiddenCount?: number;
   totalFilteredCount?: number;
   totalCount?: number;
+  syncingHmis?: boolean;
 }
 
 export function WorklistFilterBar({
   searchQuery,
   onSearchChange,
+  onSearchSubmit,
   statusFilter,
   onStatusChange,
   modalityFilter,
@@ -51,41 +55,56 @@ export function WorklistFilterBar({
   filmChargesHiddenCount = 0,
   totalFilteredCount,
   totalCount,
+  syncingHmis = false,
 }: WorklistFilterBarProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  // Compute number of active drawer filters
-  let activeAdvCount = 0;
-  if (advancedFilters.gender !== 'all') activeAdvCount++;
-  if (advancedFilters.source !== 'all') activeAdvCount++;
-  if (advancedFilters.sortBy !== 'date_desc') activeAdvCount++;
-  if (advancedFilters.criticalOnly) activeAdvCount++;
-
   const isStatActive = priorityFilter === 'stat';
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-1.5 bg-card p-2 rounded-xl border border-outline-variant/60 shadow-xs text-xs font-sans">
       {/* 1. Core Filter Pipeline */}
       <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-        {/* Quick Search */}
-        <div className="relative min-w-[160px] max-w-xs flex-1 sm:flex-initial">
-          <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-secondary" />
+        {/* Quick Search with Integrated Search Button */}
+        <div className="relative min-w-[200px] max-w-sm flex-1 sm:flex-initial flex items-center">
+          <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-secondary pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onSearchSubmit?.(searchQuery);
+              }
+            }}
             placeholder="Search patient, MRN, accession..."
-            className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface text-xs focus:ring-1 focus:ring-primary focus:outline-none placeholder:text-secondary shadow-2xs"
+            className="w-full pl-8 pr-14 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface text-xs focus:ring-1 focus:ring-primary focus:outline-none placeholder:text-secondary shadow-2xs"
           />
-          {searchQuery && (
+          <div className="absolute right-1 top-1 flex items-center gap-1">
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="p-1 text-secondary hover:text-on-surface cursor-pointer rounded"
+                title="Clear"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onSearchChange('')}
-              className="absolute right-2 top-2.5 text-secondary hover:text-on-surface cursor-pointer"
+              onClick={() => onSearchSubmit?.(searchQuery)}
+              disabled={syncingHmis}
+              className="p-1.5 rounded-md bg-primary text-on-primary hover:bg-primary/90 cursor-pointer transition-colors shadow-2xs flex items-center justify-center disabled:opacity-50"
+              title="Search local cases & HMIS portal (Enter)"
+              aria-label="Search"
             >
-              <X className="w-3.5 h-3.5" />
+              {syncingHmis ? (
+                <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Search className="w-3.5 h-3.5" />
+              )}
             </button>
-          )}
+          </div>
         </div>
 
         {/* Modality Dropdown */}
@@ -136,36 +155,6 @@ export function WorklistFilterBar({
           />
         )}
 
-        {/* STAT Emergency Toggle */}
-        <button
-          type="button"
-          onClick={() => onPriorityChange(isStatActive ? 'all' : 'stat')}
-          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer shadow-2xs select-none ${
-            isStatActive
-              ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/50 ring-1 ring-rose-500/50'
-              : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-surface-container'
-          }`}
-          title="Show emergency STAT cases only"
-        >
-          <Zap className={`w-3.5 h-3.5 ${isStatActive ? 'animate-pulse text-rose-500 fill-rose-500' : ''}`} />
-          <span>STAT</span>
-        </button>
-
-        {/* Images Ready Toggle */}
-        <button
-          type="button"
-          onClick={() => onAdvancedChange({ imagesReadyOnly: !advancedFilters.imagesReadyOnly })}
-          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer shadow-2xs select-none ${
-            advancedFilters.imagesReadyOnly
-              ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 ring-1 ring-emerald-500/50'
-              : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-surface-container'
-          }`}
-          title="Filter cases with downloaded DICOM images"
-        >
-          <ImageIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span className="hidden sm:inline">Images</span>
-        </button>
-
         {/* Billing / Film Charges Toggle */}
         {(filmChargesHiddenCount > 0 || showFilmCharges) && onToggleShowFilmCharges && (
           <button
@@ -183,26 +172,12 @@ export function WorklistFilterBar({
           </button>
         )}
 
-        {/* Advanced Filters Drawer Trigger */}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setDrawerOpen(!drawerOpen)}
-          className={`h-8 gap-1.5 text-xs border-border cursor-pointer shadow-2xs ${
-            drawerOpen || activeAdvCount > 0
-              ? 'border-primary text-primary bg-primary/10 font-semibold'
-              : 'text-muted-foreground hover:text-foreground hover:bg-surface-container'
-          }`}
-          title="Additional sorting, demographics, and critical finding filters"
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">More</span>
-          {activeAdvCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] flex items-center justify-center font-bold">
-              {activeAdvCount}
-            </span>
-          )}
-        </Button>
+        {/* More Filters Dropdown with Submenus */}
+        <WorklistMoreDropdown
+          filters={advancedFilters}
+          onChange={onAdvancedChange}
+          align="right"
+        />
       </div>
 
       {/* 2. Inline Summary & Reset Button */}
@@ -224,13 +199,6 @@ export function WorklistFilterBar({
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
       </div>
-
-      {/* Slide-over Advanced Filters Drawer */}
-      <WorklistAdvancedDrawer
-        isOpen={drawerOpen}
-        filters={advancedFilters}
-        onChange={onAdvancedChange}
-      />
     </div>
   );
 }

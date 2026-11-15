@@ -175,5 +175,37 @@ The workstation distinguishes between the hospital's institutional IT stages and
 - **1-Click Reset Synchronization**: Clicking the canonical "Reset" / "Reset Filters" button on any table resets the UI to default (All Modalities, Shift / 48h) and simultaneously clears or resets the saved state in `localStorage`.
 - **Zero-Hydration Mismatch**: Filters are hydrated post-SSR mount via dedicated client-side hooks (`useWorklistFilterPersistence`, `useMyCases`, `HospitalPacsClientView`), avoiding hydration mismatch warnings.
 
+---
+
+## 8. Manual Case Conflict Resolution, Patient Merge & PACS Ingestion
+- **Demographics Edit Conflict Detection & 1-Click Merge**:
+  - When editing patient demographics or updating accession/MR numbers in `WorklistEditPatientModal`, collisions can occur (e.g. accession already registered on HMIS or MRN existing in database).
+  - Rather than failing with an unhandled constraint violation, `study-update.service.ts` detects collisions, returns HTTP 409 Conflict with structured metadata (`isConflict: true`, `conflictStudy`), and renders a prominent 1-click **Merge Case** banner (`ConflictMergeBanner`).
+  - Clinicians can click **"Merge Into Existing Case"** to execute `mergeManualCaseToHmis`, which transfers findings, impressions, and clinical history into the official study, moves the author assignment to the active clinician, and cancels the manual duplicate with an audit trail note.
+  - On MRN reassignment where the target patient record already exists, `study-update.service.ts` safely reassigns `study.patientId = existingPatient.id` without attempting illegal duplicate primary patient creation.
+- **Direct Report Shifting to Accession for the Same Patient / MRN**:
+  - In `WorklistEditPatientModal`, the Direct Case Identifiers section is placed immediately at the top of the form.
+  - **Single Field Invariant for Multi-Study Orders**: Even when a patient order contains multiple scans/studies, there is strictly **one unified Accession field** and **one unified MRN field**.
+  - **Candidate Study Discovery**: The modal automatically discovers other registered studies sharing the patient's MRN (e.g. `192611003581` vs manual `192611003681`).
+  - **1-Click Candidate Chips**: Clicking any companion accession chip immediately populates the accession field.
+  - **Instant Report Shifting**: When saving or confirming the merge banner, `mergeManualCaseToHmis` transfers diagnostic findings, impression, technique, history, PGR drafts, and author assignment to the target study, reconciles `hmis_draft_vault` entries, sets the target study to `in_progress` in the clinician's "My Cases", and archives the erroneous duplicate with an indelible audit log.
+- **Retired Study Unassignment & Primary Card Consolidation Invariant**:
+  - When a manual or draft study is merged into an official HMIS study via `mergeManualCaseToHmis`:
+    1. The retired source study's assignment is stripped (`assigned_radiologist_id = NULL`, `claimed_at = NULL`) and its status set to `'cancelled'`.
+    2. Any old draft report row on the retired study is updated to `status: 'cancelled'`.
+    3. `unified-case-filters.ts` explicitly drops cancelled studies from all active worklists by default.
+    4. `unified-case-grouping.ts` (`consolidatePatientStudies`) filters out cancelled studies before selecting the primary patient card. This guarantees that the active, official study accession number (e.g. `192611003285` for Wahid, `192611003560` for Nasir Hussain) always represents the patient in "My Cases" and never gets masked by the retired source accession.
+
+- **Direct Hospital PACS Case Ingestion into "My Cases" (`/pacs`)**:
+  - Clinicians can claim cases directly from the Hospital PACS index (`/pacs`) without waiting for HMIS harvest.
+  - **Single Row Action**: "Take Case" (`UserCheck` icon) in `PacsRowActions`.
+  - **Bulk Selection Action**: "Claim N to My Cases" in `PacsUnifiedSelectionBar`.
+  - **Auto-Resolution Architecture (`case-import-resolver.service.ts`)**: If the case is not yet present in the workstation's main `studies` table, the resolver imports it from `hospitalPacsStudies` or local disk via `importStudyToWorklist`, creates the patient record if needed, marks it `status: 'in_progress'`, and assigns it to the active radiologist with `claimedAt: now`.
+- **Integrated Smart Patient Journey Tracer (Embedded Table Header)**:
+  - Instead of floating as an external, detached component above the worklist, `WorklistPatientTracer` is embedded directly into the top of the main table viewport container (`variant="embedded"`).
+  - Simultaneously cross-references the local workstation database (`/api/cases/[accession]/details`), published archives (`/api/hmis/published`), and live tracking queues (`/api/hmis/tracking-list`) to display real patient demographics and 4-step lifecycle status (Order Intake $\rightarrow$ Tech Ack $\rightarrow$ Reporting $\rightarrow$ Published).
+  - When searching an un-ingested historical accession or MRN, the tracer provides an in-place **"Search & Pull from HMIS"** trigger that automatically queries with the inferred accession calendar month.
+
+
 
 

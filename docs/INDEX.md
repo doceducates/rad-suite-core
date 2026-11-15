@@ -17,6 +17,7 @@ docs/
 │   ├── hospital-pacs-stability-and-vitrea.md # Anti-choking invariants, daytime harvest limits, Vitrea 192.168.0.151 ingestion
 │   ├── clinic-pc-nodes.md              # Clinic edge daemons, reverse tunnel, Windows Session 0, OTA
 │   ├── edge-node-remote-commands.md    # Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, DIMSE concurrency
+│   ├── dual-instance-vps-deployment.md # Decoupled VPS architecture: Port 4125 (Clinical) vs 4128 (Atlas Academy), separate directories & processes
 │   └── auth-and-security.md            # Dual-identifier login, AES-256-GCM, RBAC settings
 ├── integrations/                       # External systems, hospital portals, and cloud APIs
 │   ├── hmis-portal.md                  # Punjab HMIS portal, safety locks, Livewire sync, harvesting
@@ -55,7 +56,9 @@ docs/
 | **Clinic PC Edge Nodes** | [`docs/architecture/clinic-pc-nodes.md`](./architecture/clinic-pc-nodes.md) | Reverse-command heartbeat, Windows Session 0 service, SigV4 uploader, OTA updates |
 | **Edge Commands & Diagnostics** | [`docs/architecture/edge-node-remote-commands.md`](./architecture/edge-node-remote-commands.md) | Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, multi-node targeting, DIMSE concurrency |
 | **Clinic Gateway Microservice** | [`docs/architecture/clinic-gateway.md`](./architecture/clinic-gateway.md) | Standalone port 4130 hub, SQLite WAL replication ledger, transparent pass-through proxy, Docker |
+| **Decoupled VPS & Atlas Architecture** | [`docs/architecture/dual-instance-vps-deployment.md`](./architecture/dual-instance-vps-deployment.md) | Physical separation, Port 4125 vs 4128, independent `.next/` builds, `atlas.db` |
 | **Auth, Users & Role Admin** | [`docs/architecture/auth-and-security.md`](./architecture/auth-and-security.md) | Dual-identifier login, AES-256-GCM, multi-tier RBAC & storage isolation, AI agent contract |
+| **Notion Editor & Gutter Comments** | [`docs/architecture/notion-editor-patterns.md`](./architecture/notion-editor-patterns.md) | Reverse-engineered Notion schema, dual-mode gutter comments, screenshot paste, scrollable menu |
 | **HMIS Portal Integration** | [`docs/integrations/hmis-portal.md`](./integrations/hmis-portal.md) | Zero-submit/reject safety, Livewire sync, collision release, tracking API, Proceeded Patients harvesting |
 | **Google Docs & Drive Sync** | [`docs/integrations/google-docs-drive.md`](./integrations/google-docs-drive.md) | Restricted OAuth (`drive.file`), clinical folder tree, native doc upload, auto-sync |
 | **Landing Page & Alpha Gate** | [`docs/features/landing-and-alpha-access.md`](./features/landing-and-alpha-access.md) | High-conversion landing, pre-registration waitlist, invite codes, screen-level RBAC & admin |

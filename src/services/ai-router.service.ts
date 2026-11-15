@@ -11,13 +11,7 @@ import { checkLateralityDiscrepancies, checkClinicalContradictions, generateShad
 import { getAISettings } from './ai-settings.service';
 import { IdentifiedDiscrepancy } from '@/types/dictation';
 import { AIProviderProfile, AIProviderType } from '@/types/ai-profiles';
-import {
-  callOpenAICompatible,
-  callOpenAIVision,
-  callAnthropicMessages,
-  callGeminiApi,
-  callGeminiVision,
-} from './ai-provider-adapters';
+import { callOpenAICompatible, callOpenAIVision, callAnthropicMessages, callGeminiApi, callGeminiVision } from './ai-provider-adapters';
 
 export type AIProvider = 'local' | 'gemini' | 'openai' | 'openrouter' | 'groq' | 'anthropic' | 'offline-rules';
 
@@ -37,6 +31,7 @@ export function getActiveAIProvider(): AIProvider {
 export function resolveProfileForTask(taskType?: 'structuring' | 'copilot' | 'vision'): AIProviderProfile {
   const settings = getAISettings();
   const routing = settings.taskRouting;
+  const active = settings.activeProvider || 'local';
   let targetId = settings.activeProfileId;
 
   if (taskType === 'structuring' && routing?.structuringProfileId) {
@@ -47,17 +42,40 @@ export function resolveProfileForTask(taskType?: 'structuring' | 'copilot' | 'vi
     targetId = routing.visionProfileId;
   }
 
+  // If primary provider is switched to openrouter and targetId is still default local
+  if (active === 'openrouter' && (targetId === 'ollama-medgemma' || targetId === 'runtime-fallback')) {
+    targetId = taskType === 'vision' ? 'openrouter-vision' : 'openrouter-cloud';
+  }
+
   const profile = settings.profiles?.find((p) => p.id === targetId && p.enabled);
-  if (profile) return profile;
+  if (profile) {
+    const keyMap: Record<string, string | undefined> = {
+      openrouter: settings.openrouterApiKey || process.env.OPENROUTER_API_KEY,
+      openai: settings.openaiApiKey || process.env.OPENAI_API_KEY,
+      gemini: settings.geminiApiKey || process.env.GEMINI_API_KEY,
+      anthropic: settings.anthropicApiKey || process.env.ANTHROPIC_API_KEY,
+      groq: settings.groqApiKey || process.env.GROQ_API_KEY,
+    };
+    const modelMap: Record<string, string | undefined> = {
+      openrouter: profile.id === 'openrouter-cloud' ? settings.openrouterModel : undefined,
+      openai: settings.openaiModel,
+      gemini: settings.geminiModel,
+      anthropic: settings.anthropicModel,
+      groq: settings.groqModel,
+    };
+    const resolvedKey = profile.apiKey || keyMap[profile.providerType];
+    const resolvedModel = modelMap[profile.providerType] || profile.model;
+    return { ...profile, apiKey: resolvedKey, model: resolvedModel };
+  }
 
   // Fallback to active provider mapping
   const legacyMap: Record<string, { type: AIProviderType; url: string; model: string; key?: string }> = {
     local: { type: 'ollama', url: 'http://127.0.0.1:11434/v1', model: 'medgemma:4b' },
-    gemini: { type: 'gemini', url: 'https://generativelanguage.googleapis.com', model: settings.geminiModel, key: settings.geminiApiKey },
-    anthropic: { type: 'anthropic', url: 'https://api.anthropic.com/v1', model: settings.anthropicModel, key: settings.anthropicApiKey },
-    openai: { type: 'openai', url: 'https://api.openai.com/v1', model: settings.openaiModel, key: settings.openaiApiKey },
-    openrouter: { type: 'openrouter', url: 'https://openrouter.ai/api/v1', model: settings.openrouterModel, key: settings.openrouterApiKey },
-    groq: { type: 'groq', url: 'https://api.groq.com/openai/v1', model: settings.groqModel, key: settings.groqApiKey },
+    gemini: { type: 'gemini', url: 'https://generativelanguage.googleapis.com', model: settings.geminiModel, key: settings.geminiApiKey || process.env.GEMINI_API_KEY },
+    anthropic: { type: 'anthropic', url: 'https://api.anthropic.com/v1', model: settings.anthropicModel, key: settings.anthropicApiKey || process.env.ANTHROPIC_API_KEY },
+    openai: { type: 'openai', url: 'https://api.openai.com/v1', model: settings.openaiModel, key: settings.openaiApiKey || process.env.OPENAI_API_KEY },
+    openrouter: { type: 'openrouter', url: 'https://openrouter.ai/api/v1', model: settings.openrouterModel || process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free', key: settings.openrouterApiKey || process.env.OPENROUTER_API_KEY },
+    groq: { type: 'groq', url: 'https://api.groq.com/openai/v1', model: settings.groqModel, key: settings.groqApiKey || process.env.GROQ_API_KEY },
     'offline-rules': { type: 'offline-rules', url: '', model: '' },
   };
 

@@ -1,5 +1,6 @@
 // Layer 2/4 Helper: Isolated Worklist Report Persistence
-import { clinicalTextToHtml, formatFullClinicalReport } from '@/lib/clinical-format';
+import { htmlToClinicalText, clinicalTextToHtml, formatFullClinicalReport } from '@/lib/clinical-format';
+import { findBestTemplateForStudy } from './worklist-templates';
 import { copyToClipboard } from '@/lib/clipboard';
 import type { PacsStudyResult } from '@/types/pacs';
 import type { ReportStatus } from '@/types';
@@ -77,6 +78,43 @@ export async function fetchWorklistReportData(targetStudy: PacsStudyResult) {
   if (!res.ok) return null;
   const data = await res.json();
   return data.report || null;
+}
+
+export async function loadInitialWorklistReport(targetStudy: PacsStudyResult) {
+  const rep = await fetchWorklistReportData(targetStudy);
+  if (!rep) return null;
+
+  const rawFindings = htmlToClinicalText(rep.findings);
+  const rawImpression = htmlToClinicalText(rep.impression);
+  let findings = rawFindings;
+  let findingsHtml = rep.findings || '';
+  let impression = rawImpression;
+  let impressionHtml = rep.impression || '';
+  let technique = rep.technique || `${targetStudy.modality} examination performed according to standard protocol.`;
+
+  if (!rawFindings.trim()) {
+    const bestTpl = findBestTemplateForStudy(targetStudy.modality, targetStudy.studyDescription);
+    if (bestTpl) {
+      if (!rep.technique && bestTpl.template.technique) technique = bestTpl.template.technique;
+      findings = bestTpl.template.findings;
+      impression = bestTpl.template.impression;
+      findingsHtml = clinicalTextToHtml(bestTpl.template.findings);
+      impressionHtml = clinicalTextToHtml(bestTpl.template.impression);
+    }
+  }
+
+  return {
+    id: rep.id,
+    history: rep.clinicalHistory || '',
+    technique,
+    findings,
+    findingsHtml,
+    impression,
+    impressionHtml,
+    status: rep.status || 'draft',
+    criticalFinding: Boolean(rep.criticalFinding),
+    googleDocUrl: rep.googleDocUrl || null,
+  };
 }
 
 export async function copyFullReportText(params: Parameters<typeof formatFullClinicalReport>[0]): Promise<boolean> {

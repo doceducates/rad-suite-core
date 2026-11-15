@@ -12,6 +12,7 @@ const DiscussionFindingSchema = z.object({
 
 const DiscussionSaveSchema = z.object({
   positiveFindings: z.array(DiscussionFindingSchema).default([]),
+  positiveFindingsHtml: z.string().optional(),
   consultantNotes: z.string().default(''),
   updatedAt: z.string().optional(),
 });

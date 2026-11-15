@@ -316,6 +316,13 @@ async function handleAdminAction(actionPayload, context) {
     }
   }
 
+  if (actionPayload.startsWith('enforce-network-policy') || actionPayload.startsWith('isolate-wifi') || actionPayload === 'restore-wifi') {
+    const netPolicy = safeReq('./network-policy');
+    if (netPolicy.handleNetworkAdminAction) {
+      return await netPolicy.handleNetworkAdminAction(actionPayload, context, respond);
+    }
+  }
+
   const storage = getStorageActions();
   const queue = getQueue();
   if (storage.handleStorageAction) {

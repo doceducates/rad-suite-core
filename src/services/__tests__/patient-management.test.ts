@@ -269,7 +269,7 @@ describe('PatientManagementService - Manual Entry & Editing Suite', () => {
           { accessionNumber: 'ACC-CONFLICT' },
           mockUser
         )
-      ).rejects.toThrow('Accession number "ACC-CONFLICT" is already in use by another study.');
+      ).rejects.toThrow(/Accession number "ACC-CONFLICT" is already in use by another study/);
     });
   });
 });

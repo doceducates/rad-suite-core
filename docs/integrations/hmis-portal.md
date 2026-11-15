@@ -333,6 +333,37 @@ This document details the Punjab HMIS portal gateway integration, strict clinica
   - Automation targets `#from-date-datetimepicker input` directly and synchronizes both jQuery `$(div).data('DateTimePicker').date(...)` and native DOM `input`/`change` events.
   - For standard shift intervals (within 48 hours), the handler natively detects and selects the portal's built-in 48-hour preset option, preserving native portal worklist stability.
 
+---
+
+## 21. Hardened 4-Point Clinical Verification Gate (Cross-Contamination Prevention)
+- **Elimination of Blind Keyword Selectors**:
+  - Previously, fallback selectors such as `tr:has-text("${matchedKeyword}") a[wire:click*="addSampleResult"]` could click unrelated rows matching broad anatomy strings (e.g. "lumbar") when an accession or MRN search returned zero rows.
+  - Blind keyword row clicking is strictly prohibited. Table rows must match either the specific accession number, MRN, or exact investigation token.
+- **Mandatory 4-Point Pre-Injection Modal Gate**:
+  - Before injecting any text into TinyMCE or saving a draft, the gateway opens the `#AddSampleResult` modal and verifies 4 independent clinical anchors against the modal DOM text:
+    1. **Patient MRN Gate**: Normalizes digits (e.g. `19202655873074`) and confirms presence in the modal header/text.
+    2. **Accession Number Gate**: For non-manual accessions, confirms the accession is present in the modal header or investigation info.
+    3. **Patient Name Gate**: Tokenizes the patient name (excluding titles like Mr, Mrs, Bibi, BB), taking significant tokens $\ge 3$ characters (e.g., `PARVEEN`), and ensures at least one significant name token exists in the modal text.
+    4. **Study Anatomy / Modality Gate**: Checks target anatomical keywords (e.g. Lumbar, Cervical, Thoracic, Brain, Knee, Abdomen) against the modal procedure header to prevent wrong-study injection.
+- **Clean Modal Abort (`abortModal`)**:
+  - If any verification check fails, the gateway immediately dismisses the modal via `#AddSampleResult .close, button:has-text("Cancel")` and throws a descriptive error (`HMIS_GATEWAY_PATIENT_MISMATCH`).
+  - This prevents UI modal lockups, leaves the worklist clean for the next patient in batch processing, and completely stops cross-patient data contamination.
+
+---
+
+## 22. Historical Back-Date Accession Inference & Resilient Batch Retry System
+- **Accession Month Date Inference (`inferDateRangeFromAccession`)**:
+  - Punjab HMIS accession numbers encode hospital, year, and month: `[HospitalID:2][Year:2][Month:2][Seq:6]` (e.g., `192609003949` $\rightarrow$ Year 2026, Month 09 = September).
+  - When querying or syncing by accession number, `buildHmisSyncPayload` and `worklist-handler.js` automatically infer the target calendar month (`startDate: 2026-09-01`, `endDate: 2026-09-30`).
+  - The automation switches the portal's `time_list` select to `'Date Range'`, populates `#from-date-datetimepicker` and `#to-date-datetimepicker` via Playwright inputs and Livewire bindings, and retrieves historical cases without artificial 14-day or 48-hour truncations.
+- **Actionable Batch Failed Patient Management (`BatchHmisItemRow`)**:
+  - In `MyCasesBatchHmisModal`, failed patients display explicit diagnostic failure reasons rather than an opaque badge.
+  - **Single-Item Retry**: Each failed item row includes an independent "Retry" action that resends only that case.
+  - **Inline Accession Verification & Correction**: Clinicians can expand "Fix Acc", review candidate accession numbers discovered for the patient's MRN, update the accession in-place, and re-key the case without leaving the batch workflow.
+  - **Selective Batch Retry**: A footer button **"Retry Failed Cases (N)"** processes all failed items in sequence while completely preserving all previously successful saves.
+
+
+
 
 
 

@@ -72,10 +72,12 @@ export function getClinicNodeStatus(nodeId?: string): ClinicNodeTelemetry {
 
 export function getAllClinicNodes(): ClinicNodeTelemetry[] {
   const store = getNodesStore();
-  return Array.from(store.values()).map((node) => ({
-    ...node,
-    online: node.lastHeartbeat !== null && Date.now() - new Date(node.lastHeartbeat).getTime() < HEARTBEAT_TIMEOUT_MS,
-  }));
+  return Array.from(store.values())
+    .filter((node) => !isNodeDecommissioned(node.nodeId))
+    .map((node) => ({
+      ...node,
+      online: node.lastHeartbeat !== null && Date.now() - new Date(node.lastHeartbeat).getTime() < HEARTBEAT_TIMEOUT_MS,
+    }));
 }
 
 export async function getClinicNodeStatusWithRelay(nodeId?: string): Promise<{
@@ -194,6 +196,10 @@ export function recordClinicHeartbeat(payload: Partial<ClinicNodeTelemetry> & { 
     localStudies: payload.localStudies || current.localStudies,
     inventorySummary: payload.inventorySummary !== undefined ? payload.inventorySummary : current.inventorySummary,
     scriptVersion: payload.scriptVersion || current.scriptVersion,
+    knownNetworks: (current.knownNetworks && current.knownNetworks.length > 0)
+      ? current.knownNetworks
+      : (payload.knownNetworks || current.knownNetworks || []),
+    wifiIsolation: payload.wifiIsolation !== undefined ? payload.wifiIsolation : current.wifiIsolation,
     lastHeartbeat: new Date().toISOString(),
     pendingAction: null,
   };

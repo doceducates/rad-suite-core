@@ -101,5 +101,15 @@ describe('case-merge.service', () => {
     const candidates = await getMergeCandidatesForMrn(testMrn);
     const manualEntry = candidates.find((c) => c.accessionNumber === manualAccession);
     expect(manualEntry?.status).toBe('cancelled');
+
+    // Verify target study now has the report findings and in_progress status
+    const [targetReport] = await db.select().from(reports).where(eq(reports.studyId, 'study-hmis-001')).limit(1);
+    expect(targetReport).toBeDefined();
+    expect(targetReport.findings).toContain('No acute hemorrhage detected');
+    expect(targetReport.impression).toContain('Normal CT brain');
+
+    const [targetStudy] = await db.select().from(studies).where(eq(studies.id, 'study-hmis-001')).limit(1);
+    expect(targetStudy.status).toBe('in_progress');
+    expect(targetStudy.assignedRadiologistId).toBe('user-001');
   });
 });

@@ -1,4 +1,4 @@
-# Automated Atomic Script Bundle Sync & Anti-Lockout Upgrade for Rad Suite Clinic Edge Node
+# Automated Atomic Script Bundle Sync & Anti-Lockout Upgrade for Medical Clinic Edge Node
 # Can be run directly from Administrator PowerShell on the Clinic PC:
 # irm "https://radiology.sehatai.org/api/clinic-node/agent-script?file=update-node.ps1" -Headers @{"x-clinic-token"="clinic-secret-token"} | iex
 
@@ -9,7 +9,7 @@ param(
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " RAD SUITE CLINIC NODE - ATOMIC BUNDLE SYNC & UPGRADE     " -ForegroundColor Cyan
+Write-Host " MEDICAL CLINIC NODE - ATOMIC BUNDLE SYNC & UPGRADE       " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $scriptsDir = "$BaseDir\Scripts"
@@ -37,7 +37,8 @@ $files = @(
   "uploader-worker.js",
   "sync-case-slices.js",
   "wifi-hopper.js",
-  "clinic-logger.js"
+  "clinic-logger.js",
+  "network-policy.js"
 )
 
 Write-Host "[+] Downloading all $($files.Count) edge scripts atomically from $RadSuiteUrl..." -ForegroundColor Green
@@ -64,19 +65,17 @@ Write-Host "[+] Verifying script syntax with $nodeExe..." -ForegroundColor Green
 & $nodeExe --check "$scriptsDir\clinic-agent.js"
 & $nodeExe --check "$scriptsDir\clinic-watchdog.js"
 
-Write-Host "[+] Restarting RadSuiteEdgeAgent and RadSuiteWatchdog services..." -ForegroundColor Green
-foreach ($svcName in @("RadSuiteEdgeAgent", "RadSuiteWatchdog")) {
+Write-Host "[+] Restarting MedicalEdgeAgent and MedicalWatchdog services..." -ForegroundColor Green
+foreach ($svcName in @("MedicalEdgeAgent", "MedicalWatchdog", "RadSuiteEdgeAgent", "RadSuiteWatchdog")) {
   $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
   if ($svc) {
     Restart-Service -Name $svcName -Force -ErrorAction SilentlyContinue
     Write-Host "  -> Restarted $svcName" -ForegroundColor Green
-  } else {
-    Write-Host "  -> Service $svcName not registered via SCM" -ForegroundColor Yellow
   }
 }
 
 Start-Sleep -Seconds 2
-foreach ($svcName in @("RadSuiteEdgeAgent", "RadSuiteWatchdog", "Orthanc")) {
+foreach ($svcName in @("MedicalEdgeAgent", "MedicalWatchdog", "RadSuiteEdgeAgent", "RadSuiteWatchdog", "Orthanc")) {
   $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
   if ($svc) {
     Write-Host ("  [{0}] Status: {1}" -f $svcName, $svc.Status) -ForegroundColor Cyan

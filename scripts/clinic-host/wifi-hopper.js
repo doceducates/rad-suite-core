@@ -6,10 +6,13 @@
 
 const { execSync } = require('child_process');
 const net = require('net');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
 
 function exec(cmd) {
   try {
-    return execSync(cmd, { encoding: 'utf8', timeout: 15000 }).trim();
+    return execSync(cmd, { encoding: 'utf8', timeout: 15000, windowsHide: true }).trim();
   } catch {
     return '';
   }
@@ -17,6 +20,100 @@ function exec(cmd) {
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+function getKnownNetworks(config) {
+  if (Array.isArray(config?.knownNetworks) && config.knownNetworks.length > 0) {
+    return config.knownNetworks;
+  }
+  const possible = [
+    path.join(__dirname, 'known-networks.json'),
+    path.join(__dirname, '..', 'config', 'known-networks.json'),
+    'C:\\MedicalSandbox\\config\\known-networks.json',
+  ];
+  for (const p of possible) {
+    try {
+      if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'));
+    } catch {}
+  }
+  return [];
+}
+
+function saveKnownNetworks(networks) {
+  try {
+    const p1 = path.join(__dirname, 'known-networks.json');
+    fs.writeFileSync(p1, JSON.stringify(networks, null, 2), 'utf8');
+    const p2 = 'C:\\MedicalSandbox\\config\\known-networks.json';
+    if (fs.existsSync(path.dirname(p2))) {
+      fs.writeFileSync(p2, JSON.stringify(networks, null, 2), 'utf8');
+    }
+  } catch {}
+}
+
+function connectWithCredentials(ssid, password) {
+  if (!ssid || !password) return false;
+  const tmpXml = path.join(os.tmpdir(), `wlan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.xml`);
+  const profileXml = `<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
+  <name>${ssid}</name>
+  <SSIDConfig><SSID><name>${ssid}</name></SSID></SSIDConfig>
+  <connectionType>ESS</connectionType>
+  <connectionMode>auto</connectionMode>
+  <MSM>
+    <security>
+      <authEncryption>
+        <authentication>WPA2PSK</authentication>
+        <encryption>AES</encryption>
+        <useOneX>false</useOneX>
+      </authEncryption>
+      <sharedKey>
+        <keyType>passPhrase</keyType>
+        <protected>false</protected>
+        <keyMaterial>${password}</keyMaterial>
+      </sharedKey>
+    </security>
+  </MSM>
+</WLANProfile>`;
+
+  try {
+    fs.writeFileSync(tmpXml, profileXml, 'utf8');
+    exec(`netsh wlan add profile filename="${tmpXml}" user=all`);
+    try { fs.unlinkSync(tmpXml); } catch {}
+    exec(`netsh wlan connect name="${ssid}"`);
+    return true;
+  } catch {
+    try { fs.unlinkSync(tmpXml); } catch {}
+    return false;
+  }
+}
+
+async function autoRecoverWifi(config) {
+  const status = getWifiStatus();
+  if (status.state === 'connected') return true;
+
+  const networks = getKnownNetworks(config);
+  if (!networks || !networks.length) return false;
+
+  const visibleRaw = exec('netsh wlan show networks');
+  const visible = (visibleRaw.match(/SSID \d+ : (.+)/g) || []).map((s) => s.replace(/SSID \d+ : /, '').trim());
+
+  for (const net of networks) {
+    if (!net.ssid || !net.password) continue;
+    const isVisible = visible.some((v) => v.toLowerCase() === net.ssid.toLowerCase());
+    if (isVisible || networks.length === 1) {
+      console.log(`[WIFI_RECOVERY] Attempting auto-recovery for "${net.ssid}"...`);
+      connectWithCredentials(net.ssid, net.password);
+      for (let i = 0; i < 6; i++) {
+        await sleep(1000);
+        const st = getWifiStatus();
+        if (st.state === 'connected' && st.ssid.toLowerCase() === net.ssid.toLowerCase()) {
+          console.log(`[WIFI_RECOVERY] Successfully restored connection to "${net.ssid}".`);
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 function probePacsTcp(host = '172.29.43.250', port = 8040, timeoutMs = 2000) {
@@ -133,4 +230,8 @@ module.exports = {
   getWifiStatus,
   connectWifi,
   withWifiHopper,
+  getKnownNetworks,
+  saveKnownNetworks,
+  connectWithCredentials,
+  autoRecoverWifi,
 };

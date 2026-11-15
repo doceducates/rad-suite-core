@@ -4,6 +4,7 @@ import type { PacsStudyResult } from '@/types/pacs';
 describe('Worklist Report Modal Companion Switcher Logic', () => {
   const primaryStudy: PacsStudyResult = {
     studyId: 'std-cervical',
+    studyInstanceUid: '1.2.3.4.5',
     accessionNumber: '192611001164',
     patientMrn: '48202416809549',
     patientName: 'M HAYAT',
@@ -15,6 +16,9 @@ describe('Worklist Report Modal Companion Switcher Logic', () => {
     studyDate: '2026-11-05',
     numSeries: 4,
     numInstances: 84,
+    age: 45,
+    gender: 'Male',
+    pacsServerAe: 'LGH_PACS',
     companionStudies: [
       {
         accessionNumber: '192611001162',
@@ -50,7 +54,7 @@ describe('Worklist Report Modal Companion Switcher Logic', () => {
       ...primaryStudy,
       accessionNumber: companion!.accessionNumber,
       studyDescription: companion!.studyDescription,
-      status: companion!.status || 'draft',
+      status: (companion!.status as any) || 'draft',
     };
 
     expect(switchedStudy.accessionNumber).toBe('192611001162');

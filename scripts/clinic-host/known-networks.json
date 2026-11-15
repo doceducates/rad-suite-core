@@ -1,0 +1,30 @@
+[
+  {
+    "ssid": "Radiology Reporting Rooms",
+    "password": "11227862"
+  },
+  {
+    "ssid": "Radiology Reporting",
+    "password": "11223344"
+  },
+  {
+    "ssid": "Radiology MRI",
+    "password": "11223344"
+  },
+  {
+    "ssid": "Radiology CT",
+    "password": "11227861"
+  },
+  {
+    "ssid": "MRI Classroom",
+    "password": "112278646"
+  },
+  {
+    "ssid": "HMIS (SHC&ME)",
+    "password": "Security@1122"
+  },
+  {
+    "ssid": "PITB-HIMS",
+    "password": "pitb123456"
+  }
+]

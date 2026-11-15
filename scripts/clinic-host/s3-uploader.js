@@ -35,7 +35,7 @@ function s3UploadSingle(config, keyPath, buffer, contentType = 'application/dico
       'content-type': contentType,
       'x-amz-content-sha256': payloadHash,
       'x-amz-date': amzDate,
-      'User-Agent': 'RadSuite-ClinicEdge/1.0',
+      'User-Agent': 'Medical-Edge-Router/1.0',
     };
 
     const canonicalHeaders = `content-length:${headers['content-length']}\ncontent-type:${headers['content-type']}\nhost:${headers.host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;

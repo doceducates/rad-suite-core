@@ -145,6 +145,14 @@ export async function ingestHmisRecordsToDb(rawList: any[]): Promise<HmisSyncSum
           await enqueueCaseSync(item.accession, 'upsert');
         } catch {}
       }
+
+      // Untombstone if previously deleted - an active HMIS case must be visible in worklist
+      if (item.accession) {
+        try {
+          const { tombstonedAccessions } = await import('@/db/schema');
+          await db.delete(tombstonedAccessions).where(eq(tombstonedAccessions.accession, item.accession.toUpperCase()));
+        } catch {}
+      }
     } catch (err: any) {
       console.warn(`[HMIS_SYNC_ITEM_WARN] Skipped accession ${item.accession}:`, err.message);
       skipped++;

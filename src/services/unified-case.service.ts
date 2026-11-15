@@ -1,12 +1,10 @@
 // Layer 2 (Domain/Services): Central Case Registry & Ingestion Service
-import { db } from '@/db';
-import { studies, patients, reports } from '@/db/schema';
-import { eq } from 'drizzle-orm';
 import { getLocalCases, getLocalCaseById, LocalCaseStudy } from './local-cases.service';
 import { getTombstonedAccessions } from './case-deletion.service';
 import { getHospitalPacsStudiesMap } from './hospital-pacs-index.service';
 import { sortStudies } from './study-sorting';
 import { consolidatePatientStudies } from './unified-case-grouping';
+import { markCompanionStudies, computeWorklistStats, getDbStudiesMap } from './unified-case-stats';
 import { safeIsoString, parseDateSafely } from '@/lib/date-utils';
 import type { PacsQueryFilter, PacsStudyResult } from '@/types/pacs';
 import {
@@ -26,31 +24,8 @@ import {
   matchesImagesReady,
   extractSections,
   isPersonalQueueFilter,
+  calculateAgeDiscrepancy,
 } from './unified-case-filters';
-
-async function getDbStudiesMap(): Promise<Map<string, { study: any; patient: any; report: any }>> {
-  const map = new Map<string, { study: any; patient: any; report: any }>();
-  try {
-    const rows = await db
-      .select({
-        study: studies,
-        patient: patients,
-        report: reports,
-      })
-      .from(studies)
-      .innerJoin(patients, eq(patients.id, studies.patientId))
-      .leftJoin(reports, eq(reports.studyId, studies.id));
-
-    for (const r of rows) {
-      if (r.study?.accessionNumber) {
-        map.set(r.study.accessionNumber.toLowerCase(), r);
-      }
-    }
-  } catch (err) {
-    console.warn('[DB_MAP_WARN] Failed reading DB studies map:', err);
-  }
-  return map;
-}
 
 export { syncLocalCasesToDatabase } from './case-sync.service';
 
@@ -105,11 +80,19 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
     const local = getLocalCases();
     for (const c of local) {
       const accNorm = c.accessionNumber.toUpperCase();
-      if (tombstoned.has(accNorm)) continue;
+      const explicitTarget = (filter.query || filter.accessionNumber || '').trim().toUpperCase();
+      if (tombstoned.has(accNorm) && (!explicitTarget || !accNorm.includes(explicitTarget))) continue;
 
       const accLower = c.accessionNumber.toLowerCase();
       if (seenAccessions.has(accLower)) continue;
       const dbEntry = dbMap.get(accLower);
+
+      const localAgeMeta = calculateAgeDiscrepancy(
+        dbEntry?.patient?.age ?? c.age,
+        dbEntry?.patient?.dicomAge ?? c.age,
+        dbEntry?.patient?.hmisAge,
+        dbEntry?.patient?.ageSource
+      );
 
       const study: PacsStudyResult = {
         accessionNumber: dbEntry?.study?.accessionNumber || c.accessionNumber,
@@ -117,8 +100,13 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
         patientMrn: dbEntry?.patient?.mrNumber || c.patientId,
         patientId: dbEntry?.patient?.mrNumber || c.patientId,
         age: dbEntry?.patient?.age ?? c.age,
+        dicomAge: localAgeMeta.dicomAge,
+        hmisAge: localAgeMeta.hmisAge,
+        ageDiscrepancy: localAgeMeta.ageDiscrepancy,
+        ageSource: localAgeMeta.ageSource,
         gender: dbEntry?.patient?.gender || c.gender,
         dateOfBirth: dbEntry?.patient?.dob || c.dateOfBirth,
+        cnic: dbEntry?.patient?.cnic || undefined,
         examId: c.examId,
         modality: dbEntry?.study?.modality || (c.modality === 'MR' ? 'MRI' : c.modality),
         studyDescription: dbEntry?.study?.scanType || c.studyDescription,
@@ -135,7 +123,9 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
         folderPath: c.folderPath,
         isDownloaded: true,
         hasImages: true,
-        status: (dbEntry?.report?.status || (dbEntry?.study as any)?.status || 'scheduled') as any,
+        status: (dbEntry?.study as any)?.status === 'cancelled'
+          ? 'cancelled'
+          : ((dbEntry?.report?.status || (dbEntry?.study as any)?.status || 'scheduled') as any),
         priority: (dbEntry?.study?.priority || 'routine') as any,
         reportId: dbEntry?.report?.id,
         studyId: dbEntry?.study?.id,
@@ -171,7 +161,8 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
       if (seenAccessions.has(accLower)) continue;
       const { study: s, patient: p, report: r } = entry;
       const accNorm = s.accessionNumber.toUpperCase();
-      if (tombstoned.has(accNorm)) continue;
+      const explicitTarget = (filter.query || filter.accessionNumber || '').trim().toUpperCase();
+      if (tombstoned.has(accNorm) && (!explicitTarget || !accNorm.includes(explicitTarget))) continue;
 
       // Exclude unassigned orders with unknown hmis status that have no clinical activity
       const hasActivity = Boolean(s.assignedRadiologistId || s.claimedAt || r?.id || s.isManual || (s.status && s.status !== 'scheduled'));
@@ -183,14 +174,26 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
       const isS3Ready = pacsMatch?.s3Status === 'synced' || ((pacsMatch?.numInstances || 0) > 0 && pacsMatch?.s3Status !== 'not_uploaded');
       const hasImages = Boolean(localMatch || isS3Ready);
 
+      const dbAgeMeta = calculateAgeDiscrepancy(
+        p.age ?? 0,
+        p.dicomAge ?? localMatch?.age ?? (pacsMatch as any)?.patientAge,
+        p.hmisAge,
+        p.ageSource
+      );
+
       const study: PacsStudyResult = {
         accessionNumber: s.accessionNumber,
         patientName: p.fullName,
         patientMrn: p.mrNumber,
         patientId: p.mrNumber,
         age: p.age ?? 0,
+        dicomAge: dbAgeMeta.dicomAge,
+        hmisAge: dbAgeMeta.hmisAge,
+        ageDiscrepancy: dbAgeMeta.ageDiscrepancy,
+        ageSource: dbAgeMeta.ageSource,
         gender: p.gender || 'Male',
         dateOfBirth: p.dob || undefined,
+        cnic: p.cnic || undefined,
         examId: undefined,
         modality: s.modality || (pacsMatch ? 'MR' : 'CT'),
         studyDescription: s.scanType || (s as any).hmisCpt || 'Diagnostic Exam',
@@ -209,7 +212,7 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
         isDownloaded: hasImages,
         folderPath: localMatch?.folderPath,
         localCaseId: localMatch?.id,
-        status: (r?.status || s.status || 'scheduled') as any,
+        status: s.status === 'cancelled' ? 'cancelled' : ((r?.status || s.status || 'scheduled') as any),
         priority: (s.priority || 'routine') as any,
         reportId: r?.id,
         studyId: s.id,
@@ -241,66 +244,9 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
     }
   }
 
-  // 3. Multi-Study Patient Linking (Group by normalized MRN)
-  const patientGroups = new Map<string, PacsStudyResult[]>();
-  for (const c of allCases) {
-    const norm = (c.patientMrn || c.patientId || '').trim().toLowerCase();
-    if (norm && norm !== 'unknown' && norm !== 'n/a') {
-      const grp = patientGroups.get(norm) || [];
-      grp.push(c);
-      patientGroups.set(norm, grp);
-    }
-  }
-
-  for (const grp of patientGroups.values()) {
-    // Invariant: Film charges and billing rows do not count as separate clinical studies
-    const diagnosticStudies = grp.filter(
-      (c) => !c.isFilmCharges && !isFilmChargesStudy(c.studyDescription || c.scanType, (c as any).cpt)
-    );
-
-    if (diagnosticStudies.length > 1) {
-      for (const c of diagnosticStudies) {
-        c.isMultiStudy = true;
-        c.duplicateCount = diagnosticStudies.length;
-        c.companionStudies = diagnosticStudies
-          .filter((other) => other.accessionNumber.toUpperCase() !== c.accessionNumber.toUpperCase())
-          .map((other) => ({
-            accessionNumber: other.accessionNumber,
-            studyDescription: other.studyDescription || other.scanType || 'Study',
-            status: other.status,
-            modality: other.modality,
-            studyDate: other.studyDate,
-            isFilmCharges: other.isFilmCharges,
-          }));
-      }
-    }
-  }
-
-  const isSearchActive = Boolean(
-    filter.query?.trim() ||
-    filter.accessionNumber?.trim() ||
-    filter.patientMrn?.trim() ||
-    filter.patientName?.trim()
-  );
-
-  // Global counts across all gathered cases
-  const stats = {
-    total: allCases.length,
-    statCount: allCases.filter((c) => c.priority === 'stat').length,
-    scheduledCount: allCases.filter((c) => !c.status || c.status === 'scheduled').length,
-    draftCount: allCases.filter((c) => c.status === 'draft').length,
-    finalCount: allCases.filter((c) => c.status === 'final' || c.status === 'finalized' || c.status === 'reported').length,
-    prelimCount: allCases.filter((c) => c.status === 'preliminary').length,
-    submittedCount: allCases.filter((c) => c.status === 'submitted').length,
-    amendedCount: allCases.filter((c) => c.status === 'amended').length,
-    myCount: allCases.filter((c) => filter.currentUserId ? c.assignedRadiologistId === filter.currentUserId : Boolean(c.assignedRadiologistId)).length,
-    unassignedCount: allCases.filter((c) => !c.assignedRadiologistId).length,
-    hmisCount: allCases.filter((c) => Boolean(c.hmisStatus && c.hmisStatus !== 'unknown' && c.hmisStatus !== 'not_found')).length,
-    erCount: allCases.filter((c) => matchesDepartment(c.department, 'er')).length,
-    opdCount: allCases.filter((c) => matchesDepartment(c.department, 'opd')).length,
-    wardCount: allCases.filter((c) => matchesDepartment(c.department, 'ward')).length,
-    filmChargesHiddenCount: allCases.filter((c) => c.isFilmCharges && !matchesFilmCharges(c, filter.hideFilmCharges, isSearchActive)).length,
-  };
+  // 3. Multi-Study Patient Linking & Global Counts
+  markCompanionStudies(allCases);
+  const stats = computeWorklistStats(allCases, filter);
 
   // Filter cases
   const filtered = allCases.filter((c) =>
@@ -315,7 +261,7 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
     matchesAssigned(c, filter.assignedTo, filter.currentUserId) &&
     matchesDepartment(c.department, filter.department) &&
     matchesHmisOnly(c, filter.hmisOnly) &&
-    matchesFilmCharges(c, filter.hideFilmCharges, isSearchActive) &&
+    matchesFilmCharges(c, filter.hideFilmCharges) &&
     matchesImagesReady(c, (filter as any).imagesReadyOnly) &&
     (!(filter as any).room || ((c as any).room || '').toLowerCase().includes(String((filter as any).room).toLowerCase())) &&
     (!(filter as any).cpt || ((c as any).hmisCpt || c.studyDescription || '').toLowerCase().includes(String((filter as any).cpt).toLowerCase()))

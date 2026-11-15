@@ -25,20 +25,20 @@ describe('Film Charges Filter Logic', () => {
     const diagnosticStudy = { isFilmCharges: false } as PacsStudyResult;
     const filmChargeStudy = { isFilmCharges: true } as PacsStudyResult;
 
-    // Default behavior: hideFilmCharges is undefined or true, search is not active
-    expect(matchesFilmCharges(diagnosticStudy, undefined, false)).toBe(true);
-    expect(matchesFilmCharges(filmChargeStudy, undefined, false)).toBe(false);
-    expect(matchesFilmCharges(filmChargeStudy, true, false)).toBe(false);
+    // Default behavior: hideFilmCharges is undefined or true
+    expect(matchesFilmCharges(diagnosticStudy, undefined)).toBe(true);
+    expect(matchesFilmCharges(filmChargeStudy, undefined)).toBe(false);
+    expect(matchesFilmCharges(filmChargeStudy, true)).toBe(false);
   });
 
-  it('matchesFilmCharges includes film charges when search is active or toggled off', () => {
+  it('matchesFilmCharges only includes film charges when user explicitly unchecks hideFilmCharges', () => {
     const filmChargeStudy = { isFilmCharges: true } as PacsStudyResult;
 
     // When user explicitly unchecks hideFilmCharges (toggled "Show Film Charges")
-    expect(matchesFilmCharges(filmChargeStudy, false, false)).toBe(true);
+    expect(matchesFilmCharges(filmChargeStudy, false)).toBe(true);
 
-    // When direct search query is active
-    expect(matchesFilmCharges(filmChargeStudy, true, true)).toBe(true);
+    // Search query or default state must strictly respect hideFilmCharges
+    expect(matchesFilmCharges(filmChargeStudy, true)).toBe(false);
   });
 
   it('excludes film charges from multi-study diagnostic grouping', () => {

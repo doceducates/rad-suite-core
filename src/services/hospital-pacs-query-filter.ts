@@ -312,19 +312,15 @@ export function buildHospitalPacsQueryConditions(filters: IndexedPacsQueryFilter
   const textCond = buildTextSearchConditions(filters.search, filters.searchField);
   if (textCond) conditions.push(textCond);
 
-  // Date filters
-  const datePreset = filters.datePreset || '48h';
+  // Date filters - always strictly enforce selected date window, even during active text search
+  const datePreset = filters.datePreset;
   const now = new Date();
   const formatDicom = (d: Date) =>
     `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 
-  const isSearchActive = Boolean((filters.search || '').trim());
-
   if (datePreset === '48h') {
-    if (!isSearchActive) {
-      const range = getLast48HoursDicomRange();
-      conditions.push(gte(hospitalPacsStudies.studyDate, range.startDicomDate));
-    }
+    const range = getLast48HoursDicomRange();
+    conditions.push(gte(hospitalPacsStudies.studyDate, range.startDicomDate));
   } else if (datePreset === 'today') {
     conditions.push(eq(hospitalPacsStudies.studyDate, formatDicom(now)));
   } else if (datePreset === 'yesterday') {

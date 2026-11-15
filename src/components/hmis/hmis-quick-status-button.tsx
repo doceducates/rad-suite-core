@@ -136,15 +136,15 @@ export function HmisQuickStatusButton({
     );
   }
 
-  // State 2: ONLINE & AUTHENTICATED -> Unified "Sync HMIS" Action Button
-  if (hasActiveSession && onSyncHmis) {
+  // State 2: ONLINE WITH onSyncHmis -> Unified "Sync HMIS" Action Button
+  if (onSyncHmis) {
     const isBusy = syncingHmis || loading;
     return (
       <button
         type="button"
         onClick={() => onSyncHmis()}
         disabled={isBusy}
-        title="HMIS Connected & Authenticated. Click to sync latest cases."
+        title={hasActiveSession ? 'HMIS Connected & Authenticated. Click to sync latest cases.' : 'HMIS Gateway Standby. Click to sync latest cases.'}
         className={cn(
           'h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs',
           'border-emerald-500/35 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 dark:text-emerald-400',
@@ -155,7 +155,13 @@ export function HmisQuickStatusButton({
         <span className={compact ? 'hidden sm:inline' : ''}>
           {syncingHmis ? 'Syncing...' : 'Sync HMIS'}
         </span>
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Active HMIS Session" />
+        <span
+          className={cn(
+            'w-1.5 h-1.5 rounded-full shrink-0',
+            hasActiveSession ? 'bg-emerald-500 animate-pulse' : 'bg-emerald-500/50'
+          )}
+          title={hasActiveSession ? 'Active HMIS Session' : 'Gateway Standby (auto-connects on sync)'}
+        />
       </button>
     );
   }

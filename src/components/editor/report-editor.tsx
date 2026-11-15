@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react';
 import { ReportEditorCanvas } from './report-editor-canvas';
 import { DiscrepancyPanel } from './discrepancy-panel';
 import { ShadowDifferentialCard } from './shadow-differential-card';
-import { Sparkles, Wand2, X } from 'lucide-react';
+import { Sparkles, Wand2, X, Mic, Square } from 'lucide-react';
 import { IdentifiedDiscrepancy } from '@/types/dictation';
 import { ReportEditorState } from '@/hooks/use-report-editor-actions';
+import { useAudioRecorder } from '@/hooks/use-audio-recorder';
+import { notify } from '@/services/notification.service';
 
 interface ReportEditorProps {
   report: ReportEditorState;
@@ -40,6 +42,37 @@ export function ReportEditor({
 }: ReportEditorProps) {
   const [discrepancies, setDiscrepancies] = useState<IdentifiedDiscrepancy[]>([]);
   const [shadowDifferentials, setShadowDifferentials] = useState<string[]>([]);
+  const [isSavingAudio, setIsSavingAudio] = useState(false);
+  const { isRecording, duration, startRecording, stopRecording } = useAudioRecorder();
+
+  const handleToggleConsultantMemo = async () => {
+    if (isRecording) {
+      setIsSavingAudio(true);
+      try {
+        const res = await stopRecording();
+        if (res?.blob) {
+          const formData = new FormData();
+          formData.append('audio', res.blob, `consultant_${studyId}_${Date.now()}.webm`);
+          formData.append('duration', res.duration.toString());
+          formData.append('label', `study-${studyId}-memo`);
+
+          const uploadRes = await fetch('/api/media/audio', { method: 'POST', body: formData });
+          const data = await uploadRes.json();
+          if (data.success) {
+            notify.success(`Audio memo saved: ${data.mediaId} (${res.duration}s)`);
+          } else {
+            notify.info(`Audio memo recorded (${res.duration}s)`);
+          }
+        }
+      } catch {
+        notify.warning('Audio memo recorded locally');
+      } finally {
+        setIsSavingAudio(false);
+      }
+    } else {
+      await startRecording();
+    }
+  };
 
   // Feed external dictation / transcripts from drawer
   useEffect(() => {
@@ -149,6 +182,35 @@ export function ReportEditor({
         </button>
 
         <div className="flex items-center gap-2">
+          {/* Consultant Audio Memo Recorder */}
+          <button
+            type="button"
+            onClick={handleToggleConsultantMemo}
+            disabled={isSavingAudio}
+            title={
+              isRecording
+                ? 'Click to stop and save audio memo'
+                : 'Record consultant voice memo (saved with unique industry standard ID)'
+            }
+            className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded transition-all cursor-pointer ${
+              isRecording
+                ? 'bg-rose-500 text-white animate-pulse font-bold'
+                : 'text-rose-500 hover:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20'
+            }`}
+          >
+            {isRecording ? (
+              <>
+                <Square className="w-2.5 h-2.5 fill-white" />
+                <span>{duration}s Stop Memo</span>
+              </>
+            ) : (
+              <>
+                <Mic className="w-3 h-3" />
+                <span>Audio Memo</span>
+              </>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onStructure}

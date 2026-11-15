@@ -1,11 +1,14 @@
 'use client';
 
-import React from 'react';
-import { WorklistRowItem } from './worklist-row-item';
+// Layer 4 (Presentation): HMIS Proceeded Patients Worklist View (<260 lines)
+import React, { useState } from 'react';
+import { HmisPatientRowItem } from './hmis-patient-row-item';
+import { HmisClaimPromptModal } from './hmis-claim-prompt-modal';
 import { WorklistSortHeader } from './worklist-sort-header';
 import { TablePagination } from '@/components/ui/table-pagination';
 import { Button } from '@/components/ui/button';
 import { RefreshCw } from 'lucide-react';
+import { WorklistPatientTracer } from './worklist-patient-tracer';
 import type { PacsStudyResult } from '@/types/pacs';
 
 interface WorklistReportingViewProps {
@@ -81,15 +84,34 @@ export function WorklistReportingView({
   onRefresh,
   onSyncHmis,
 }: WorklistReportingViewProps) {
+  const [pendingClaimStudy, setPendingClaimStudy] = useState<PacsStudyResult | null>(null);
+  const [claimingModal, setClaimingModal] = useState(false);
+
+  const handleConfirmClaimAndReport = async () => {
+    if (!pendingClaimStudy) return;
+    setClaimingModal(true);
+    try {
+      const ok = await onClaimCase(pendingClaimStudy.accessionNumber);
+      if (ok) {
+        const target = pendingClaimStudy;
+        setPendingClaimStudy(null);
+        onOpenReportModal(target);
+      }
+    } finally {
+      setClaimingModal(false);
+    }
+  };
+
   return (
     <div className="space-y-2">
-      <div className="flex flex-col rounded-xl border border-outline-variant/60 bg-card shadow-xs overflow-hidden max-h-[calc(100vh-11rem)] min-h-[420px] relative">
+      <div className="flex flex-col rounded-xl border border-outline-variant/60 bg-card shadow-xs overflow-hidden h-[calc(100dvh-15.5rem)] min-h-[340px] relative">
         {loading && (
           <div className="absolute inset-0 bg-surface/50 backdrop-blur-[1px] flex items-center justify-center z-20">
             <span className="text-xs font-semibold text-primary animate-pulse">Loading cases...</span>
           </div>
         )}
 
+        {/* Scrollable Table Viewport with Anchored Header and Pagination */}
         <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 relative">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 border-b border-outline-variant/60 text-secondary bg-surface-container-low/95 backdrop-blur-xs uppercase tracking-wider font-semibold text-[10px]">
@@ -104,59 +126,73 @@ export function WorklistReportingView({
                   />
                 </th>
                 <WorklistSortHeader
-                  label="Patient & Identifiers"
-                  field="patient"
-                  activeField={sortField}
-                  direction={sortDirection}
-                  onSort={onSort}
-                />
-                <WorklistSortHeader
-                  label="Study & Modality"
-                  field="modality"
-                  activeField={sortField}
-                  direction={sortDirection}
-                  onSort={onSort}
-                  className="w-[220px] max-w-[250px] min-w-[160px]"
-                />
-                <WorklistSortHeader
-                  label="Date & Origin"
+                  label="Order & Intake"
                   field="date"
                   activeField={sortField}
                   direction={sortDirection}
                   onSort={onSort}
+                  className="min-w-[130px]"
                 />
                 <WorklistSortHeader
-                  label="Status & Lifecycle"
+                  label="Patient Demographics"
+                  field="patient"
+                  activeField={sortField}
+                  direction={sortDirection}
+                  onSort={onSort}
+                  className="min-w-[170px]"
+                />
+                <WorklistSortHeader
+                  label="Referring & Clinic"
+                  field="department"
+                  activeField={sortField}
+                  direction={sortDirection}
+                  onSort={onSort}
+                  className="min-w-[160px]"
+                />
+                <WorklistSortHeader
+                  label="Investigation & Accession"
+                  field="modality"
+                  activeField={sortField}
+                  direction={sortDirection}
+                  onSort={onSort}
+                  className="min-w-[180px]"
+                />
+                <WorklistSortHeader
+                  label="HMIS Status & Claim"
                   field="status"
                   activeField={sortField}
                   direction={sortDirection}
                   onSort={onSort}
+                  className="min-w-[140px]"
                 />
                 <th className="py-3 px-4 text-right w-[150px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/40">
+              {/* Smart Patient Journey Tracer Row - placed cleanly below sticky <thead> */}
+              <WorklistPatientTracer
+                searchQuery={searchQuery}
+                onOpenReportModal={onOpenReportModal}
+                onSyncHmis={onSyncHmis}
+                syncingHmis={syncingHmis}
+                variant="row"
+                colSpan={7}
+              />
+
               {cases.map((study: PacsStudyResult, idx: number) => (
-                <WorklistRowItem
+                <HmisPatientRowItem
                   key={`${study.accessionNumber}-${study.source || 'local'}-${study.localCaseId || study.studyId || idx}`}
                   study={study}
                   isSelected={selectedAccessions.has(study.accessionNumber)}
                   onToggleSelect={onToggleSelect}
-                  onStatusChange={onStatusChange}
-                  onOpenReportModal={onOpenReportModal}
-                  onOpenMergeModal={onOpenMergeModal}
-                  onOpenPendingModal={onOpenPendingModal}
-                  onEditPatient={onEditPatient}
-                  onDeleteCase={onDeleteCase}
-                  onFilterPatientMrn={onFilterPatientMrn}
                   onClaimCase={onClaimCase}
                   onReleaseCase={onReleaseCase}
+                  onOpenReportModal={onOpenReportModal}
+                  onRequestClaimModal={(st) => setPendingClaimStudy(st)}
                   onTrackCase={onTrackCase}
                   trackingCase={Boolean(trackingId && trackingId.toLowerCase() === study.accessionNumber.toLowerCase())}
-                  currentUserId={currentUserId || undefined}
-                  currentUserName={currentUserName || undefined}
-                  updatingStatus={Boolean(updatingId && (updatingId === study.studyId || updatingId === study.accessionNumber))}
-                  onRefresh={onRefresh}
+                  currentUserId={currentUserId}
+                  onDeleteCase={onDeleteCase}
                 />
               ))}
             </tbody>
@@ -165,24 +201,26 @@ export function WorklistReportingView({
           {cases.length === 0 && !loading && (
             <div className="p-12 text-center text-secondary">
               <p className="font-semibold text-on-surface">No diagnostic cases found in local index</p>
-              <p className="text-xs mt-1">Try adjusting your search criteria, modality filter, or source.</p>
-              {searchQuery && (
+              <p className="text-xs mt-1">Try adjusting your search criteria, modality filter, or date range.</p>
+              {syncingHmis ? (
+                <div className="mt-3 flex items-center justify-center gap-2 text-xs text-primary animate-pulse font-medium">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>Searching HMIS portal in the background...</span>
+                </div>
+              ) : searchQuery && onSyncHmis ? (
                 <div className="mt-4 flex flex-col items-center gap-2">
                   <Button
                     size="sm"
                     variant="primary"
                     onClick={() => onSyncHmis({ query: searchQuery })}
-                    disabled={syncingHmis}
                     className="gap-1.5 text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncingHmis ? 'animate-spin' : ''}`} />
-                    <span>{syncingHmis ? 'Pulling from HMIS...' : `Search & Pull "${searchQuery}" from HMIS Portal`}</span>
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Search & Pull &quot;{searchQuery}&quot; from HMIS Portal</span>
                   </Button>
-                  <p className="text-[11px] text-secondary/70">
-                    Case may not have synced to the local workstation database yet.
-                  </p>
+                  <p className="text-[11px] text-secondary/70">Case may not have synced to the local workstation database yet.</p>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
         </div>
@@ -197,6 +235,15 @@ export function WorklistReportingView({
           onPageSizeChange={onPageSizeChange}
         />
       </div>
+
+      {/* Claim confirmation modal for unassigned cases before opening report editor */}
+      <HmisClaimPromptModal
+        isOpen={Boolean(pendingClaimStudy)}
+        study={pendingClaimStudy}
+        claiming={claimingModal}
+        onClose={() => setPendingClaimStudy(null)}
+        onConfirmClaimAndReport={handleConfirmClaimAndReport}
+      />
     </div>
   );
 }

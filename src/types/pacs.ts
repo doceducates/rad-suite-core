@@ -106,8 +106,13 @@ export interface PacsStudyResult {
   patientMrn: string;
   patientId?: string;
   age: number;
+  dicomAge?: number | null;
+  hmisAge?: number | null;
+  ageDiscrepancy?: boolean;
+  ageSource?: 'dicom' | 'hmis' | 'manual';
   gender: 'Male' | 'Female' | 'Other';
   dateOfBirth?: string;
+  cnic?: string;
   examId?: string;
   modality: string;
   studyDescription: string;
@@ -144,6 +149,7 @@ export interface PacsStudyResult {
   claimedAt?: string | null;
   department?: string;
   room?: string;
+  clinic?: string;
   patientPhone?: string;
   phone?: string;
   pendingReason?: string | null;

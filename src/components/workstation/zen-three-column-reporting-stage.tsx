@@ -35,9 +35,9 @@ interface ZenThreeColumnReportingStageProps {
   syncStatus?: ReportSyncStatus;
   savedTime?: string | null;
   invert?: boolean;
-  onSendToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSendToHmis?: (options?: { deepVerify?: boolean }) => void;
   sendingHmis?: boolean;
-  onSubmitToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSubmitToHmis?: (options?: { deepVerify?: boolean }) => void;
   submittingHmis?: boolean;
   isFinalSubmitAllowed?: boolean;
   onRevertHmis?: () => void;
@@ -266,7 +266,7 @@ export function ZenThreeColumnReportingStage({
         </div>
       )}
 
-      {/* Column 3 (Right): Case Insights & Radiopaedia Rail (Desktop) */}
+      {/* Column 3 (Right): Case Insights, Radiopaedia & Positive Findings Rail (Desktop) */}
       <div className="hidden md:flex h-full">
         <ZenSimilarCasesColumn
           modality={modality}
@@ -290,6 +290,11 @@ export function ZenThreeColumnReportingStage({
           contentJson={report.contentJson}
           patientClinicalNotes={patient?.clinicalNotes}
           onUpdateContentJson={(json) => setReport((prev) => ({ ...prev, contentJson: json }))}
+          report={report}
+          setReport={setReport}
+          pgrName={pgrName}
+          onSave={onSave}
+          currentVersion={currentVersion}
         />
       </div>
 

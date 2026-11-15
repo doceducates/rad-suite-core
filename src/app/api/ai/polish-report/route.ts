@@ -11,6 +11,8 @@ import {
 } from '@/services/clinical-dictation-formatter';
 import { stripAttributionFromText } from '@/lib/clinical-format';
 import { formatMedicalAbbreviations, applyMedicalBiasing } from '@/services/smart-dictation.service';
+import { convertReportToStyle } from '@/services/template-style-engine.service';
+import { applyAgeVocabularyFilter } from '@/services/two-tier-impression.service';
 
 export const maxDuration = 300;
 
@@ -29,6 +31,9 @@ const PolishReportSchema = z.object({
   patientGender: z.string().optional(),
   patientName: z.string().optional(),
   radiologistName: z.string().optional(),
+  reportStyle: z.string().optional().default('categorized'),
+  impressionStyle: z.string().optional().default('local_high_yield'),
+  consultantNotes: z.string().optional(),
 });
 
 function polishOffline(text: string): string {
@@ -60,6 +65,9 @@ export const POST = withAuth(
       patientGender,
       patientName,
       radiologistName,
+      reportStyle,
+      impressionStyle,
+      consultantNotes,
     } = parsed.data;
 
     const clinicianName =
@@ -81,10 +89,24 @@ export const POST = withAuth(
       patientGender || '',
     ].filter(Boolean).join(' ');
 
+    const numAge = patientAge ? parseInt(patientAge, 10) : undefined;
+    const isYoung = numAge !== undefined && !isNaN(numAge) && numAge < 30;
+    const isBulletStyle = reportStyle === 'pure_bullets' || reportStyle === 'system_wise_bullets';
+    const isLocalImpression = impressionStyle !== 'international_structured';
+
     const cleanInputImpression = impression ? stripAttributionFromText(impression) : '';
     const isPlaceholderImpression =
       !cleanInputImpression ||
       /imaging findings documented|findings finalized|unremarkable|normal|none|draft/i.test(cleanInputImpression.trim());
+
+    const consultantBlock = consultantNotes && consultantNotes.trim()
+      ? `\n- Consultant Review Notes: "${consultantNotes.trim()}"\n  (CRITICAL: Incorporate consultant guidance, level corrections, and pathology upgrades/downgrades into findings and impression.)\n`
+      : '';
+
+    const styleInstructions = `
+STYLE RULES:
+- Findings Style: ${isBulletStyle ? 'PURE BULLETS (HOSPITAL CLASSIC): Unbroken continuous bullet points by level without <h3> subheadings.' : 'CATEGORIZED (H3 HEADINGS): Structured layout with <h3>Technique</h3> and <h3>Findings</h3>.'}
+- Impression Style: ${isLocalImpression ? `LOCAL HIGH-YIELD CONCISE: Max 2-3 bullets, highlight predominant levels.${isYoung ? ' Patient < 30y: NEVER use "spondylosis"; use "Disc bulges / Schmorl\'s nodes".' : ''}` : 'ACR/RSNA STRUCTURED: Formal graded central and foraminal stenosis (mild, moderate, severe).'}`;
 
     const prompt = `${regionPrompt}
 
@@ -95,21 +117,22 @@ PATIENT & STUDY DETAILS:
 - Draft Clinical History: ${clinicalHistory || 'None provided'}
 - Draft Technique: ${technique || 'None provided'}
 - Draft Findings: ${findings}
-- Draft Impression: ${isPlaceholderImpression ? 'None provided (derive concise diagnostic impressions directly from positive findings)' : cleanInputImpression}
+- Draft Impression: ${isPlaceholderImpression ? 'None provided (derive concise diagnostic impressions directly from positive findings)' : cleanInputImpression}${consultantBlock}
 - Radiologist: ${clinicianName}
+${styleInstructions}
 
 CRITICAL REPORTING RULES:
-1. Clinical History: Synthesize a concise 1-2 sentence formal clinical narrative incorporating patient demographics (e.g. "A 17-year-old female presenting with a 1-month history of sudden onset and sharp lower back pain radiating to both lower limbs. No history of trauma, injury, or weight lifting. No other comorbidities or fever reported.").
-2. Technique: Standardize the scan technique protocol (e.g. "Multiplanar, multisequence MRI of the lumbosacral spine was performed without intravenous contrast.").
-3. Findings: Format using structured clinical HTML with <h3>Technique</h3>, <h3>Findings</h3>, <ul>, <li>, and nested sub-bullets for disc/anatomical levels as specified in the regional reporting guidelines.
-4. Impression: CRITICAL: Provide a concise, prioritized executive diagnostic summary of positive/significant findings ONLY (e.g. 1. Straightening of the lumbosacral spine, likely secondary to muscle spasm. 2. L4–L5 diffuse disc bulge with bilateral lateral recess narrowing, more pronounced on the left side.). NEVER return placeholder text like "Imaging findings documented." or repeat normal findings.
+1. Clinical History: Synthesize a concise 1-2 sentence formal clinical narrative incorporating patient demographics.
+2. Technique: Standardize the scan technique protocol.
+3. Findings: Format according to the requested findings style. If pure bullets, use unbroken <ul><li>...</li></ul> without <h3>.
+4. Impression: Provide a concise, prioritized executive diagnostic summary of positive findings ONLY.
 5. Sign-off: "Reported by: ${clinicianName}"
 
 Return STRICT JSON ONLY without markdown formatting or thoughts:
 {
   "clinicalHistory": "Formal narrative clinical history",
   "technique": "Formal scan protocol",
-  "findings": "<h3>Technique</h3><p>Scan protocol...</p><h3>Findings</h3><ul><li><strong>Curvature, Alignment & Vertebrae:</strong> ...</li><li><strong>Intervertebral Discs & Neural Canal:</strong><ul><li><strong>L1–L2:</strong> ...</li><li><strong>L4–L5:</strong> ...</li></ul></li><li><strong>Cord & Soft Tissues:</strong> ...</li></ul>",
+  "findings": "${isBulletStyle ? '<ul><li><strong>L4-L5:</strong> ...</li></ul>' : '<h3>Technique</h3><p>...</p><h3>Findings</h3><ul>...</ul>'}",
   "impression": "1. Primary diagnostic conclusion\\n2. Secondary positive finding",
   "signOff": "Reported by: ${clinicianName}"
 }`;
@@ -133,12 +156,16 @@ Return STRICT JSON ONLY without markdown formatting or thoughts:
 
       if (parsedAi && (parsedAi.findings || parsedAi.impression)) {
         const effectiveTechnique = parsedAi.technique || technique;
-        const polishedFindings = formatClinicalFindingsHtml(
-          parsedAi.findings || findings,
-          modality,
-          effectiveTechnique
-        );
-        const polishedImpression = normalizeImpressionList(parsedAi.impression || impression || '');
+        let polishedFindings = parsedAi.findings || findings;
+
+        if (isBulletStyle) {
+          polishedFindings = convertReportToStyle(polishedFindings, 'pure_bullets', effectiveTechnique).findingsHtml;
+        } else {
+          polishedFindings = formatClinicalFindingsHtml(polishedFindings, modality, effectiveTechnique);
+        }
+
+        const filteredImpression = applyAgeVocabularyFilter(parsedAi.impression || impression || '', numAge ?? null);
+        const polishedImpression = normalizeImpressionList(filteredImpression);
 
         return NextResponse.json({
           success: true,
@@ -153,12 +180,19 @@ Return STRICT JSON ONLY without markdown formatting or thoughts:
 
     // Offline deterministic fallback
     const fallbackTechnique = technique || 'Standard volumetric cross-sectional protocol.';
+    let fallbackFindings = formatClinicalFindingsHtml(polishOffline(findings), modality, fallbackTechnique);
+    if (isBulletStyle) {
+      fallbackFindings = convertReportToStyle(fallbackFindings, 'pure_bullets', fallbackTechnique).findingsHtml;
+    }
+    const filteredFallbackImp = applyAgeVocabularyFilter(impression ? polishOffline(impression) : 'Imaging findings documented.', numAge ?? null);
+    const fallbackImpression = normalizeImpressionList(filteredFallbackImp);
+
     return NextResponse.json({
       success: true,
       clinicalHistory: clinicalHistory ? polishOffline(clinicalHistory) : clinicalHistory,
       technique: fallbackTechnique,
-      findings: formatClinicalFindingsHtml(polishOffline(findings), modality, fallbackTechnique),
-      impression: normalizeImpressionList(impression ? polishOffline(impression) : 'Imaging findings documented.'),
+      findings: fallbackFindings,
+      impression: fallbackImpression,
       signOff: `Reported by: ${clinicianName}`,
     });
   },

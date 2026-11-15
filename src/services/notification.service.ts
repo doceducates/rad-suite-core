@@ -11,6 +11,8 @@ export interface ToastOptions {
   onAction?: () => void;
 }
 
+export type ToastOptionInput = ToastOptions | string;
+
 export interface ProgressItemDetail {
   id: string;
   label: string;
@@ -60,7 +62,6 @@ export interface ProgressNotification extends BaseNotification {
 }
 
 export type AppNotification = ToastNotification | ProgressNotification;
-
 type Listener = () => void;
 
 class NotificationService {
@@ -70,14 +71,10 @@ class NotificationService {
 
   public subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return () => this.listeners.delete(listener);
   };
 
-  public getSnapshot = (): AppNotification[] => {
-    return this.notifications;
-  };
+  public getSnapshot = (): AppNotification[] => this.notifications;
 
   private notifyListeners(): void {
     this.listeners.forEach((listener) => {
@@ -96,12 +93,13 @@ class NotificationService {
   private addToast(
     type: 'success' | 'error' | 'warning' | 'info',
     message: string,
-    options?: ToastOptions
+    options?: ToastOptionInput
   ): string {
-    const id = options?.id || this.generateId(type);
-    const durationMs = options?.durationMs ?? (type === 'error' ? 6000 : 4000);
+    const opts: ToastOptions | undefined =
+      typeof options === 'string' ? { description: options } : options;
+    const id = opts?.id || this.generateId(type);
+    const durationMs = opts?.durationMs ?? (type === 'error' ? 8000 : 4000);
 
-    // Cancel existing timer if replacing same ID
     if (this.timers.has(id)) {
       clearTimeout(this.timers.get(id));
       this.timers.delete(id);
@@ -111,14 +109,13 @@ class NotificationService {
       id,
       type,
       message,
-      description: options?.description,
-      actionLabel: options?.actionLabel,
-      onAction: options?.onAction,
+      description: opts?.description,
+      actionLabel: opts?.actionLabel,
+      onAction: opts?.onAction,
       durationMs,
       createdAt: Date.now(),
     };
 
-    // Replace if exists, else append to list
     const index = this.notifications.findIndex((n) => n.id === id);
     if (index >= 0) {
       this.notifications = [
@@ -131,9 +128,7 @@ class NotificationService {
     }
 
     if (durationMs > 0 && typeof window !== 'undefined') {
-      const timer = setTimeout(() => {
-        this.dismiss(id);
-      }, durationMs);
+      const timer = setTimeout(() => this.dismiss(id), durationMs);
       this.timers.set(id, timer);
     }
 
@@ -141,19 +136,19 @@ class NotificationService {
     return id;
   }
 
-  public success(message: string, options?: ToastOptions): string {
+  public success(message: string, options?: ToastOptionInput): string {
     return this.addToast('success', message, options);
   }
 
-  public error(message: string, options?: ToastOptions): string {
+  public error(message: string, options?: ToastOptionInput): string {
     return this.addToast('error', message, options);
   }
 
-  public warning(message: string, options?: ToastOptions): string {
+  public warning(message: string, options?: ToastOptionInput): string {
     return this.addToast('warning', message, options);
   }
 
-  public info(message: string, options?: ToastOptions): string {
+  public info(message: string, options?: ToastOptionInput): string {
     return this.addToast('info', message, options);
   }
 
@@ -194,10 +189,7 @@ class NotificationService {
     return id;
   }
 
-  public updateProgress(
-    id: string,
-    updates: Partial<Omit<ProgressOptions, 'id'>>
-  ): void {
+  public updateProgress(id: string, updates: Partial<Omit<ProgressOptions, 'id'>>): void {
     const index = this.notifications.findIndex((n) => n.id === id);
     if (index === -1) return;
 
@@ -239,7 +231,6 @@ class NotificationService {
       clearTimeout(this.timers.get(id));
       this.timers.delete(id);
     }
-
     const filtered = this.notifications.filter((n) => n.id !== id);
     if (filtered.length !== this.notifications.length) {
       this.notifications = filtered;

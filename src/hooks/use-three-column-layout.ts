@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-export type RightColTab = 'insights' | 'radiopaedia';
+export type RightColTab = 'insights' | 'radiopaedia' | 'findings';
 
 interface ThreeColumnLayoutState {
   leftColWidth: number;
@@ -46,7 +46,7 @@ export function useThreeColumnLayout(): ThreeColumnLayoutState {
       const savedRightCollapsed = localStorage.getItem('rad_suite_right_col_collapsed');
       if (savedRightCollapsed !== null) setIsRightCollapsed(savedRightCollapsed === 'true');
       const savedTab = localStorage.getItem('rad_suite_right_col_tab') as RightColTab;
-      if (savedTab === 'insights' || savedTab === 'radiopaedia') setRightColTabState(savedTab);
+      if (savedTab === 'insights' || savedTab === 'radiopaedia' || savedTab === 'findings') setRightColTabState(savedTab);
     } catch {}
   }, []);
 

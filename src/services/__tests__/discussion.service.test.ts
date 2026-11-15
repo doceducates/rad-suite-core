@@ -1,6 +1,10 @@
 // Layer 2 Tests: Clinical Discussion Service & Report Compilation Tests
 import { describe, it, expect } from 'vitest';
-import { compileDiscussionToReportHtml } from '../discussion.service';
+import {
+  compileDiscussionToReportHtml,
+  findingsToBulletHtml,
+  extractFindingsFromHtml,
+} from '@/lib/discussion-compiler';
 
 describe('Discussion Service & Report Compiler', () => {
   it('correctly compiles positive findings and consultant notes into structured clinical HTML', () => {
@@ -45,5 +49,34 @@ describe('Discussion Service & Report Compiler', () => {
     const compiled = compileDiscussionToReportHtml([], '', 'Dr. Muhammad Mudassir');
     expect(compiled.findingsHtml).toContain('Standard unremarkable baseline preserved');
     expect(compiled.impressionHtml).toContain('No focal acute abnormal findings identified');
+  });
+
+  it('converts DiscussionFinding array to bullet HTML and back', () => {
+    const findings = [
+      { id: '1', label: 'L4–L5', text: 'Diffuse disc bulge' },
+      { id: '2', label: 'L3–L4', text: 'Annular tear' },
+    ];
+
+    const html = findingsToBulletHtml(findings);
+    expect(html).toContain('<ul>');
+    expect(html).toContain('<li><p><strong>L4–L5:</strong> Diffuse disc bulge</p></li>');
+    expect(html).toContain('<li><p><strong>L3–L4:</strong> Annular tear</p></li>');
+
+    const extracted = extractFindingsFromHtml(html);
+    expect(extracted.length).toBe(2);
+    expect(extracted[0].label).toBe('L4–L5');
+    expect(extracted[0].text).toBe('Diffuse disc bulge');
+    expect(extracted[1].label).toBe('L3–L4');
+    expect(extracted[1].text).toBe('Annular tear');
+  });
+
+  it('compiles directly from rich HTML bullet points', () => {
+    const html = '<ul><li><p><strong>L4–L5:</strong> Severe canal stenosis</p></li></ul>';
+    const notes = 'Consultant agrees with decompression recommendation.';
+    const compiled = compileDiscussionToReportHtml(html, notes, 'Dr. Muhammad Mudassir');
+
+    expect(compiled.findingsHtml).toBe(html);
+    expect(compiled.impressionHtml).toContain('<strong>L4–L5:</strong> Severe canal stenosis');
+    expect(compiled.impressionHtml).toContain('Consultant agrees with decompression recommendation');
   });
 });

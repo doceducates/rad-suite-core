@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, User, Edit3, Check, ShieldAlert, Loader2, Phone } from 'lucide-react';
+import { X, User, Edit3, Check, ShieldAlert, Loader2, Phone, GitMerge } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MandatoryCaseIdentifiers } from './mandatory-case-identifiers';
 import { CaseStudyFields } from './case-study-fields';
+import { ConflictMergeBanner, type ConflictInfo } from './conflict-merge-banner';
 import { notify } from '@/services/notification.service';
 import type { PacsStudyResult } from '@/types/pacs';
 
@@ -40,13 +41,17 @@ export function WorklistEditPatientModal({
   const [clinicalHistory, setClinicalHistory] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflictInfo, setConflictInfo] = useState<ConflictInfo | null>(null);
+  const [candidates, setCandidates] = useState<any[]>([]);
 
   useEffect(() => {
     if (!study) return;
     setPatientName(study.patientName || '');
     setPhone(study.patientPhone || (study as any).phone || '');
-    setPatientMrn(study.patientMrn || study.patientId || '');
+    const currentMrn = study.patientMrn || study.patientId || '';
+    setPatientMrn(currentMrn);
     setAccessionNumber(study.accessionNumber || '');
     setAge(study.age ?? 40);
     setGender((study.gender as any) || 'Male');
@@ -60,19 +65,58 @@ export function WorklistEditPatientModal({
     setReferringDoctor(study.referringDoctor || '');
     setTechnologist(study.technologist || '');
     setClinicalHistory((study as any).clinicalHistory || '');
-    if (study.studyDate) {
-      try {
-        setScheduledAt(new Date(study.studyDate).toISOString().slice(0, 16));
-      } catch {
-        setScheduledAt('');
-      }
-    } else {
-      setScheduledAt('');
-    }
+    const sDate = study.studyDate;
+    setScheduledAt(sDate && !isNaN(new Date(sDate).getTime()) ? new Date(sDate).toISOString().slice(0, 16) : '');
     setError(null);
+    setConflictInfo(null);
+
+    // Discover other studies for this patient to allow instant 1-click report shift
+    if (isOpen && currentMrn.trim()) {
+      fetch(`/api/worklist/merge-manual?mrn=${encodeURIComponent(currentMrn.trim())}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success && Array.isArray(d.candidates)) {
+            setCandidates(
+              d.candidates.filter(
+                (c: any) => c.accessionNumber.toUpperCase() !== (study.accessionNumber || '').toUpperCase()
+              )
+            );
+          }
+        })
+        .catch(() => {});
+    } else {
+      setCandidates([]);
+    }
   }, [study, isOpen]);
 
   if (!isOpen || !study) return null;
+
+  const handleMergeIntoConflict = async (targetAccession: string) => {
+    if (!study) return;
+    setMerging(true);
+    try {
+      const res = await fetch('/api/worklist/merge-manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceAccession: study.accessionNumber,
+          targetAccession,
+          notes: 'Report shifted via Edit Patient conflict modal',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to shift report to target accession');
+      }
+      notify.success(`Report successfully shifted from ${study.accessionNumber} to ${targetAccession}!`);
+      onClose();
+      window.location.reload();
+    } catch (err: any) {
+      notify.error(err.message || 'Shift failed');
+    } finally {
+      setMerging(false);
+    }
+  };
 
   const handleAgeChange = (val: number) => {
     setAge(val);
@@ -123,6 +167,17 @@ export function WorklistEditPatientModal({
       });
 
       const data = await res.json();
+      if (res.status === 409 || data.isConflict) {
+        setConflictInfo({
+          accessionNumber: data.conflictStudy?.accessionNumber || accessionNumber.trim().toUpperCase(),
+          patientName: data.conflictStudy?.patientName,
+          patientMrn: data.conflictStudy?.patientMrn,
+          scanType: data.conflictStudy?.scanType,
+          message: data.error || 'A study already exists with these patient identifiers.',
+        });
+        return;
+      }
+
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed updating patient details');
       }
@@ -169,7 +224,26 @@ export function WorklistEditPatientModal({
             </div>
           )}
 
-          {/* Demographics & Identifiers */}
+          {conflictInfo && (
+            <ConflictMergeBanner
+              conflictInfo={conflictInfo}
+              merging={merging}
+              onMerge={handleMergeIntoConflict}
+            />
+          )}
+
+          {/* Direct Case Identifiers: Single field for Accession & MRN even for multi-study orders */}
+          <MandatoryCaseIdentifiers
+            mrn={patientMrn}
+            accessionNumber={accessionNumber}
+            onMrnChange={setPatientMrn}
+            onAccessionChange={setAccessionNumber}
+            isMultiStudy={Boolean(study.isMultiStudy || candidates.length > 0 || (study.companionStudies && study.companionStudies.length > 0))}
+            studiesCount={candidates.length + 1}
+            candidateStudies={candidates}
+          />
+
+          {/* Demographics */}
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -223,13 +297,6 @@ export function WorklistEditPatientModal({
                 </div>
               </div>
             </div>
-
-            <MandatoryCaseIdentifiers
-              mrn={patientMrn}
-              accessionNumber={accessionNumber}
-              onMrnChange={setPatientMrn}
-              onAccessionChange={setAccessionNumber}
-            />
 
             <CaseStudyFields
               modality={modality}

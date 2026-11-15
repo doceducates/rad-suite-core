@@ -1,18 +1,25 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Network, RotateCcw, ShieldCheck, Cpu, Save, Check, Wifi } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import type { StallWatchdogConfig, PeerCooperationConfig } from '@/services/clinic-node.types';
+import { ClinicWifiVault, type KnownWifiNetwork } from './clinic-wifi-vault';
 
 interface ClinicClusterWatchdogCardProps {
   initialPeerCooperation?: PeerCooperationConfig | null;
   initialStallWatchdog?: StallWatchdogConfig | null;
+  initialKnownNetworks?: KnownWifiNetwork[] | null;
   onSavePeerCooperation?: (config: PeerCooperationConfig) => Promise<void>;
   onSaveStallWatchdog?: (config: StallWatchdogConfig) => Promise<void>;
-  onChange?: (peer: PeerCooperationConfig, watchdog: StallWatchdogConfig) => void;
+  onSaveKnownNetworks?: (networks: KnownWifiNetwork[]) => Promise<void>;
+  onChange?: (
+    peer: PeerCooperationConfig,
+    watchdog: StallWatchdogConfig,
+    networks: KnownWifiNetwork[]
+  ) => void;
   hideSaveButton?: boolean;
   loading?: boolean;
 }
@@ -20,8 +27,10 @@ interface ClinicClusterWatchdogCardProps {
 export function ClinicClusterWatchdogCard({
   initialPeerCooperation,
   initialStallWatchdog,
+  initialKnownNetworks,
   onSavePeerCooperation,
   onSaveStallWatchdog,
+  onSaveKnownNetworks,
   onChange,
   hideSaveButton = false,
   loading = false,
@@ -39,13 +48,22 @@ export function ClinicClusterWatchdogCard({
   const [wifiCooldownMinutes, setWifiCooldownMinutes] = useState(initialStallWatchdog?.wifiCooldownMinutes ?? 60);
   const [offlineRebootMinutes, setOfflineRebootMinutes] = useState(initialStallWatchdog?.offlineRebootMinutes ?? 180);
 
+  const [knownNetworks, setKnownNetworks] = useState<KnownWifiNetwork[]>(initialKnownNetworks || []);
+
+  useEffect(() => {
+    if (initialKnownNetworks) {
+      setKnownNetworks(initialKnownNetworks);
+    }
+  }, [initialKnownNetworks]);
+
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const notify = (
     pEn = peerEnabled, lTtl = leaseTtlMinutes,
     wEn = watchdogEnabled, sRestart = softRestartMinutes, aReboot = autoRebootMinutes, mReboots = maxRebootsPerDay,
-    nWd = networkWatchdogEnabled, wGrace = wifiGraceMinutes, wCool = wifiCooldownMinutes, oReboot = offlineRebootMinutes
+    nWd = networkWatchdogEnabled, wGrace = wifiGraceMinutes, wCool = wifiCooldownMinutes, oReboot = offlineRebootMinutes,
+    nets = knownNetworks
   ) => {
     onChange?.(
       { enabled: pEn, leaseTtlMinutes: lTtl },
@@ -53,7 +71,8 @@ export function ClinicClusterWatchdogCard({
         enabled: wEn, softRestartMinutes: sRestart, autoRebootMinutes: aReboot, maxRebootsPerDay: mReboots,
         requireNetworkProbe: true, networkWatchdogEnabled: nWd, wifiGraceMinutes: wGrace,
         wifiCooldownMinutes: wCool, offlineRebootMinutes: oReboot,
-      }
+      },
+      nets
     );
   };
 
@@ -68,6 +87,9 @@ export function ClinicClusterWatchdogCard({
           requireNetworkProbe: true, networkWatchdogEnabled, wifiGraceMinutes,
           wifiCooldownMinutes, offlineRebootMinutes,
         });
+      }
+      if (onSaveKnownNetworks) {
+        await onSaveKnownNetworks(knownNetworks);
       }
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2500);
@@ -208,6 +230,21 @@ export function ClinicClusterWatchdogCard({
           <div className="p-2.5 rounded-lg bg-background border border-border/70 text-[11px] text-muted-foreground space-y-0.5">
             <span className="font-semibold text-foreground">Safe Remediation:</span> Automatically re-associates with configured clinic Wi-Fi profiles without disrupting the workstation.
           </div>
+
+          {/* Wi-Fi Known Profiles Vault */}
+          <ClinicWifiVault
+            networks={knownNetworks}
+            onChange={(nets) => {
+              setKnownNetworks(nets);
+              notify(
+                peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes,
+                autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled,
+                wifiGraceMinutes, wifiCooldownMinutes, offlineRebootMinutes,
+                nets
+              );
+            }}
+            disabled={!networkWatchdogEnabled || loading}
+          />
         </div>
       </CardContent>
     </Card>

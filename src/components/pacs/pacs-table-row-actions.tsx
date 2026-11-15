@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Play, CloudUpload, Download, FolderOpen, Eye, FileText } from 'lucide-react';
+import { Play, CloudUpload, Download, FolderOpen, Eye, FileText, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { EnrichedHospitalPacsStudy } from '@/services/pacs-study-enrichment.service';
 
@@ -11,6 +11,7 @@ interface PacsRowActionsProps {
   onSingleSync: (accession: string) => void;
   onSinglePull?: (accession: string) => void;
   onStreamAndView: (study: EnrichedHospitalPacsStudy, mode?: 'review' | 'report') => void;
+  onClaimCase?: (accession: string) => void;
   canPull?: boolean;
   canUpload?: boolean;
   canDownloadZip?: boolean;
@@ -22,6 +23,7 @@ export function PacsRowActions({
   onSingleSync,
   onSinglePull,
   onStreamAndView,
+  onClaimCase,
   canPull = true,
   canUpload = true,
   canDownloadZip = true,

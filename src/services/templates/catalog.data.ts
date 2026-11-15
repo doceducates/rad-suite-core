@@ -7,11 +7,13 @@ import { CATALOG_MRI_SPINE_TEMPLATES } from './catalog-mri-spine.data';
 import { CATALOG_MRI_MSK_UPPER_TEMPLATES } from './catalog-mri-msk-upper.data';
 import { CATALOG_MRI_MSK_LOWER_TEMPLATES } from './catalog-mri-msk-lower.data';
 import { CATALOG_MRI_BODY_TEMPLATES } from './catalog-mri-body.data';
+import { EXTENDED_CLINICAL_TEMPLATES } from './catalog-extended-modalities.data';
 
 export const CT_TEMPLATES: CrossSectionalTemplate[] = [
   ...CATALOG_CT_NEURO_TEMPLATES,
   ...CATALOG_CT_BODY_TEMPLATES,
   ...CATALOG_CT_VASC_SPINE_TEMPLATES,
+  ...EXTENDED_CLINICAL_TEMPLATES.filter((t) => t.modality === 'CT'),
 ];
 
 export const MRI_TEMPLATES: CrossSectionalTemplate[] = [
@@ -20,6 +22,7 @@ export const MRI_TEMPLATES: CrossSectionalTemplate[] = [
   ...CATALOG_MRI_MSK_UPPER_TEMPLATES,
   ...CATALOG_MRI_MSK_LOWER_TEMPLATES,
   ...CATALOG_MRI_BODY_TEMPLATES,
+  ...EXTENDED_CLINICAL_TEMPLATES.filter((t) => t.modality === 'MRI'),
 ];
 
 export const MASTER_TEMPLATE_CATALOG: CrossSectionalTemplate[] = [

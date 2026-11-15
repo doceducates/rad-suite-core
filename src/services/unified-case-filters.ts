@@ -26,17 +26,7 @@ export function isPersonalQueueFilter(filter?: PacsQueryFilter): boolean {
 }
 
 export function matchesDate(studyDateStr: string, filter: PacsQueryFilter, claimedAtStr?: string | null): boolean {
-  // Clinician convenience: If searching for a specific accession, MRN, or numeric identifier,
-  // do not restrict by date range so older cases in the database are immediately found.
-  if (!filter.dateRange || filter.dateRange === 'all') {
-    const cleanQ = (filter.query || '').trim();
-    if (cleanQ && /^\d{5,16}$/.test(cleanQ)) {
-      return true;
-    }
-    if (filter.accessionNumber || filter.patientMrn || (filter as any).patientId) {
-      return true;
-    }
-  }
+  if (!filter.dateRange || filter.dateRange === 'all') return true;
 
   const studyTime = parseStudyTimestamp(studyDateStr);
   const claimTime = claimedAtStr ? parseStudyTimestamp(claimedAtStr) : 0;
@@ -64,8 +54,6 @@ export function matchesDate(studyDateStr: string, filter: PacsQueryFilter, claim
     }
     if (filter.dateRange === 'custom') return true;
   }
-
-  if (filter.dateRange === 'all') return true;
 
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -256,4 +244,26 @@ export function extractSections(reportObj?: any, studyObj?: any) {
     diagnosisHighlight,
   };
 }
+
+export function calculateAgeDiscrepancy(
+  effectiveAge: number,
+  dicomCandidate?: number | null,
+  hmisCandidate?: number | null,
+  source?: string | null
+) {
+  const dicomAge = dicomCandidate ?? (effectiveAge > 0 ? effectiveAge : null);
+  const hmisAge = hmisCandidate ?? null;
+  const ageDiscrepancy = Boolean(
+    dicomAge &&
+    hmisAge &&
+    (Math.abs(dicomAge - hmisAge) >= 3 || (dicomAge < 18 !== hmisAge < 18))
+  );
+  return {
+    dicomAge,
+    hmisAge,
+    ageDiscrepancy,
+    ageSource: (source || 'dicom') as 'dicom' | 'hmis' | 'manual',
+  };
+}
+
 

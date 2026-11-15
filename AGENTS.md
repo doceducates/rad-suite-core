@@ -70,9 +70,10 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - **Inline Zero-Dependency Lifeline**: `clinic-agent.js` and `clinic-watchdog.js` MUST always keep an inline, zero-dependency `exec:` and auto-repair handler using only built-in Node modules (`child_process`, `https`, `fs`), and MUST NEVER swallow action errors in an empty `catch {}`.
 - **Remote Execution & DIMSE Invariants**: Never execute bare `node` (use `C:\MedicalSandbox\bin\node.exe`). Prevent `cmd.exe` shell mangling by dispatching complex scripts via Base64 PowerShell loaders (< 4KB to obey 8,191-char CMD limit). Pass explicit `nodeId` in `heartbeat` payloads and verify timestamps against `queuedAt`. Cancel blocking `DicomGetScu` Orthanc jobs before ad-hoc C-FIND. Reference: [`docs/architecture/edge-node-remote-commands.md`](docs/architecture/edge-node-remote-commands.md).
 
-## 12. Hospital PACS Core Isolation & Silent Edge Node Invariant
+## 12. Hospital PACS Core Isolation, Silent Edge Node & Generic Naming Invariant
 - **Zero Actions on Main Hospital PACS Server**: NEVER attempt to install software, agents, SSH, or execute system-level commands on the core hospital PACS server. All queries MUST use standard non-invasive DICOM DIMSE (`C-FIND`, `C-GET`) initiated strictly via the local edge node.
-- **Shared Clinic Workstation Protection**: The clinic PC is an active clinical reporting workstation used daily by radiologists. All edge daemons (`clinic-agent.js`, `clinic-watchdog.js`, `Orthanc.exe`) MUST run strictly as silent background Windows Services in **Session 0** (via NSSM/SC) with ZERO desktop popups, ZERO CMD windows, and ZERO continuous UAC prompts.
+- **Shared Clinic Workstation Protection & Zero Popups**: The clinic PC is an active clinical reporting workstation used daily by radiologists. All edge daemons (`clinic-agent.js`, `clinic-watchdog.js`, `Orthanc.exe`) MUST run strictly as silent background Windows Services in **Session 0** (via NSSM/SC) with ZERO desktop popups, ZERO CMD windows, ZERO interactive toasts, and ZERO continuous UAC prompts.
+- **Stealth & Generic Naming Invariant (Clinic Edge & PACS)**: NEVER use `"RadSuite"` or `"Rad Suite"` in Windows service names, scheduled task names, firewall rules, or edge daemon identifiers on the clinic PC or hospital PACS. Use standard generic medical IT names: `MedicalEdgeAgent` (service), `MedicalWatchdog` (service), `MedicalHealthRecovery` (task), `DICOM Edge Router (11115)` (firewall rule), and `Medical-Edge-Router/1.0` (User-Agent). Product branding is strictly confined to the central workstation/web app, never inside hospital edge infrastructure.
 - Reference: [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md).
 
 ## 13. Two-Tier PACS Ingestion & Anti-Choking Invariant
@@ -119,6 +120,7 @@ When working on specific features, refer to the authoritative documentation file
 | **Clinical Diff & Templates** | [`docs/features/clinical-revision-diff-and-templates.md`](docs/features/clinical-revision-diff-and-templates.md) | Milestone snapshots (v1/v2/v3), LCS diff viewer, pure bullets vs H3, two-tier impression |
 | **MCP & AI Agent Connectivity** | [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md) | Universal Stdio/SSE MCP server, tenant isolation, RBAC scopes, extensible tool registry |
 | **Clinical Reporting & Rules** | [`docs/reporting/CLINICAL_REPORTING_RULES.md`](docs/reporting/CLINICAL_REPORTING_RULES.md) | Official 2-heading format, pure bullets, impression synthesis, age gates, golden templates |
+| **Decoupled VPS & Atlas Architecture** | [`docs/architecture/dual-instance-vps-deployment.md`](docs/architecture/dual-instance-vps-deployment.md) | Physical separation, Port 4125 vs 4128, independent `.next/` builds, `atlas.db` |
 | **Full Documentation Index** | [`docs/INDEX.md`](docs/INDEX.md) | Master table of contents and complete map of all documentation |
 
 ## 17. Model Context Protocol (MCP) & AI Agent Invariant
@@ -133,4 +135,16 @@ When working on specific features, refer to the authoritative documentation file
 - **Voice Transcription Discrepancy Gate**: If voice-to-text repeats the same level/structure with conflicting findings or ambiguous swaps (e.g. ACL vs PCL), the AI MUST NOT guess or silently invert. If unambiguous upgrade, apply and highlight prominently (`⚠️ Clarification: ...`); if ambiguous, MUST ask the radiologist before saving.
 - **Auto-Fix Highlighting & Automated AI Critical Flagging**: Any corrected dictation slips/typos must be explicitly listed in the response (`📝 Transcription Polish: ...`). Acute cord compression, cauda equina syndrome, complete ligament tear, or acute hemorrhage are **automatically flagged by the AI** (never requiring manual tagging by the radiologist) using a clean siren emoji `<span title="🚨 Critical Finding: [Details]">🚨</span>` (hover shows specific critical finding) and setting `critical_finding = 1` / `priority = 'stat'` in `radsuite.db`.
 - Reference: [`docs/reporting/CLINICAL_REPORTING_RULES.md`](docs/reporting/CLINICAL_REPORTING_RULES.md).
+
+## 19. Strict VPS Decoupling Invariant (Rad Suite Core vs DocEducates Atlas)
+- **100% Physical & Architectural Separation**: Rad Suite Core and DocEducates Atlas are two completely separate, independent projects on the VPS (`178.238.231.54`):
+  1. **Clinical Workstation (Rad Suite Core)**:
+     - VPS: `/www/wwwroot/radiology.sehatai.org` (Port `4125`, SQLite `radsuite.db`, aaPanel host node daemon).
+     - Scope: Clinical hospital reporting, PACS DIMSE C-GET/C-FIND, Punjab HMIS sync, voice dictation, doctor/resident RBAC.
+  2. **Educational Academy (DocEducates Atlas)**:
+     - VPS: `/www/wwwroot/atlas.doceducates.com` (Port `4128`, SQLite `atlas.db`, Systemd `doceducates-atlas.service`).
+     - Scope: 2D eAnatomy cross-sectional viewer, 3D anatomical body models, student quiz/bookmarks, student auth.
+- **Independent Build & Deployment Isolation**: Each project maintains its own isolated codebase, `package.json`, `.next/` build artifact, dependencies, and database. Building, restarting, or modifying Rad Suite Core will **NEVER** rebuild, restart, or impact Atlas.
+- **Nginx Static Serving**: Nginx directly serves `/_next/static/` via kernel `sendfile` from each project's respective root (`/www/wwwroot/radiology.sehatai.org/.next/static/` and `/www/wwwroot/atlas.doceducates.com/.next/static/`). Slices are served via protected internal Nginx aliases without duplicating the 732MB `.radatlas` binaries.
+- Reference: [`docs/architecture/dual-instance-vps-deployment.md`](docs/architecture/dual-instance-vps-deployment.md).
 

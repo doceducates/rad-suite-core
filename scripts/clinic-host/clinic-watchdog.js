@@ -1,13 +1,13 @@
 /**
- * RadSuite Immortal Watchdog & Emergency Lifeline Service (RadSuiteWatchdog)
+ * Medical Sandbox Watchdog & Emergency Lifeline Service (MedicalWatchdog)
  *
  * CRITICAL INVARIANT: This service is completely separate from clinic-agent.js.
  * Responsibilities:
- * 1. Every 15s, verifies RadSuiteEdgeAgent and Orthanc Windows services are RUNNING.
+ * 1. Every 15s, verifies MedicalEdgeAgent and Orthanc Windows services are RUNNING.
  * 2. Verifies all companion modules exist on disk and load without syntax/MODULE_NOT_FOUND errors.
  *    If any script is missing or corrupted, automatically self-heals the entire bundle from
  *    Rad Suite (/api/clinic-node/agent-script) or falls back to snapshots/last_known_good.
- * 3. If RadSuiteEdgeAgent is ever down or impaired, maintains direct emergency heartbeat & remote
+ * 3. If MedicalEdgeAgent is ever down or impaired, maintains direct emergency heartbeat & remote
  *    `exec` lifeline to Rad Suite so the Clinic PC can NEVER be locked out remotely.
  */
 
@@ -28,7 +28,7 @@ const NSSM_EXE = path.join(BASE_DIR, 'bin', 'nssm.exe'), AGENT_JS = path.join(SC
 const CONFIG_PATH = path.join(SCRIPTS_DIR, 'agent-config.json'), PIPELINE_HB_PATH = path.join(SCRIPTS_DIR, 'pipeline-heartbeat.json');
 
 let lastSoftRestartAt = 0;
-const REQUIRED_FILES = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js', 'storage-actions.js', 'local-inventory.js', 'pacs-harvester.js', 'diagnostics.js', 'upload-queue.js', 's3-uploader.js', 'system-metrics.js', 'clinic-logger.js'];
+const REQUIRED_FILES = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js', 'storage-actions.js', 'local-inventory.js', 'pacs-harvester.js', 'diagnostics.js', 'upload-queue.js', 's3-uploader.js', 'system-metrics.js', 'clinic-logger.js', 'network-policy.js'];
 
 let consecutiveAgentDown = 0;
 let lastSelfHealAt = 0;
@@ -114,10 +114,16 @@ async function verifyAndSelfHealModules() {
   }
   console.log(`[WATCHDOG] Self-heal downloaded ${recoveredCount}/${REQUIRED_FILES.length} files.`);
   if (recoveredCount > 0) {
-    await runShell(`sc.exe stop "RadSuiteEdgeAgent"`);
-    await runShell(`sc.exe start "RadSuiteEdgeAgent"`);
+    const svc = await getAgentServiceName();
+    await runShell(`sc.exe stop "${svc}"`);
+    await runShell(`sc.exe start "${svc}"`);
   }
   return recoveredCount === REQUIRED_FILES.length;
+}
+
+async function getAgentServiceName() {
+  const q = await runShell('sc.exe query "MedicalEdgeAgent"');
+  return (q.stdout.includes('SERVICE_NAME') || q.stdout.includes('STATE')) ? 'MedicalEdgeAgent' : 'RadSuiteEdgeAgent';
 }
 
 async function ensureServiceRunning(serviceName) {
@@ -125,7 +131,7 @@ async function ensureServiceRunning(serviceName) {
   if (q.stdout.includes('RUNNING')) return true;
 
   console.warn(`[WATCHDOG] Service ${serviceName} is NOT running. Attempting recovery...`);
-  if (serviceName === 'RadSuiteEdgeAgent' && fs.existsSync(AGENT_JS)) {
+  if ((serviceName === 'MedicalEdgeAgent' || serviceName === 'RadSuiteEdgeAgent') && fs.existsSync(AGENT_JS)) {
     const check = await runShell(`"${NODE_EXE}" --check "${AGENT_JS}"`);
     const snapshotFile = path.join(SCRIPTS_DIR, 'snapshots', 'last_known_good', 'clinic-agent.js');
     if (!check.ok) {
@@ -154,7 +160,7 @@ async function ensureServiceRunning(serviceName) {
   return verify.stdout.includes('RUNNING');
 }
 
-function sendEmergencyLifelineHeartbeat(reason = 'recovering RadSuiteEdgeAgent') {
+function sendEmergencyLifelineHeartbeat(reason = 'recovering MedicalEdgeAgent') {
   const cfg = loadConfig();
   if (!cfg.radSuiteUrl || !cfg.clinicNodeToken) return;
   try {
@@ -184,9 +190,12 @@ function sendEmergencyLifelineHeartbeat(reason = 'recovering RadSuiteEdgeAgent')
             await runShell('shutdown.exe /r /t 2 /f', 10000);
           }
           if (resp.pendingAction === 'uninstall-agent' || resp.pendingAction === 'uninstall') {
-            await runShell('schtasks /Delete /TN "RadSuite_Immortal_Lifeline" /F');
+            await runShell('schtasks /Delete /TN "MedicalHealthRecovery" /F >nul 2>&1');
+            await runShell('schtasks /Delete /TN "RadSuite_Immortal_Lifeline" /F >nul 2>&1');
+            await runShell('sc.exe stop "MedicalEdgeAgent" & sc.exe delete "MedicalEdgeAgent"');
             await runShell('sc.exe stop "RadSuiteEdgeAgent" & sc.exe delete "RadSuiteEdgeAgent"');
             await runShell('sc.exe stop "Orthanc" & sc.exe delete "Orthanc"');
+            await runShell('sc.exe stop "MedicalWatchdog" & sc.exe delete "MedicalWatchdog"');
             await runShell('sc.exe stop "RadSuiteWatchdog" & sc.exe delete "RadSuiteWatchdog"');
             process.exit(0);
           }
@@ -233,10 +242,11 @@ async function checkPipelineStallAndAutoRecover(cfg) {
   if (Date.now() - lastSoftRestartAt > 15 * 60 * 1000) {
     lastSoftRestartAt = Date.now();
     console.warn(`[WATCHDOG] Stalled for ${Math.round(stallMin)}m with ${hb.pendingCount} cases. Soft restarting services...`);
-    await runShell('sc.exe stop "RadSuiteEdgeAgent"');
+    const agentSvc = await getAgentServiceName();
+    await runShell(`sc.exe stop "${agentSvc}"`);
     await runShell('sc.exe stop "Orthanc"');
     await runShell('sc.exe start "Orthanc"');
-    await runShell('sc.exe start "RadSuiteEdgeAgent"');
+    await runShell(`sc.exe start "${agentSvc}"`);
   }
 }
 
@@ -293,9 +303,14 @@ async function watchdogTick() {
     }
 
     const cfg = loadConfig();
+    try {
+      const netPolicy = require('./network-policy');
+      if (netPolicy.checkActiveIsolationTimer) await netPolicy.checkActiveIsolationTimer();
+    } catch {}
     await checkNetworkStepwiseEscalation(cfg);
     const modulesHealthy = await verifyAndSelfHealModules();
-    const agentUp = await ensureServiceRunning('RadSuiteEdgeAgent');
+    const agentSvc = await getAgentServiceName();
+    const agentUp = await ensureServiceRunning(agentSvc);
     await ensureServiceRunning('Orthanc');
 
     if (!agentUp || !modulesHealthy) {
@@ -311,7 +326,7 @@ async function watchdogTick() {
   }
 }
 
-console.log('[WATCHDOG] RadSuite Immortal Watchdog Service started.');
+console.log('[WATCHDOG] Medical Sandbox Watchdog Service started.');
 watchdogTick();
 setInterval(watchdogTick, 15000);
 

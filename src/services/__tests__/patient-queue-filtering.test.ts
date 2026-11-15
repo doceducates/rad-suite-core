@@ -144,17 +144,20 @@ describe('Patient Queue & 48h Filter Diagnostics', () => {
     expect(generalSorted[0].accessionNumber).toBe('ACC_RECENT_SCAN_OLD_CLAIM');
   });
 
-  it('matchesDate allows searching older historical cases when query, accession, or MRN is provided', () => {
+  it('matchesDate strictly respects applied date filters (e.g. shift/48h) during search', () => {
     const twoWeeksAgoIso = new Date(Date.now() - 14 * 86400000).toISOString();
 
     // Default shift filter with no search query -> hides 2-week-old case
     expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift' })).toBe(false);
 
-    // Clinician searches for specific accession/MRN/name -> reveals the required older case
-    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift', query: 'ACC-12345' })).toBe(true);
-    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift', accessionNumber: 'ACC-12345' })).toBe(true);
-    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift', patientMrn: 'MRN-999' })).toBe(true);
-    expect(matchesDate(twoWeeksAgoIso, { dateRange: '48h', patientName: 'John' })).toBe(true);
+    // Clinician searches with shift / 48h filter active -> strictly respects filter and hides 2-week-old case
+    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift', query: 'ACC-12345' })).toBe(false);
+    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift', accessionNumber: 'ACC-12345' })).toBe(false);
+    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'shift', patientMrn: 'MRN-999' })).toBe(false);
+    expect(matchesDate(twoWeeksAgoIso, { dateRange: '48h', patientName: 'John' })).toBe(false);
+
+    // Older cases are only revealed when dateRange is explicitly 'all'
+    expect(matchesDate(twoWeeksAgoIso, { dateRange: 'all', query: 'ACC-12345' })).toBe(true);
   });
 
   it('safeguards Drizzle PgTimestamp and PgDate against Invalid Date values', async () => {

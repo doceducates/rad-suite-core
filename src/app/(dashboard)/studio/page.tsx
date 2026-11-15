@@ -1,165 +1,213 @@
 'use client';
 
-import { useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Copy, Sparkles, Volume2, Trash2 } from 'lucide-react';
-import { CLINICAL_MACROS } from '@/components/editor/clinical-macros-bar';
-import { SmartDictationMic } from '@/components/editor/smart-dictation-mic';
-import { AudioAssessmentCard } from '@/components/editor/audio-assessment-card';
-import { AudioAssessmentReport } from '@/types/dictation';
+import React, { useState, useEffect, useCallback } from 'react';
+import { VoiceLabHeader, VoiceLabTab } from '@/components/voice-lab/voice-lab-header';
+import { VoiceLabMicSandbox } from '@/components/voice-lab/voice-lab-mic-sandbox';
+import { VoiceLabRecordingsVault } from '@/components/voice-lab/voice-lab-recordings-vault';
+import { VoiceLabVocabularyManager } from '@/components/voice-lab/voice-lab-vocabulary-manager';
+import type { VoiceRecordingMeta } from '@/services/voice-vault.service';
+import type { VocabularyTerm } from '@/services/clinical-vocabulary.service';
+import { notify } from '@/services/notification.service';
 
-export default function StudioPage() {
-  const [transcript, setTranscript] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [assessing, setAssessing] = useState(false);
-  const [structuring, setStructuring] = useState(false);
-  const [prosodyReport, setProsodyReport] = useState<AudioAssessmentReport | null>(null);
+export default function VoiceLabPage() {
+  const [activeTab, setActiveTab] = useState<VoiceLabTab>('sandbox');
+  const [voiceStudioStatus, setVoiceStudioStatus] = useState<{
+    isRunning: boolean;
+    device?: string;
+    version?: string;
+  } | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
 
-  const handleDictatedText = (text: string, action?: string) => {
-    if (action === 'CLEAR_ALL') {
-      setTranscript('');
-      return;
-    }
-    if (action === 'DELETE_LAST_FINDING') {
-      setTranscript((prev) => prev.replace(/\n?[^\n]+$/, ''));
-      return;
-    }
-    setTranscript((prev) => (prev ? prev + '\n' : '') + text);
-  };
+  // Vault state
+  const [recordings, setRecordings] = useState<VoiceRecordingMeta[]>([]);
+  const [totalBytes, setTotalBytes] = useState(0);
+  const [isCleaning, setIsCleaning] = useState(false);
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(transcript);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  // Vocabulary state
+  const [terms, setTerms] = useState<VocabularyTerm[]>([]);
+  const [isProcessingVocab, setIsProcessingVocab] = useState(false);
 
-  const runStructuringAI = async () => {
-    if (!transcript) return;
-    setStructuring(true);
+  const fetchStatus = useCallback(async () => {
+    setIsTesting(true);
     try {
-      const res = await fetch('/api/ai/transcribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: transcript, modality: 'CT' }),
-      });
+      const res = await fetch('/api/ai/voicestudio');
       const data = await res.json();
-      if (data.success && Array.isArray(data.findings)) {
-        setTranscript(data.findings.join('\n'));
+      if (data.success && data.isRunning) {
+        setVoiceStudioStatus({
+          isRunning: true,
+          device: data.device,
+          version: data.version,
+        });
+      } else {
+        setVoiceStudioStatus({ isRunning: false });
       }
     } catch {
-      // Offline fallback
+      setVoiceStudioStatus({ isRunning: false });
     } finally {
-      setStructuring(false);
+      setIsTesting(false);
+    }
+  }, []);
+
+  const fetchRecordings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/voice/recordings');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.recordings)) {
+        setRecordings(data.recordings);
+        setTotalBytes(data.totalBytes || 0);
+      }
+    } catch (err) {
+      console.warn('Failed loading recordings:', err);
+    }
+  }, []);
+
+  const fetchVocabulary = useCallback(async () => {
+    try {
+      const res = await fetch('/api/voice/vocabulary');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.terms)) {
+        setTerms(data.terms);
+      }
+    } catch (err) {
+      console.warn('Failed loading vocabulary:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStatus();
+    fetchRecordings();
+    fetchVocabulary();
+  }, [fetchStatus, fetchRecordings, fetchVocabulary]);
+
+  const handleDeleteRecording = async (id: string) => {
+    try {
+      const res = await fetch(`/api/voice/recordings?id=${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        notify.success('Recording deleted from vault');
+        fetchRecordings();
+      } else {
+        notify.error(data.error || 'Failed to delete');
+      }
+    } catch (err: any) {
+      notify.error(err.message || 'Network error');
     }
   };
 
-  const runProsodyAssessment = async () => {
-    if (!transcript) return;
-    setAssessing(true);
+  const handleCleanExpired = async () => {
+    setIsCleaning(true);
     try {
-      const res = await fetch('/api/ai/audio-assessment', {
+      const res = await fetch('/api/voice/recordings/clean', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transcript, durationSec: 45 }),
+        body: JSON.stringify({ retentionDays: 5 }),
       });
       const data = await res.json();
-      if (data.success && data.report) {
-        setProsodyReport(data.report);
+      if (data.success) {
+        notify.success(data.message || 'Expired audio files purged');
+        fetchRecordings();
+      } else {
+        notify.error(data.error || 'Cleanup failed');
       }
-    } catch {
-      // Offline fallback
+    } catch (err: any) {
+      notify.error(err.message || 'Cleanup error');
     } finally {
-      setAssessing(false);
+      setIsCleaning(false);
+    }
+  };
+
+  const handleAddTerm = async (term: { term: string; category: any; modality: any; phoneticHint?: string }) => {
+    try {
+      const res = await fetch('/api/voice/vocabulary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(term),
+      });
+      const data = await res.json();
+      if (data.success) {
+        notify.success(`Learned term: "${term.term}"`);
+        fetchVocabulary();
+      } else {
+        notify.error(data.error || 'Failed adding term');
+      }
+    } catch (err: any) {
+      notify.error(err.message || 'Error saving term');
+    }
+  };
+
+  const handleDeleteTerm = async (id: string) => {
+    try {
+      const res = await fetch(`/api/voice/vocabulary?id=${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        notify.success('Vocabulary term removed');
+        fetchVocabulary();
+      } else {
+        notify.error(data.error || 'Failed removing term');
+      }
+    } catch (err: any) {
+      notify.error(err.message || 'Error deleting term');
+    }
+  };
+
+  const handleAutoDetect = async (text: string) => {
+    setIsProcessingVocab(true);
+    try {
+      const res = await fetch('/api/voice/vocabulary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'auto_detect', text }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        notify.success(`Extracted & registered ${data.count} medical terms`);
+        fetchVocabulary();
+      }
+    } catch (err: any) {
+      notify.error(err.message || 'Extraction error');
+    } finally {
+      setIsProcessingVocab(false);
     }
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-headline">Voice Lab</h1>
-          <p className="text-xs text-muted-foreground">Microphone calibration, acoustic telemetry, noise gate testing, and clinical macro sandbox</p>
-        </div>
-        <Badge variant="outline" className="gap-1.5 border-primary/30 text-primary">
-          <Volume2 className="w-3.5 h-3.5" />
-          Acoustic Engine Ready
-        </Badge>
-      </div>
+    <div className="space-y-6 max-w-5xl mx-auto p-2 sm:p-4">
+      <VoiceLabHeader
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        voiceStudioStatus={voiceStudioStatus}
+        onRefreshStatus={fetchStatus}
+        isTesting={isTesting}
+        recordingsCount={recordings.length}
+        vocabCount={terms.length}
+      />
 
-      {/* Mic & Waveform Card */}
-      <Card className="border-border bg-card text-foreground p-6 text-center shadow-lg">
-        <div className="flex flex-col items-center justify-center gap-3">
-          <SmartDictationMic
-            onTranscript={handleDictatedText}
-            size="lg"
-            showWaveform
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Real-time phonetic biasing active. Say &ldquo;full stop&rdquo;, &ldquo;comma&rdquo;, &ldquo;new line&rdquo;, or &ldquo;scratch that&rdquo;.
-          </p>
-        </div>
-      </Card>
-
-      {/* Prosody Telemetry */}
-      {transcript && (
-        <AudioAssessmentCard
-          report={prosodyReport}
-          isLoading={assessing}
-          onRunAssessment={runProsodyAssessment}
+      {activeTab === 'sandbox' && (
+        <VoiceLabMicSandbox
+          onLearnTerm={(term) => handleAddTerm({ term, category: 'general', modality: 'ALL' })}
         />
       )}
 
-      {/* Transcript Area */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between py-3">
-          <CardTitle className="text-sm">Clinical Findings Transcript</CardTitle>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={runStructuringAI}
-              isLoading={structuring}
-              disabled={!transcript}
-              className="gap-1 text-xs"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-primary" /> Structure AI
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setTranscript('')} className="gap-1 text-xs text-zinc-400 hover:text-rose-500">
-              <Trash2 className="w-3.5 h-3.5" /> Clear
-            </Button>
-            <Button size="sm" variant="secondary" onClick={copyToClipboard} disabled={!transcript} className="gap-1 text-xs">
-              <Copy className="w-3.5 h-3.5" /> {copied ? 'Copied!' : 'Copy'}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <textarea
-            rows={8}
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Your spoken clinical dictation will appear here in real-time..."
-            className="w-full p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/50 text-zinc-900 dark:text-zinc-100 text-xs focus:ring-1 focus:ring-primary focus:outline-none leading-relaxed"
-          />
+      {activeTab === 'vault' && (
+        <VoiceLabRecordingsVault
+          recordings={recordings}
+          totalBytes={totalBytes}
+          onRefresh={fetchRecordings}
+          onDelete={handleDeleteRecording}
+          onCleanExpired={handleCleanExpired}
+          isCleaning={isCleaning}
+        />
+      )}
 
-          <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
-            <p className="text-[11px] font-medium text-zinc-400 mb-2">Cross-Sectional Macros:</p>
-            <div className="flex flex-wrap gap-2">
-              {CLINICAL_MACROS.map((m) => (
-                <button
-                  key={m.label}
-                  type="button"
-                  onClick={() => setTranscript((prev) => (prev ? prev + '\n' : '') + m.text)}
-                  className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800 hover:border-primary text-xs text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
-                >
-                  + {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {activeTab === 'vocabulary' && (
+        <VoiceLabVocabularyManager
+          terms={terms}
+          onAddTerm={handleAddTerm}
+          onDeleteTerm={handleDeleteTerm}
+          onAutoDetect={handleAutoDetect}
+          isProcessing={isProcessingVocab}
+        />
+      )}
     </div>
   );
 }

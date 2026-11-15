@@ -20,6 +20,50 @@ export function usePacsActions({
   const [isBulkUploading, setIsBulkUploading] = useState(false);
   const [isBulkPulling, setIsBulkPulling] = useState(false);
   const [isBulkDownloading, setIsBulkDownloading] = useState(false);
+  const [isBulkClaiming, setIsBulkClaiming] = useState(false);
+
+  const handleClaimCase = async (accession: string) => {
+    try {
+      const res = await fetch(`/api/cases/${encodeURIComponent(accession)}/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || 'Failed claiming case');
+      }
+      notify.success(`Case ${accession} added to My Cases!`);
+      await fetchStudies();
+    } catch (err: any) {
+      notify.error(err.message || 'Error claiming case');
+    }
+  };
+
+  const handleBulkClaimCases = async () => {
+    const accessions = Array.from(selectedAccessions);
+    if (accessions.length === 0) return;
+    setIsBulkClaiming(true);
+    notify.info(`Adding ${accessions.length} ${accessions.length === 1 ? 'case' : 'cases'} to My Cases...`);
+    try {
+      const res = await fetch('/api/cases/batch-claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessions }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        notify.success(`Added ${data.claimed?.length || accessions.length} case(s) to My Cases.`);
+        setSelectedAccessions(new Set());
+        await fetchStudies();
+      } else {
+        throw new Error(data.error || 'Batch claim failed');
+      }
+    } catch (err: any) {
+      notify.error(err.message || 'Failed adding selected cases to My Cases');
+    } finally {
+      setIsBulkClaiming(false);
+    }
+  };
 
   const handleSinglePull = async (accession: string) => {
     notify.info(`Requesting Hospital PACS C-GET for ${accession}...`);
@@ -157,11 +201,14 @@ export function usePacsActions({
     isBulkUploading,
     isBulkPulling,
     isBulkDownloading,
+    isBulkClaiming,
     handleSinglePull,
     handleSingleSync,
     handleBulkPacsPull,
     handleBulkS3Upload,
     handleStreamAndView,
     handleBulkRadiAntDownload,
+    handleClaimCase,
+    handleBulkClaimCases,
   };
 }

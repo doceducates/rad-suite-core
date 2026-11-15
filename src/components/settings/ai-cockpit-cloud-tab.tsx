@@ -9,6 +9,7 @@ interface AiCockpitCloudTabProps {
     geminiApiKey: string;
     openaiApiKey: string;
     openrouterApiKey: string;
+    openrouterModel?: string;
     groqApiKey: string;
     anthropicApiKey?: string;
     customBaseUrl?: string;
@@ -171,15 +172,34 @@ export function AiCockpitCloudTab({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="p-3 rounded-xl border border-outline-variant/60 bg-surface-container space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-on-surface">OpenRouter</span>
-            <Button size="sm" variant="outline" onClick={() => onTestConnection('openrouter', apiKeys.openrouterApiKey)}>Test</Button>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-on-surface">OpenRouter</span>
+              {settings?.activeProvider === 'openrouter' && <Badge variant="success">Active</Badge>}
+            </div>
+            <div className="flex items-center gap-1">
+              {testResults.openrouter && (
+                <span className={`text-[10px] font-semibold ${testResults.openrouter.success ? 'text-primary' : 'text-error'}`}>
+                  {testResults.openrouter.success ? `✓ ${testResults.openrouter.latencyMs}ms` : '✗'}
+                </span>
+              )}
+              <Button size="sm" variant="outline" onClick={() => onTestConnection('openrouter', apiKeys.openrouterApiKey)}>Test</Button>
+              <Button size="sm" variant="ghost" onClick={() => onSetPrimaryProvider('openrouter')}>Set Primary</Button>
+            </div>
           </div>
           <input
             type="password"
             value={apiKeys.openrouterApiKey || ''}
             onChange={(e) => setApiKeys({ ...apiKeys, openrouterApiKey: e.target.value })}
-            placeholder="sk-or-v1-..."
+            placeholder="sk-or-v1-... (OpenRouter API Key)"
             className="w-full p-2 rounded-lg border border-outline-variant/60 bg-surface-container-low text-on-surface font-mono text-[11px] focus:ring-1 focus:ring-primary focus:outline-none"
+          />
+          <input
+            type="text"
+            value={apiKeys.openrouterModel || ''}
+            onChange={(e) => setApiKeys({ ...apiKeys, openrouterModel: e.target.value })}
+            placeholder="meta-llama/llama-3.3-70b-instruct:free"
+            className="w-full p-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-low text-on-surface font-mono text-[10px] focus:ring-1 focus:ring-primary focus:outline-none"
+            title="Model ID on OpenRouter"
           />
         </div>
         <div className="p-3 rounded-xl border border-outline-variant/60 bg-surface-container space-y-2">

@@ -15,6 +15,9 @@ export const patients = pgTable('patients', {
   bloodGroup: text('blood_group').default(''),
   allergies: text('allergies').default(''),
   clinicalNotes: text('clinical_notes').default(''),
+  hmisAge: integer('hmis_age'),
+  dicomAge: integer('dicom_age'),
+  ageSource: text('age_source').default('dicom'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

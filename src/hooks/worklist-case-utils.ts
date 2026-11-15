@@ -73,9 +73,17 @@ export function buildWorklistQueryParams(input: WorklistQueryParamsInput): URLSe
   const effectiveSource = input.advancedFilters.source !== 'all' ? input.advancedFilters.source : input.sourceFilter;
   if (effectiveSource !== 'all') params.set('source', effectiveSource);
 
-  if (input.advancedFilters.dateRange) params.set('dateRange', input.advancedFilters.dateRange);
-  if (input.advancedFilters.dateFrom) params.set('dateFrom', input.advancedFilters.dateFrom);
-  if (input.advancedFilters.dateTo) params.set('dateTo', input.advancedFilters.dateTo);
+  // When searching by accession, MRN, or identifier, search across all dates in local index
+  const cleanQ = input.searchQuery.trim();
+  const isSpecificSearch = /^\d{5,16}$/.test(cleanQ);
+
+  if (isSpecificSearch) {
+    params.set('dateRange', 'all');
+  } else {
+    if (input.advancedFilters.dateRange) params.set('dateRange', input.advancedFilters.dateRange);
+    if (input.advancedFilters.dateFrom) params.set('dateFrom', input.advancedFilters.dateFrom);
+    if (input.advancedFilters.dateTo) params.set('dateTo', input.advancedFilters.dateTo);
+  }
   if (input.advancedFilters.bodyPart !== 'all') params.set('bodyPart', input.advancedFilters.bodyPart);
   if (input.advancedFilters.gender !== 'all') params.set('gender', input.advancedFilters.gender);
   if (input.advancedFilters.criticalOnly) params.set('criticalOnly', 'true');
@@ -182,17 +190,46 @@ export function buildHmisSyncPayload(
     syncBody.endDate = toYmd(0);
   }
 
-  if (options.searchQuery?.trim()) {
-    const q = options.searchQuery.trim();
+  const rawQuery = (options.searchQuery || safeCustomFilters.searchQuery || safeCustomFilters.query || '') as string;
+  if (rawQuery?.trim()) {
+    const q = rawQuery.trim();
     if (/^\d{13,16}$/.test(q)) syncBody.mrn = q;
     else if (/^\d{8,12}$/.test(q)) syncBody.accession = q;
     else if (/^[a-zA-Z\s.]+$/.test(q)) syncBody.name = q;
     else syncBody.accession = q;
 
-    // Searching specific order: ensure at least 14 days back so older requisitions are covered
-    if (!syncBody.startDate || syncBody.startDate > toYmd(14)) {
-      syncBody.startDate = toYmd(14);
-      syncBody.endDate = toYmd(0);
+    // Check if accession encodes year and month: [Hospital:2][Year:2][Month:2][Seq:6]
+    // e.g. 192609003949 -> 2026-09 (clamped to max 30 days for HMIS portal constraint)
+    const accMatch = (syncBody.accession || '').match(/^\d{2}(\d{2})(\d{2})\d+$/);
+    if (accMatch) {
+      const yy = parseInt(accMatch[1], 10);
+      const mm = parseInt(accMatch[2], 10);
+      if (mm >= 1 && mm <= 12) {
+        const fullYear = 2000 + yy;
+        const monthStr = String(mm).padStart(2, '0');
+        const lastDay = new Date(fullYear, mm, 0).getDate();
+        const clampedDay = Math.min(lastDay, 30);
+        syncBody.startDate = `${fullYear}-${monthStr}-01`;
+        syncBody.endDate = `${fullYear}-${monthStr}-${String(clampedDay).padStart(2, '0')}`;
+      }
+    } else {
+      // Searching MRN or patient name: enforce HMIS portal's max 30-day window constraint
+      if (!syncBody.startDate || !syncBody.endDate) {
+        syncBody.startDate = toYmd(29);
+        syncBody.endDate = toYmd(0);
+      } else {
+        // If a custom range was selected, ensure duration does not exceed 30 days
+        const start = new Date(syncBody.startDate);
+        const end = new Date(syncBody.endDate);
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+          const inclusiveDays = Math.round(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+          if (inclusiveDays > 30) {
+            // Clamp to 30 days from chosen start date
+            const clampedEnd = new Date(start.getTime() + 29 * 24 * 60 * 60 * 1000);
+            syncBody.endDate = clampedEnd.toISOString().split('T')[0];
+          }
+        }
+      }
     }
   }
   return syncBody;

@@ -6,9 +6,11 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/modal';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { notify } from '@/services/notification.service';
-import { History, Clock, User, X } from 'lucide-react';
+import { History, Clock, User, X, GitCompare } from 'lucide-react';
 import { ReportRevisionPreviewPane } from './report-revision-preview-pane';
+import { ClinicalDiffModal } from './diff/clinical-diff-modal';
 
 export interface ReportRevisionItem {
   id: string;
@@ -32,6 +34,13 @@ interface ReportRevisionDrawerProps {
   reportId?: string;
   currentVersion?: number;
   onRestoreRevision: (restoredReport: any) => void;
+  activeFindings?: string;
+  activeImpression?: string;
+  pgrDraftFindings?: string;
+  pgrDraftImpression?: string;
+  sidebarFindings?: Array<{ id?: string; label: string; text: string }>;
+  consultantNotes?: string;
+  initialDiffOpen?: boolean;
 }
 
 export function ReportRevisionDrawer({
@@ -40,12 +49,26 @@ export function ReportRevisionDrawer({
   reportId,
   currentVersion = 1,
   onRestoreRevision,
+  activeFindings = '',
+  activeImpression = '',
+  pgrDraftFindings,
+  pgrDraftImpression,
+  sidebarFindings = [],
+  consultantNotes = '',
+  initialDiffOpen = false,
 }: ReportRevisionDrawerProps) {
   const [revisions, setRevisions] = useState<ReportRevisionItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [activeTabMobile, setActiveTabMobile] = useState<'timeline' | 'preview'>('preview');
+  const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initialDiffOpen) {
+      setIsDiffModalOpen(true);
+    }
+  }, [isOpen, initialDiffOpen]);
 
   useEffect(() => {
     if (!isOpen || !reportId) return;
@@ -116,6 +139,16 @@ export function ReportRevisionDrawer({
           </div>
 
           <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsDiffModalOpen(true)}
+              className="h-7 text-xs gap-1 border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
+            >
+              <GitCompare className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Diff Comparator</span>
+            </Button>
+
             {/* Mobile View Toggle */}
             <div className="flex md:hidden rounded-lg bg-surface-container border border-outline-variant/40 p-0.5 text-[11px]">
               <button
@@ -228,6 +261,26 @@ export function ReportRevisionDrawer({
           </div>
         </div>
       </div>
+
+      <ClinicalDiffModal
+        isOpen={isDiffModalOpen}
+        onClose={() => {
+          setIsDiffModalOpen(false);
+          if (initialDiffOpen) onClose();
+        }}
+        revisions={revisions}
+        currentVersion={currentVersion}
+        activeFindings={activeFindings}
+        activeImpression={activeImpression}
+        pgrDraftFindings={pgrDraftFindings}
+        pgrDraftImpression={pgrDraftImpression}
+        sidebarFindings={sidebarFindings}
+        consultantNotes={consultantNotes}
+        onRestoreVersion={(v) => {
+          setSelectedVersion(v);
+          handleRestore();
+        }}
+      />
     </Modal>
   );
 }

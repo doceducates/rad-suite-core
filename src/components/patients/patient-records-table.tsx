@@ -50,10 +50,8 @@ export function PatientRecordsTable({ initialRows }: PatientRecordsTableProps) {
   useEffect(() => {
     if (isHydratedRef.current) return;
     isHydratedRef.current = true;
-
     const saved = loadSavedPatientRecordsFilters();
     if (!saved) return;
-
     if (saved.modalityFilter && saved.modalityFilter !== 'all') setModalityFilter(saved.modalityFilter);
     if (saved.statusFilter && saved.statusFilter !== 'all') setStatusFilter(saved.statusFilter);
     if (saved.datePreset && saved.datePreset !== 'all') setDatePreset(saved.datePreset as any);
@@ -66,15 +64,7 @@ export function PatientRecordsTable({ initialRows }: PatientRecordsTableProps) {
   // 2. Persist after hydration whenever any filter changes
   useEffect(() => {
     if (!isHydratedRef.current) return;
-    savePatientRecordsFilters({
-      modalityFilter,
-      statusFilter,
-      datePreset,
-      customFrom,
-      customTo,
-      sortField,
-      sortDir,
-    });
+    savePatientRecordsFilters({ modalityFilter, statusFilter, datePreset, customFrom, customTo, sortField, sortDir });
   }, [modalityFilter, statusFilter, datePreset, customFrom, customTo, sortField, sortDir]);
 
   // --- Filtering ---
@@ -159,22 +149,19 @@ export function PatientRecordsTable({ initialRows }: PatientRecordsTableProps) {
   // --- Export actions ---
   const copyWhatsApp = () => {
     const target = selectedRows.length > 0 ? selectedRows : sortedRows;
-    const text = formatWhatsAppDailyList(target, new Date());
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(formatWhatsAppDailyList(target, new Date()));
     setWhatsappCopied(true);
     setTimeout(() => setWhatsappCopied(false), 2000);
   };
 
   const openWhatsApp = () => {
     const target = selectedRows.length > 0 ? selectedRows : sortedRows;
-    const text = formatWhatsAppDailyList(target, new Date());
-    window.open(generateWhatsAppLink(text), '_blank');
+    window.open(generateWhatsAppLink(formatWhatsAppDailyList(target, new Date())), '_blank');
   };
 
   const exportCSV = () => {
     const target = selectedRows.length > 0 ? selectedRows : sortedRows;
-    const csv = formatLogbookCSV(target);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([formatLogbookCSV(target)], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -185,9 +172,8 @@ export function PatientRecordsTable({ initialRows }: PatientRecordsTableProps) {
 
   const printLogbook = () => {
     const target = selectedRows.length > 0 ? selectedRows : sortedRows;
-    const html = formatLogbookHTML(target, new Date());
     const w = window.open('', '_blank');
-    if (w) { w.document.write(html); w.document.close(); w.print(); }
+    if (w) { w.document.write(formatLogbookHTML(target, new Date())); w.document.close(); w.print(); }
   };
 
   // --- Stats ---
@@ -294,7 +280,11 @@ export function PatientRecordsTable({ initialRows }: PatientRecordsTableProps) {
                   <td className="py-2.5 px-3 text-zinc-500 text-[11px]">{formatDate(study.scheduledAt)}</td>
                   <td className="py-2.5 px-3">
                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase ${rStatus === 'final' ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' : rStatus === 'preliminary' ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'}`}>{rStatus}</span>
-                    {report?.criticalFinding && <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse inline ml-1.5" />}
+                    {report?.criticalFinding && (
+                      <span title="🚨 Critical Finding (AI Flagged)" className="inline-flex items-center ml-1.5 align-middle">
+                        <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
+                      </span>
+                    )}
                     {study.priority !== 'routine' && (
                       <span className={`ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded border ${getPriorityColor(study.priority)}`}>{study.priority}</span>
                     )}

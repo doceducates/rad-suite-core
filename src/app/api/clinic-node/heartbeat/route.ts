@@ -200,6 +200,7 @@ export async function POST(req: NextRequest) {
         syncPaused: currentTelemetry.syncPaused,
         stallWatchdog: currentTelemetry.stallWatchdog,
         peerCooperation: currentTelemetry.peerCooperation,
+        knownNetworks: currentTelemetry.knownNetworks || [],
       },
       acknowledgedAt: new Date().toISOString(),
     });

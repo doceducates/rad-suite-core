@@ -48,6 +48,9 @@ export function ClinicNodeConfigTab({
   const [draftSchedule, setDraftSchedule] = useState<ClinicScheduleConfig | null | undefined>(
     telemetry.schedule || null
   );
+  const [draftKnownNetworks, setDraftKnownNetworks] = useState<Array<{ ssid: string; password?: string }>>(
+    telemetry.knownNetworks || []
+  );
 
   // Dirty state tracking
   const isHarvestDirty =
@@ -58,11 +61,15 @@ export function ClinicNodeConfigTab({
     draftSyncRules !== undefined &&
     JSON.stringify(draftSyncRules) !== JSON.stringify(telemetry.syncRules);
 
+  const isNetworksDirty =
+    JSON.stringify(draftKnownNetworks) !== JSON.stringify(telemetry.knownNetworks || []);
+
   const isClusterDirty =
     (draftPeer !== null &&
       JSON.stringify(draftPeer) !== JSON.stringify(telemetry.peerCooperation || null)) ||
     (draftWatchdog !== null &&
-      JSON.stringify(draftWatchdog) !== JSON.stringify(telemetry.stallWatchdog || null));
+      JSON.stringify(draftWatchdog) !== JSON.stringify(telemetry.stallWatchdog || null)) ||
+    isNetworksDirty;
 
   const isScheduleDirty =
     draftSchedule !== null &&
@@ -78,6 +85,7 @@ export function ClinicNodeConfigTab({
     setDraftPeer(telemetry.peerCooperation || null);
     setDraftWatchdog(telemetry.stallWatchdog || null);
     setDraftSchedule(telemetry.schedule || null);
+    setDraftKnownNetworks(telemetry.knownNetworks || []);
   }, [telemetry.lastHeartbeat, isHarvestDirty, isSyncDirty, isClusterDirty, isScheduleDirty]);
 
   // When switching between different clinic nodes, unconditionally reset drafts
@@ -87,12 +95,13 @@ export function ClinicNodeConfigTab({
     setDraftPeer(telemetry.peerCooperation || null);
     setDraftWatchdog(telemetry.stallWatchdog || null);
     setDraftSchedule(telemetry.schedule || null);
+    setDraftKnownNetworks(telemetry.knownNetworks || []);
   }, [selectedNodeId]);
 
   const dirtySections: string[] = [];
   if (isHarvestDirty) dirtySections.push('PACS Harvester');
   if (isSyncDirty) dirtySections.push('S3 Cloud Sync');
-  if (isClusterDirty) dirtySections.push('Cluster & Auto-Reboot');
+  if (isClusterDirty) dirtySections.push('Cluster & Self-Healing');
   if (isScheduleDirty) dirtySections.push('Hours & Pause');
 
   const hasChanges = dirtySections.length > 0;
@@ -103,6 +112,7 @@ export function ClinicNodeConfigTab({
     setDraftPeer(telemetry.peerCooperation || null);
     setDraftWatchdog(telemetry.stallWatchdog || null);
     setDraftSchedule(telemetry.schedule || null);
+    setDraftKnownNetworks(telemetry.knownNetworks || []);
   };
 
   const handleSaveAll = async () => {
@@ -114,6 +124,7 @@ export function ClinicNodeConfigTab({
         peerCooperation: draftPeer,
         stallWatchdog: draftWatchdog,
         schedule: draftSchedule,
+        knownNetworks: draftKnownNetworks,
       });
     } finally {
       setSavingAll(false);
@@ -163,10 +174,12 @@ export function ClinicNodeConfigTab({
           <ClinicClusterWatchdogCard
             initialPeerCooperation={draftPeer}
             initialStallWatchdog={draftWatchdog}
+            initialKnownNetworks={draftKnownNetworks}
             hideSaveButton={true}
-            onChange={(peer, watchdog) => {
+            onChange={(peer, watchdog, networks) => {
               setDraftPeer(peer);
               setDraftWatchdog(watchdog);
+              if (networks) setDraftKnownNetworks(networks);
             }}
             loading={loading || savingAll}
           />

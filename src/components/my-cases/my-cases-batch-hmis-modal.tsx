@@ -2,16 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, CheckCircle2, AlertTriangle, X, CloudUpload } from 'lucide-react';
+import { CloudUpload, X, RefreshCw } from 'lucide-react';
 import type { PacsStudyResult } from '@/types/pacs';
-
-interface BatchHmisItemResult {
-  accession: string;
-  patientName: string;
-  mrn?: string;
-  status: 'pending' | 'saving' | 'success' | 'failed';
-  error?: string;
-}
+import { BatchHmisItemRow, type BatchHmisItemResult } from './batch-hmis-item-row';
 
 interface MyCasesBatchHmisModalProps {
   isOpen: boolean;
@@ -51,102 +44,78 @@ export function MyCasesBatchHmisModal({
 
   if (!isOpen) return null;
 
-  const startBatchDraftSave = async () => {
+  const saveSingleDraft = async (accession: string, mrn?: string, patientName?: string) => {
+    // 1. Fetch current report findings
+    const repRes = await fetch(`/api/reports?accession=${encodeURIComponent(accession)}`);
+    let reportData: any = null;
+    let studyData: any = null;
+    if (repRes.ok) {
+      const json = await repRes.json();
+      reportData = json.report;
+      studyData = json.study;
+    }
+
+    if (!reportData?.findings || reportData.findings.trim().length === 0) {
+      throw new Error('No report findings entered yet for this case');
+    }
+
+    const draftPayload = {
+      patientMrn: mrn || studyData?.patientMrn || '',
+      patientName: patientName || studyData?.patientName || '',
+      accessionNumber: accession,
+      scanType: studyData?.scanType || 'Diagnostic Scan',
+      modality: studyData?.modality || 'MRI',
+      bodyPart: studyData?.bodyPart,
+      cpt: studyData?.hmisCpt,
+      investigationId: studyData?.hmisInvestigationId,
+      technique: reportData.technique || 'Examination performed.',
+      findings: reportData.findings,
+      impression: reportData.impression || '',
+      clinicalHistory: (reportData.clinicalHistory && reportData.clinicalHistory.replace(/<[^>]*>/g, '').trim().length > 0)
+        ? reportData.clinicalHistory
+        : (studyData?.clinicalHistory || ''),
+      pgrName: currentUserName || '',
+      consultantName: '',
+    };
+
+    const draftRes = await fetch('/api/hmis/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(draftPayload),
+    });
+
+    const draftJson = await draftRes.json();
+    if (!draftRes.ok || !draftJson.success) {
+      throw new Error(draftJson.error || 'HMIS draft save rejected');
+    }
+  };
+
+  const startBatchDraftSave = async (itemsToProcess?: BatchHmisItemResult[]) => {
+    const queue = itemsToProcess || results;
     setIsRunning(true);
     setFinished(false);
 
-    for (let i = 0; i < selectedCases.length; i++) {
-      const c = selectedCases[i];
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
       setCurrentIndex(i);
 
       setResults((prev) =>
-        prev.map((r, idx) => (idx === i ? { ...r, status: 'saving' } : r))
+        prev.map((r) => (r.accession === item.accession ? { ...r, status: 'saving' } : r))
       );
 
       try {
-        // Fetch current report findings
-        const repRes = await fetch(`/api/reports?studyId=${encodeURIComponent(c.studyId || c.accessionNumber)}`);
-        let reportData: any = null;
-        let studyData: any = null;
-        if (repRes.ok) {
-          const json = await repRes.json();
-          reportData = json.report;
-          studyData = json.study;
-        }
-
-        // Fallback: try by accession if findings not found on primary lookup
-        if (!reportData?.findings) {
-          const accRes = await fetch(`/api/reports?accession=${encodeURIComponent(c.accessionNumber)}`);
-          if (accRes.ok) {
-            const accJson = await accRes.json();
-            if (accJson.report?.findings) {
-              reportData = accJson.report;
-              studyData = accJson.study || studyData;
-            }
-          }
-        }
-
-        if (!reportData?.findings || reportData.findings.trim().length === 0) {
-          setResults((prev) =>
-            prev.map((r, idx) =>
-              idx === i
-                ? { ...r, status: 'failed', error: 'No report findings entered yet' }
-                : r
-            )
-          );
-          continue;
-        }
-
-        const draftPayload = {
-          patientMrn: c.patientMrn || c.patientId || studyData?.patientMrn,
-          accessionNumber: c.accessionNumber,
-          scanType: c.scanType || studyData?.scanType || c.studyDescription,
-          modality: c.modality || studyData?.modality || 'MRI',
-          bodyPart: c.bodyPart || studyData?.bodyPart,
-          cpt: c.hmisCpt || studyData?.hmisCpt,
-          investigationId: c.hmisInvestigationId || studyData?.hmisInvestigationId,
-          technique: reportData.technique || `${c.modality || 'MRI'} examination performed.`,
-          findings: reportData.findings,
-          impression: reportData.impression || '',
-          clinicalHistory: (reportData.clinicalHistory && reportData.clinicalHistory.replace(/<[^>]*>/g, '').trim().length > 0)
-            ? reportData.clinicalHistory
-            : (c.clinicalHistory || studyData?.clinicalHistory || ''),
-          pgrName: currentUserName || '',
-          consultantName: '',
-        };
-
-        const draftRes = await fetch('/api/hmis/draft', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(draftPayload),
-        });
-
-        const draftJson = await draftRes.json();
-
-        if (draftRes.ok && draftJson.success) {
-          setResults((prev) =>
-            prev.map((r, idx) => (idx === i ? { ...r, status: 'success' } : r))
-          );
-        } else {
-          setResults((prev) =>
-            prev.map((r, idx) =>
-              idx === i
-                ? { ...r, status: 'failed', error: draftJson.error || 'Gateway draft rejected' }
-                : r
-            )
-          );
-        }
-
-        // Polite pacing between requests so HMIS gateway session can cleanly finish modal cleanup
-        if (i < selectedCases.length - 1) {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-        }
+        await saveSingleDraft(item.accession, item.mrn, item.patientName);
+        setResults((prev) =>
+          prev.map((r) => (r.accession === item.accession ? { ...r, status: 'success', error: undefined } : r))
+        );
       } catch (err: any) {
         setResults((prev) =>
-          prev.map((r, idx) =>
-            idx === i ? { ...r, status: 'failed', error: err.message } : r
-          )
+          prev.map((r) => (r.accession === item.accession ? { ...r, status: 'failed', error: err.message } : r))
         );
+      }
+
+      if (i < queue.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     }
 
@@ -155,8 +124,51 @@ export function MyCasesBatchHmisModal({
     onComplete?.();
   };
 
+  const handleRetrySingle = async (accession: string) => {
+    const target = results.find((r) => r.accession === accession);
+    if (!target) return;
+
+    setResults((prev) =>
+      prev.map((r) => (r.accession === accession ? { ...r, status: 'saving', error: undefined } : r))
+    );
+
+    try {
+      await saveSingleDraft(target.accession, target.mrn, target.patientName);
+      setResults((prev) =>
+        prev.map((r) => (r.accession === accession ? { ...r, status: 'success', error: undefined } : r))
+      );
+    } catch (err: any) {
+      setResults((prev) =>
+        prev.map((r) => (r.accession === accession ? { ...r, status: 'failed', error: err.message } : r))
+      );
+    }
+    onComplete?.();
+  };
+
+  const handleUpdateAccession = async (oldAcc: string, newAcc: string) => {
+    // Call merge API to shift findings and re-key accession
+    const res = await fetch('/api/worklist/merge-manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceAccession: oldAcc, targetAccession: newAcc }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Failed shifting report to new accession');
+    }
+
+    // Update item in results state to point to new accession and reset status to pending
+    setResults((prev) =>
+      prev.map((r) =>
+        r.accession === oldAcc
+          ? { ...r, accession: newAcc, status: 'pending', error: undefined }
+          : r
+      )
+    );
+  };
+
   const successCount = results.filter((r) => r.status === 'success').length;
-  const failedCount = results.filter((r) => r.status === 'failed').length;
+  const failedItems = results.filter((r) => r.status === 'failed');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -183,70 +195,57 @@ export function MyCasesBatchHmisModal({
           Each case is secured in the durable local vault first.
         </p>
 
-        {/* Progress Bar */}
         {isRunning && (
           <div className="space-y-1.5 py-1">
             <div className="flex justify-between text-[11px] font-mono text-secondary">
-              <span>Saving case {currentIndex + 1} of {selectedCases.length}...</span>
-              <span>{Math.round(((currentIndex + 1) / selectedCases.length) * 100)}%</span>
+              <span>Saving case {currentIndex + 1} of {results.length}...</span>
+              <span>{Math.round(((currentIndex + 1) / results.length) * 100)}%</span>
             </div>
             <div className="h-2 w-full bg-surface-container-high rounded-full overflow-hidden">
               <div
                 className="h-full bg-primary transition-all duration-300"
-                style={{ width: `${((currentIndex + 1) / selectedCases.length) * 100}%` }}
+                style={{ width: `${((currentIndex + 1) / results.length) * 100}%` }}
               />
             </div>
           </div>
         )}
 
-        {/* Result Items */}
-        <div className="max-h-56 overflow-y-auto space-y-1.5 border border-outline-variant/40 rounded-xl p-2 bg-surface-container-lowest text-xs">
+        <div className="max-h-64 overflow-y-auto space-y-2 border border-outline-variant/40 rounded-xl p-2 bg-surface-container-lowest text-xs">
           {results.map((r) => (
-            <div
+            <BatchHmisItemRow
               key={r.accession}
-              className="flex items-center justify-between p-2 rounded-lg bg-surface-container/50 border border-outline-variant/30 font-mono text-[11px]"
-            >
-              <div className="min-w-0 pr-2">
-                <div className="font-bold text-on-surface truncate">{r.patientName}</div>
-                <div className="text-[10px] text-secondary">ACC: {r.accession} {r.mrn && `• MRN: ${r.mrn}`}</div>
-              </div>
-              <div className="shrink-0 flex items-center gap-1.5">
-                {r.status === 'saving' && (
-                  <span className="flex items-center gap-1 text-primary text-[10px]">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
-                  </span>
-                )}
-                {r.status === 'success' && (
-                  <span className="flex items-center gap-1 text-emerald-500 text-[10px] font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Draft Saved
-                  </span>
-                )}
-                {r.status === 'failed' && (
-                  <span className="flex items-center gap-1 text-rose-500 text-[10px] font-bold" title={r.error}>
-                    <AlertTriangle className="w-3.5 h-3.5" /> Failed
-                  </span>
-                )}
-                {r.status === 'pending' && (
-                  <span className="text-secondary/60 text-[10px]">Pending</span>
-                )}
-              </div>
-            </div>
+              item={r}
+              onRetry={handleRetrySingle}
+              onUpdateAccession={handleUpdateAccession}
+              isBatchRunning={isRunning}
+            />
           ))}
         </div>
 
         {finished && (
-          <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant/60 flex items-center justify-between text-xs">
+          <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant/60 flex items-center justify-between text-xs flex-wrap gap-2">
             <span className="text-on-surface font-medium">
               Completed: <strong className="text-emerald-500">{successCount} saved</strong>
-              {failedCount > 0 && <span className="text-rose-500 ml-1.5">({failedCount} failed)</span>}
+              {failedItems.length > 0 && <span className="text-rose-500 ml-1.5 font-bold">({failedItems.length} failed)</span>}
             </span>
-            <Button size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
-              Done
-            </Button>
+            <div className="flex items-center gap-2">
+              {failedItems.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => startBatchDraftSave(failedItems)}
+                  className="h-7 text-xs gap-1 cursor-pointer bg-rose-600 hover:bg-rose-700 text-white"
+                >
+                  <RefreshCw className="w-3 h-3" /> Retry Failed ({failedItems.length})
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={onClose} className="h-7 text-xs cursor-pointer">
+                Done
+              </Button>
+            </div>
           </div>
         )}
 
-        {/* Footer controls */}
         {!isRunning && !finished && (
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-outline-variant/40">
             <Button size="sm" variant="ghost" onClick={onClose} className="cursor-pointer text-xs">
@@ -255,7 +254,7 @@ export function MyCasesBatchHmisModal({
             <Button
               size="sm"
               variant="primary"
-              onClick={startBatchDraftSave}
+              onClick={() => startBatchDraftSave()}
               className="gap-1.5 cursor-pointer text-xs"
             >
               <CloudUpload className="w-3.5 h-3.5" />

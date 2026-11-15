@@ -79,7 +79,9 @@ export function PatientRecordCard({ row, index, selected, onToggleSelect }: Pati
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {report?.criticalFinding && (
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
+                <span title="🚨 Critical Finding (AI Flagged)">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
+                </span>
               )}
               <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase ${status === 'final' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' : status === 'preliminary' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30' : 'bg-muted text-muted-foreground border-border'}`}>
                 {status}

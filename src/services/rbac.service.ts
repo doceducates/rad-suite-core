@@ -27,7 +27,6 @@ export const ALL_SCREENS: ScreenDefinition[] = [
   { id: 'worklist', name: 'HMIS Worklist', description: 'Central patient queue and worklist', href: '/worklist', category: 'clinical' },
   { id: 'pacs', name: 'PACS Studies', description: 'Direct DICOM query and retrieval (Restricted)', href: '/pacs', category: 'clinical', isRestrictedByDefault: true },
   { id: 'workspace', name: 'Workspace', description: 'Multi-slice DICOM viewer & reporting editor', href: '/workspace', category: 'clinical' },
-  { id: 'batch', name: 'Rapid Scribe Batch', description: 'Batch reporting and quick approvals', href: '/batch', category: 'clinical' },
   { id: 'atlas', name: 'Anatomy Atlas', description: 'Interactive multi-planar cross-sectional anatomy atlas', href: '/atlas', category: 'imaging', isRestrictedByDefault: true },
   { id: 'studio', name: 'Voice Lab Studio', description: 'AI clinical dictation & audio macros', href: '/studio', category: 'imaging' },
   { id: 'intake', name: 'Intake & OCR', description: 'Requisition scanning and history extraction', href: '/intake', category: 'imaging' },

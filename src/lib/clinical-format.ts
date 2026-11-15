@@ -334,4 +334,14 @@ export function splitTechniqueAndFindings(
   return { technique, findings };
 }
 
+/**
+ * Strips clinical comment mark spans while keeping internal report text intact.
+ * Used when copying rich-text HTML into external portals (HMIS, Word, Google Docs).
+ */
+export function stripClinicalCommentMarks(html: string | null | undefined): string {
+  if (!html || typeof html !== 'string') return '';
+  return html.replace(/<span\s+[^>]*data-comment-id="[^"]*"[^>]*>([\s\S]*?)<\/span>/gi, '$1');
+}
+
+
 

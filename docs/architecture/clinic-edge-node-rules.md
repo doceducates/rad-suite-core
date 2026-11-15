@@ -78,3 +78,34 @@ This document defines the strict operational rules, data invariants, and failure
   - Runaway legacy static service logs (`agent.err.log`, `watchdog.err.log`, `orthanc.err.log`) exceeding 5 MB are automatically truncated to preserve a maximum 1 MB tail to protect disk space.
 - **Remote Diagnostics**:
   - Radiologists and remote agents can query recent edge logs via reverse heartbeat (`action: 'get-logs'` with optional `{ lines, level, service }`) or trigger retention maintenance (`action: 'prune-logs'`) directly from the Web Workstation (`/clinic-node` -> System Health / Tools).
+
+---
+
+## 7. Zero-Config Auto-Registration & Pre-Install Process Reaper
+- **Pre-Install Process Reaper (`install-sandbox.ps1`)**:
+  - Before writing or copying any file to `C:\MedicalSandbox`, the installer terminates existing running services (`RadSuiteEdgeAgent`, `RadSuiteWatchdog`, `Orthanc`) and forcefully kills any running `node.exe` or `Orthanc.exe` processes rooted in `C:\MedicalSandbox`.
+  - Pauses scheduled task `RadSuite_Immortal_Lifeline` to prevent immediate respawn during deployment.
+- **Dynamic Cloud Handshake (`clinic-handshake-client.js`)**:
+  - Zero-config auto-registration: upon deployment, client queries `/api/clinic-node/handshake`.
+  - First node on a subnet is designated primary harvester (`partition: 0`); subsequent nodes receive `secondary_console` (`partition: 1+`).
+  - Hostname collisions automatically allocate unique suffixed identities (e.g. `node-malik-2`).
+
+---
+
+## 8. Remote VPS Decommission, Teardown & Offline Resilience
+- **Remote Decommission Invariant**:
+  - Cloud administrators can remove and decommission edge nodes via `POST /api/clinic-node` with `action: 'remove-node'`.
+  - Decommissioned nodes are persistently recorded in `.clinic_decommissioned.json` and excluded from `getAllClinicNodes()`.
+  - Any subsequent heartbeat from a decommissioned node returns `pendingAction: 'uninstall-agent'`.
+  - Edge supervisor receives `uninstall-agent`, executes `executeTeardown()` (stops services, deletes lifeline scheduled tasks and firewall rules), kills child workers, and calls `process.exit(0)`.
+  - An `isExecutingAction` guard in `clinic-agent.js` prevents infinite recursive loops when acknowledging teardown.
+- **Offline Resilience & Auto-Reconnection Invariant**:
+  - Network errors (`ECONNREFUSED`, `ETIMEDOUT`, `ENOTFOUND`) during handshake or heartbeat are caught silently without unhandled rejections or process crashes.
+  - Heartbeat retries continuously on a 5–15s schedule.
+  - The moment the cloud VPS or network connectivity returns, the next heartbeat immediately restores the node to `online: true` with zero manual intervention.
+- **Authoritative Test Battery**:
+  - `src/services/__tests__/clinic-bundle-integrity.test.ts` (11 tests)
+  - `src/services/__tests__/clinic-lifecycle-and-resilience.test.ts` (9 tests)
+  - `src/services/__tests__/edge-ota-rollback.test.ts` (2 tests)
+  - `src/services/__tests__/clinic-node.service.test.ts` (11 tests)
+  - `src/services/__tests__/clinic-agent-heartbeat.test.ts` (7 tests)

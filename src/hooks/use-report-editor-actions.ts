@@ -140,9 +140,19 @@ export function useReportEditorActions({
           setSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         } else {
           setSyncStatus('error');
+          const errData = await res.json().catch(() => ({}));
+          const reason = errData.error || errData.message || `Server returned HTTP ${res.status}`;
+          notify.error('Auto-save failed', {
+            id: 'autosave-status-error',
+            description: reason,
+          });
         }
-      } catch (err) {
+      } catch (err: any) {
         setSyncStatus('error');
+        notify.error('Auto-save failed', {
+          id: 'autosave-status-error',
+          description: err.message || 'Cannot reach database server',
+        });
       }
     }, 1200);
 
@@ -233,11 +243,18 @@ export function useReportEditorActions({
       } else {
         const errData = await res.json().catch(() => ({}));
         setSyncStatus('error');
-        notify.error('Failed saving report', errData.error || 'Server error');
+        const reason = errData.error || errData.message || `Server returned HTTP ${res.status}`;
+        notify.error('Failed saving report', {
+          id: 'report-save-error',
+          description: reason,
+        });
       }
     } catch (err: any) {
       setSyncStatus('error');
-      notify.error('Save failed', err.message);
+      notify.error('Save failed', {
+        id: 'report-save-error',
+        description: err.message || 'Error occurred while saving report',
+      });
     } finally {
       setSaving(false);
     }

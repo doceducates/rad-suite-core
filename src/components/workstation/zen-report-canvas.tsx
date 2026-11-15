@@ -35,8 +35,8 @@ export interface ZenReportCanvasProps {
   onStructure?: () => void; structuring?: boolean; onMaximizeNotion?: () => void;
   onMinimizeToFab?: () => void; onPopOutModal?: () => void; onSave: (newStatus?: string, milestoneTag?: string) => Promise<any> | void;
   syncStatus?: ReportSyncStatus; savedTime?: string | null;
-  onSendToHmis?: (options?: { deepVerify: boolean }) => void; sendingHmis?: boolean;
-  onSubmitToHmis?: (options?: { deepVerify: boolean }) => void; submittingHmis?: boolean;
+  onSendToHmis?: (options?: { deepVerify?: boolean }) => void; sendingHmis?: boolean;
+  onSubmitToHmis?: (options?: { deepVerify?: boolean }) => void; submittingHmis?: boolean;
   isFinalSubmitAllowed?: boolean; onRevertHmis?: () => void; revertingHmis?: boolean; hmisNotice?: string | null;
   onSyncGoogleDoc?: () => void; syncingGoogleDoc?: boolean; googleDocUrl?: string | null;
   isCompanionOpen?: boolean; onToggleCompanion?: () => void; onOpenCompanionTab?: (tab: CompanionTab) => void;
@@ -58,6 +58,7 @@ export function ZenReportCanvas({
 }: ZenReportCanvasProps) {
   const [templateRev, setTemplateRev] = useState(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [openDiffDirectly, setOpenDiffDirectly] = useState(false);
   const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false);
   const [isSubmitConfirmOpen, setIsSubmitConfirmOpen] = useState(false);
   const [reportingTab, setReportingTab] = useState<'standard' | 'discussion'>('standard');
@@ -91,6 +92,10 @@ export function ZenReportCanvas({
     patientAge: patientAge !== undefined && patientAge !== null ? String(patientAge) : undefined,
     patientGender,
     patientName,
+    patientMrn,
+    accessionNumber,
+    studyId,
+    source: 'reporting_canvas',
     radiologistName: pgrName,
     onSuccess: (result) => {
       if (!result.structured) return;
@@ -200,7 +205,14 @@ export function ZenReportCanvas({
           findings: isSectionFilled(report.findings),
           impression: isSectionFilled(report.impression),
         }}
-        onOpenHistory={() => setIsHistoryOpen(true)}
+        onOpenHistory={() => {
+          setOpenDiffDirectly(false);
+          setIsHistoryOpen(true);
+        }}
+        onOpenDiff={() => {
+          setOpenDiffDirectly(true);
+          setIsHistoryOpen(true);
+        }}
         onApplyTemplate={handleApplyTemplate}
         onSaveAsTemplate={() => setIsSaveTemplateOpen(true)}
       />
@@ -301,7 +313,11 @@ export function ZenReportCanvas({
 
       <ZenReportCanvasModals
         isHistoryOpen={isHistoryOpen}
-        onCloseHistory={() => setIsHistoryOpen(false)}
+        onCloseHistory={() => {
+          setIsHistoryOpen(false);
+          setOpenDiffDirectly(false);
+        }}
+        initialDiffOpen={openDiffDirectly}
         reportId={reportId || studyId}
         studyId={studyId}
         accessionNumber={accessionNumber}

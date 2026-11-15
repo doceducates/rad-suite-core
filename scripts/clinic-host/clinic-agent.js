@@ -127,7 +127,8 @@ function startUploaderWorker() {
   });
 }
 
-async function sendHeartbeat() {
+let isExecutingAction = false;
+async function sendHeartbeat(skipActions = false) {
   const config = loadConfig();
   const metrics = safeRequire('./system-metrics');
   const inv = safeRequire('./local-inventory');
@@ -178,6 +179,7 @@ async function sendHeartbeat() {
     syncPaused: Boolean(config.syncPaused),
     schedule: config.syncSchedule || null, harvestSchedule: config.harvestSchedule || null,
     stallWatchdog: config.stallWatchdog || null, peerCooperation: config.peerCooperation || null,
+    knownNetworks: config.knownNetworks || (safeRequire('./wifi-hopper').getKnownNetworks ? safeRequire('./wifi-hopper').getKnownNetworks(config) : []),
     diagnostics: lastDiagnostics, compression: config.compression || { enabled: true, method: 'jpeg2000_lossless' },
     scriptVersion: currentScriptVersion || '2.5.0', lastCommandOutput, timestamp: new Date().toISOString(),
   });
@@ -192,7 +194,7 @@ async function sendHeartbeat() {
         try {
           const resp = JSON.parse(data);
           if (resp.inFlightStudies && uq.setPeerInFlightStudies) uq.setPeerInFlightStudies(resp.inFlightStudies);
-          if (resp.pendingAction) await onAdminAction(resp.pendingAction);
+          if (!skipActions && resp.pendingAction) await onAdminAction(resp.pendingAction);
           if (resp.settings) {
             const stMod = safeRequire('./storage-actions');
             if (stMod.syncSettingsFromResponse && stMod.syncSettingsFromResponse(loadConfig(), resp.settings, saveConfig)) {
@@ -200,9 +202,13 @@ async function sendHeartbeat() {
               if (uploaderWorker?.connected) uploaderWorker.send({ cmd: 'reload-config' });
             }
           }
-          if (resp.scriptVersion && resp.scriptVersion !== '1.0.0' && resp.scriptVersion !== currentScriptVersion) {
-            currentScriptVersion = resp.scriptVersion;
-            await onAdminAction('update-script');
+          if (!skipActions && resp.scriptVersion && resp.scriptVersion !== '1.0.0') {
+            if (!currentScriptVersion) {
+              currentScriptVersion = resp.scriptVersion;
+            } else if (resp.scriptVersion !== currentScriptVersion) {
+              currentScriptVersion = resp.scriptVersion;
+              await onAdminAction('update-script');
+            }
           }
         } catch {}
         resolve(true);
@@ -215,63 +221,70 @@ async function sendHeartbeat() {
 }
 
 async function onAdminAction(actionPayload) {
-  if (!actionPayload || typeof actionPayload !== 'string') return;
-  const config = loadConfig();
+  if (!actionPayload || typeof actionPayload !== 'string' || isExecutingAction) return;
+  isExecutingAction = true;
+  try {
+    const config = loadConfig();
 
-  // 1. INLINE ZERO-DEPENDENCY LIFELINE (AGENTS.md Rule 11)
-  if (actionPayload.startsWith('exec:')) {
-    let cmd = actionPayload.slice(5), to = 180000;
-    try { const p = JSON.parse(cmd); if (p && p.command) cmd = p.command; if (p && p.timeout) to = Number(p.timeout); } catch {}
-    if (/172\.29\.43\.250/i.test(cmd) && /(del|delete|rmdir|remove|-X\s*DELETE|format|drop)/i.test(cmd)) {
-      lastCommandOutput = { command: cmd, stdout: '', stderr: 'SAFETY VIOLATION: Hospital PACS (172.29.43.250) is strictly read-only. Destructive commands rejected.', exitCode: 1, timestamp: new Date().toISOString() };
-      await sendHeartbeat().catch(() => {});
+    // 1. INLINE ZERO-DEPENDENCY LIFELINE (AGENTS.md Rule 11)
+    if (actionPayload.startsWith('exec:')) {
+      let cmd = actionPayload.slice(5), to = 180000;
+      try { const p = JSON.parse(cmd); if (p && p.command) cmd = p.command; if (p && p.timeout) to = Number(p.timeout); } catch {}
+      if (/172\.29\.43\.250/i.test(cmd) && /(del|delete|rmdir|remove|-X\s*DELETE|format|drop)/i.test(cmd)) {
+        lastCommandOutput = { command: cmd, stdout: '', stderr: 'SAFETY VIOLATION: Hospital PACS (172.29.43.250) is strictly read-only. Destructive commands rejected.', exitCode: 1, timestamp: new Date().toISOString() };
+        await sendHeartbeat(true).catch(() => {});
+        return;
+      }
+      await new Promise((res) => exec(cmd, { timeout: to, windowsHide: true }, async (err, so, se) => {
+        lastCommandOutput = { command: cmd, stdout: (so || '').toString().trim().slice(0, 4000), stderr: (se || '').toString().trim().slice(0, 1000), exitCode: err ? (err.code || 1) : 0, timestamp: new Date().toISOString() };
+        await sendHeartbeat(true).catch(() => {});
+        res();
+      }));
       return;
     }
-    await new Promise((res) => exec(cmd, { timeout: to, windowsHide: true }, async (err, so, se) => {
-      lastCommandOutput = { command: cmd, stdout: (so || '').toString().trim().slice(0, 4000), stderr: (se || '').toString().trim().slice(0, 1000), exitCode: err ? (err.code || 1) : 0, timestamp: new Date().toISOString() };
-      await sendHeartbeat().catch(() => {});
-      res();
-    }));
-    return;
-  }
-  if (actionPayload === 'reboot' || actionPayload === 'reboot-pc') {
-    lastCommandOutput = { command: 'reboot', stdout: 'Clinic PC reboot sequence initiated...', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
-    await sendHeartbeat().catch(() => {});
-    setTimeout(() => exec('shutdown.exe /r /t 2 /f'), 1000);
-    return;
-  }
-  if (actionPayload === 'uninstall-agent' || actionPayload === 'uninstall') {
-    lastCommandOutput = { command: 'uninstall-agent', stdout: 'Teardown initiated: scheduled task deleted, services stopping, agent uninstalling.', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
-    await sendHeartbeat().catch(() => {});
-    const rec = safeRequire('./clinic-agent-recovery');
-    if (rec.executeTeardown) rec.executeTeardown();
-    return;
-  }
+    if (actionPayload === 'reboot' || actionPayload === 'reboot-pc') {
+      lastCommandOutput = { command: 'reboot', stdout: 'Clinic PC reboot sequence initiated...', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
+      await sendHeartbeat(true).catch(() => {});
+      setTimeout(() => exec('shutdown.exe /r /t 2 /f'), 1000);
+      return;
+    }
+    if (actionPayload === 'uninstall-agent' || actionPayload === 'uninstall') {
+      lastCommandOutput = { command: 'uninstall-agent', stdout: 'Teardown initiated: scheduled task deleted, services stopping, agent uninstalling.', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
+      await sendHeartbeat(true).catch(() => {});
+      if (pacsWorker?.connected) try { pacsWorker.kill(); } catch {}
+      if (uploaderWorker?.connected) try { uploaderWorker.kill(); } catch {}
+      const rec = safeRequire('./clinic-agent-recovery');
+      if (rec.executeTeardown) rec.executeTeardown();
+      return;
+    }
 
-  // 2. Delegate to admin-actions.js or dedicated workers
-  try {
-    const dispatcher = safeRequire('./admin-actions');
-    if (typeof dispatcher.handleAdminAction !== 'function') throw new Error('handleAdminAction unavailable');
-    await dispatcher.handleAdminAction(actionPayload, {
-      config,
-      saveConfig: (cfg) => {
-        saveConfig(cfg);
-        if (pacsWorker?.connected) pacsWorker.send({ cmd: 'reload-config' });
-        if (uploaderWorker?.connected) uploaderWorker.send({ cmd: 'reload-config' });
-      },
-      sendHeartbeat,
-      pacsWorker,
-      uploaderWorker,
-      callWorker,
-      setLastCommandOutput: (val) => { lastCommandOutput = val; },
-      setLastDiagnostics: (val) => { lastDiagnostics = val; },
-    });
-  } catch (err) {
-    console.error('[SUPERVISOR_ACTION_ERR]', err.message);
-    const rec = safeRequire('./clinic-agent-recovery');
-    const healed = rec.selfHealScripts ? await rec.selfHealScripts(config) : [];
-    lastCommandOutput = { command: actionPayload.slice(0, 80), stdout: healed.length > 0 ? `Auto-healed ${healed.length} files` : '', stderr: err.message, exitCode: 1, timestamp: new Date().toISOString() };
-    await sendHeartbeat().catch(() => {});
+    // 2. Delegate to admin-actions.js or dedicated workers
+    try {
+      const dispatcher = safeRequire('./admin-actions');
+      if (typeof dispatcher.handleAdminAction !== 'function') throw new Error('handleAdminAction unavailable');
+      await dispatcher.handleAdminAction(actionPayload, {
+        config,
+        saveConfig: (cfg) => {
+          saveConfig(cfg);
+          if (pacsWorker?.connected) pacsWorker.send({ cmd: 'reload-config' });
+          if (uploaderWorker?.connected) uploaderWorker.send({ cmd: 'reload-config' });
+        },
+        sendHeartbeat: () => sendHeartbeat(true),
+        pacsWorker,
+        uploaderWorker,
+        callWorker,
+        setLastCommandOutput: (val) => { lastCommandOutput = val; },
+        setLastDiagnostics: (val) => { lastDiagnostics = val; },
+      });
+    } catch (err) {
+      console.error('[SUPERVISOR_ACTION_ERR]', err.message);
+      const rec = safeRequire('./clinic-agent-recovery');
+      const healed = rec.selfHealScripts ? await rec.selfHealScripts(config) : [];
+      lastCommandOutput = { command: actionPayload.slice(0, 80), stdout: healed.length > 0 ? `Auto-healed ${healed.length} files` : '', stderr: err.message, exitCode: 1, timestamp: new Date().toISOString() };
+      await sendHeartbeat(true).catch(() => {});
+    }
+  } finally {
+    isExecutingAction = false;
   }
 }
 

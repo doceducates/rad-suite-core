@@ -1,6 +1,6 @@
 import { getGatewayHeaders } from './hmis-gateway-client.service';
 import { db } from '@/db';
-import { hmisDraftVault, studies } from '@/db/schema';
+import { hmisDraftVault, studies, patients } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 import { config } from '@/lib/config';
@@ -10,6 +10,7 @@ const getGatewayBase = () => config.hmisGatewayUrl;
 export interface HmisDraftPayload {
   mrn: string;
   accession?: string;
+  patientName?: string;
   moduleId?: string;
   scanType?: string;
   modality?: string;
@@ -111,6 +112,28 @@ export async function dispatchHmisDraft(
           studyUpdate.hmisInvestigationId = returnedInvId;
         }
         await db.update(studies).set(studyUpdate).where(eq(studies.accessionNumber, accession.toUpperCase()));
+      }
+
+      // Automatically capture verified registration demographics from HMIS Add Result modal
+      if (data.data?.demographics) {
+        const demo = data.data.demographics;
+        const patientRows = await db.select().from(patients).where(eq(patients.mrNumber, mrn)).limit(1);
+        if (patientRows.length > 0) {
+          const pat = patientRows[0];
+          const patUpdates: any = {
+            updatedAt: new Date().toISOString(),
+          };
+          if (demo.phone && !pat.phone) patUpdates.phone = demo.phone;
+          if (demo.cnic && !pat.cnic) patUpdates.cnic = demo.cnic;
+          if (demo.gender && (!pat.gender || pat.gender === 'Other')) patUpdates.gender = demo.gender;
+          if (typeof demo.age === 'number' && demo.age > 0) {
+            patUpdates.hmisAge = demo.age;
+            if (!pat.dicomAge && pat.age > 0) {
+              patUpdates.dicomAge = pat.age;
+            }
+          }
+          await db.update(patients).set(patUpdates).where(eq(patients.id, pat.id));
+        }
       }
     } catch (syncErr: any) {
       console.warn('[HMIS_SYNC_WARN] Local study status update notice:', syncErr.message);

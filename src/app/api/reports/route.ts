@@ -25,7 +25,9 @@ export const POST = withAuth(
     const body = await req.json();
     const parsed = ReportUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ success: false, error: parsed.error.errors[0].message }, { status: 400 });
+      const issue = parsed.error.errors[0];
+      const field = issue.path.length > 0 ? ` on '${issue.path.join('.')}'` : '';
+      return NextResponse.json({ success: false, error: `Invalid report data: ${issue.message}${field}` }, { status: 400 });
     }
 
     try {

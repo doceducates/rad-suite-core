@@ -11,12 +11,15 @@ import {
   type CaseDiscussionPayload,
   compileDiscussionToReportHtml,
   extractFindingsFromHtml,
+  findingsToBulletHtml,
 } from '@/lib/discussion-compiler';
 
 export {
   type DiscussionFinding,
   type CaseDiscussionPayload,
   compileDiscussionToReportHtml,
+  extractFindingsFromHtml,
+  findingsToBulletHtml,
 };
 
 export async function getDiscussionData(
@@ -51,8 +54,11 @@ export async function getDiscussionData(
       const parsed = typeof rep.discussionJson === 'string'
         ? JSON.parse(rep.discussionJson)
         : rep.discussionJson;
+      const findings = Array.isArray(parsed.positiveFindings) ? parsed.positiveFindings : [];
+      const html = parsed.positiveFindingsHtml || (findings.length > 0 ? findingsToBulletHtml(findings) : '');
       return {
-        positiveFindings: Array.isArray(parsed.positiveFindings) ? parsed.positiveFindings : [],
+        positiveFindings: findings,
+        positiveFindingsHtml: html,
         consultantNotes: parsed.consultantNotes || '',
         updatedAt: parsed.updatedAt || new Date().toISOString(),
       };
@@ -62,13 +68,13 @@ export async function getDiscussionData(
   // Fallback: If no discussionJson yet, extract key findings from HTML findings if available
   if (rep.findings && rep.findings.trim()) {
     const extracted = extractFindingsFromHtml(rep.findings);
-    if (extracted.length > 0) {
-      return {
-        positiveFindings: extracted,
-        consultantNotes: '',
-        updatedAt: new Date().toISOString(),
-      };
-    }
+    const html = extracted.length > 0 ? findingsToBulletHtml(extracted) : rep.findings;
+    return {
+      positiveFindings: extracted,
+      positiveFindingsHtml: html,
+      consultantNotes: '',
+      updatedAt: new Date().toISOString(),
+    };
   }
 
   return null;
@@ -100,8 +106,17 @@ export async function saveDiscussionData(
     return { success: false };
   }
 
+  const findings = payload.positiveFindings && payload.positiveFindings.length > 0
+    ? payload.positiveFindings
+    : (payload.positiveFindingsHtml ? extractFindingsFromHtml(payload.positiveFindingsHtml) : []);
+
+  const html = payload.positiveFindingsHtml !== undefined
+    ? payload.positiveFindingsHtml
+    : findingsToBulletHtml(findings);
+
   const jsonStr = JSON.stringify({
-    positiveFindings: payload.positiveFindings || [],
+    positiveFindings: findings,
+    positiveFindingsHtml: html,
     consultantNotes: payload.consultantNotes || '',
     updatedAt: new Date().toISOString(),
   });

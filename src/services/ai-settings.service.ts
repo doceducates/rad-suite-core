@@ -112,6 +112,16 @@ export function saveAISettings(updates: Partial<AISettings>): AISettings {
   const current = getAISettings();
   const merged: AISettings = { ...current, ...updates };
 
+  if (updates.activeProvider === 'openrouter' && !updates.taskRouting) {
+    merged.activeProfileId = 'openrouter-cloud';
+    merged.taskRouting = {
+      ...merged.taskRouting,
+      structuringProfileId: 'openrouter-cloud',
+      copilotProfileId: 'openrouter-cloud',
+      visionProfileId: 'openrouter-vision',
+    };
+  }
+
   try {
     const toSave: any = { ...merged };
     if (toSave.geminiApiKey) toSave.geminiApiKey = encryptSecret(toSave.geminiApiKey);
@@ -220,7 +230,12 @@ export async function testProviderConnection(
       'openai-compatible': overrideUrl || 'http://127.0.0.1:11434/v1',
     };
     const targetUrl = overrideUrl || defaultUrls[provider];
-    const key = overrideKey || (provider === 'openai' ? settings.openaiApiKey : provider === 'openrouter' ? settings.openrouterApiKey : settings.groqApiKey);
+    const key = overrideKey || (provider === 'openai' ? (settings.openaiApiKey || process.env.OPENAI_API_KEY) : provider === 'openrouter' ? (settings.openrouterApiKey || process.env.OPENROUTER_API_KEY) : (settings.groqApiKey || process.env.GROQ_API_KEY));
+
+    if (provider === 'openrouter' && !key) {
+      return { success: false, latencyMs: 0, message: 'OpenRouter API key is not configured.' };
+    }
+
     try {
       const testPath = provider === 'openrouter' ? `${targetUrl}/auth/key` : `${targetUrl}/models`;
       const res = await fetch(testPath, {
@@ -228,7 +243,15 @@ export async function testProviderConnection(
         signal: AbortSignal.timeout(6000),
       });
       const latencyMs = Date.now() - start;
-      if (res.ok) return { success: true, latencyMs, message: `Connected to ${provider} endpoint successfully.` };
+      if (res.ok) {
+        if (provider === 'openrouter') {
+          const info = await res.json().catch(() => null);
+          const label = info?.data?.label ? ` (${info.data.label})` : '';
+          const usage = typeof info?.data?.usage === 'number' ? ` | Used: $${info.data.usage.toFixed(2)}` : '';
+          return { success: true, latencyMs, message: `Connected to OpenRouter successfully${label}${usage}.` };
+        }
+        return { success: true, latencyMs, message: `Connected to ${provider} endpoint successfully.` };
+      }
       return { success: false, latencyMs, message: `Endpoint returned HTTP ${res.status}` };
     } catch (err: any) {
       return { success: false, latencyMs: 0, message: `Connection failed: ${err.message}` };

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { db } from '@/db';
-import { studies, patients, users } from '@/db/schema';
+import { studies, patients, users, hospitalPacsStudies } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { claimCase, releaseCase, getCaseClaimStatus, batchClaimCases, batchReleaseCases } from '../case-allocation.service';
 
@@ -173,5 +173,46 @@ describe('Case Allocation & Collision Lock Service', () => {
     const status2 = await getCaseClaimStatus(testAccessionCompanion);
     expect(status1.assignedRadiologistId).toBeNull();
     expect(status2.assignedRadiologistId).toBeNull();
+  });
+
+  it('claims an unindexed PACS study from hospitalPacsStudies into My Cases by auto-importing', async () => {
+    const pacsAccession = 'TEST_ACC_PACS_RESOLVE_001';
+    const pacsId = 'f4444444-4444-4444-8444-444444444444';
+
+    try {
+      await db.delete(studies).where(eq(studies.accessionNumber, pacsAccession));
+      await db.delete(hospitalPacsStudies).where(eq(hospitalPacsStudies.accessionNumber, pacsAccession));
+    } catch {}
+
+    // Seed into hospitalPacsStudies ONLY (not in studies table yet)
+    await db.insert(hospitalPacsStudies).values({
+      id: pacsId,
+      accessionNumber: pacsAccession,
+      patientName: 'PACS ONLY PATIENT',
+      patientMrn: 'MRN_PACS_001',
+      patientId: 'MRN_PACS_001',
+      modality: 'CT',
+      studyDescription: 'CT BRAIN PLAIN',
+      studyDate: '20261112',
+      studyTime: '080000',
+      numSeries: 1,
+      numInstances: 45,
+      pacsSource: 'TEST_PACS',
+      s3Status: 'not_uploaded',
+    });
+
+    // Claim via accession - this should resolve and claim directly
+    const result = await claimCase(pacsAccession, userA);
+    expect(result.success).toBe(true);
+    expect(result.assignedRadiologistId).toBe(userA.id);
+
+    // Verify study now exists in main studies table and is assigned to userA
+    const status = await getCaseClaimStatus(pacsAccession);
+    expect(status.success).toBe(true);
+    expect(status.assignedRadiologistId).toBe(userA.id);
+
+    // Clean up
+    await db.delete(studies).where(eq(studies.accessionNumber, pacsAccession));
+    await db.delete(hospitalPacsStudies).where(eq(hospitalPacsStudies.accessionNumber, pacsAccession));
   });
 });

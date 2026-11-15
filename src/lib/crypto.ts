@@ -1,22 +1,18 @@
 import crypto from 'crypto';
 
-const CANDIDATE_KEYS_RAW = Array.from(
-  new Set(
-    [
-      process.env.ENCRYPTION_KEY,
-      process.env.API_SECRET_KEY,
-      process.env.AUTH_SECRET,
-      'radsuite-hipaa-compliant-master-key-32chars',
-    ].filter(Boolean) as string[]
-  )
-);
-
-const CANDIDATE_KEYS = CANDIDATE_KEYS_RAW.map((k) =>
-  crypto.createHash('sha256').update(k).digest()
-);
-
-// Primary 32-byte key
-const KEY = CANDIDATE_KEYS[0];
+function getCandidateKeys(): Buffer[] {
+  const raw = Array.from(
+    new Set(
+      [
+        process.env.ENCRYPTION_KEY,
+        process.env.API_SECRET_KEY,
+        process.env.AUTH_SECRET,
+        'radsuite-hipaa-compliant-master-key-32chars',
+      ].filter(Boolean) as string[]
+    )
+  );
+  return raw.map((k) => crypto.createHash('sha256').update(k).digest());
+}
 
 /**
  * Encrypts a sensitive string using AES-256-GCM.
@@ -25,7 +21,8 @@ const KEY = CANDIDATE_KEYS[0];
 export function encryptSecret(plaintext: string): string {
   if (!plaintext) return '';
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', KEY, iv);
+  const key = getCandidateKeys()[0];
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   
   let encrypted = cipher.update(plaintext, 'utf8', 'hex');
   encrypted += cipher.final('hex');
@@ -50,7 +47,7 @@ export function decryptSecret(payload: string): string {
   const iv = Buffer.from(ivHex, 'hex');
   const authTag = Buffer.from(authTagHex, 'hex');
 
-  for (const candidateKey of CANDIDATE_KEYS) {
+  for (const candidateKey of getCandidateKeys()) {
     try {
       const decipher = crypto.createDecipheriv('aes-256-gcm', candidateKey, iv);
       decipher.setAuthTag(authTag);

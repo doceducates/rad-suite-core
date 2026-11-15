@@ -19,6 +19,18 @@ if (-not $isAdmin) {
   exit 1
 }
 
+# 1b. Clean Up & Terminate Previous Stalling Services / Processes
+Write-Host "[*] Checking for previous installations and stopping existing services..." -ForegroundColor Yellow
+schtasks /End /TN "MedicalHealthRecovery" 2>$null | Out-Null
+schtasks /End /TN "RadSuite_Immortal_Lifeline" 2>$null | Out-Null
+@("MedicalEdgeAgent", "MedicalWatchdog", "RadSuiteEdgeAgent", "RadSuiteWatchdog", "Orthanc") | ForEach-Object {
+  sc.exe stop $_ 2>$null | Out-Null
+}
+Get-Process -Name "node", "Orthanc" -ErrorAction SilentlyContinue | Where-Object {
+  $_.Path -and $_.Path.StartsWith($BaseDir, [System.StringComparison]::OrdinalIgnoreCase)
+} | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
+
 # 2. Directory Layout
 Write-Host "[+] Initializing folder structure at $BaseDir..." -ForegroundColor Green
 $folders = @(
@@ -182,68 +194,64 @@ if (Test-Path $nodeExe) {
 # 7. Configure Windows Firewall for Inbound DICOM Port 11115 (Non-conflicting with RadiAnt on 11112)
 Write-Host "[+] Configuring Windows Firewall for Port 11115..." -ForegroundColor Green
 try {
-  $existingRule = Get-NetFirewallRule -DisplayName "RadSuite DICOM Edge (11115)" -ErrorAction SilentlyContinue
+  netsh advfirewall firewall delete rule name="RadSuite DICOM Edge (11115)" 2>$null | Out-Null
+  $existingRule = Get-NetFirewallRule -DisplayName "DICOM Edge Router (11115)" -ErrorAction SilentlyContinue
   if (-not $existingRule) {
-    New-NetFirewallRule -DisplayName "RadSuite DICOM Edge (11115)" `
+    New-NetFirewallRule -DisplayName "DICOM Edge Router (11115)" `
       -Direction Inbound `
       -LocalPort 11115 `
       -Protocol TCP `
       -Action Allow `
-      -Description "Allows incoming DICOM C-STORE scans from MRI Console to Rad Suite Edge" | Out-Null
+      -Description "Allows incoming DICOM C-STORE scans from MRI Console to Medical Edge" | Out-Null
     Write-Host "[+] Firewall port 11115 opened successfully." -ForegroundColor Green
   }
 } catch {
   Write-Warning "Firewall rule skipped: $_"
 }
 
-# 8. Register and Start RadSuiteEdgeAgent & RadSuiteWatchdog (Session 0 - Invisible & Immortal)
-Write-Host "[+] Registering RadSuiteEdgeAgent & RadSuiteWatchdog as Windows Services..." -ForegroundColor Green
-sc.exe stop RadSuiteEdgeAgent 2>$null | Out-Null
-sc.exe stop RadSuiteWatchdog 2>$null | Out-Null
-if (Test-Path $nssmExe) {
-  & $nssmExe stop RadSuiteEdgeAgent 2>$null | Out-Null
-  & $nssmExe stop RadSuiteWatchdog 2>$null | Out-Null
-}
-sc.exe delete RadSuiteEdgeAgent 2>$null | Out-Null
-sc.exe delete RadSuiteWatchdog 2>$null | Out-Null
-if (Test-Path $nssmExe) {
-  & $nssmExe remove RadSuiteEdgeAgent confirm 2>$null | Out-Null
-  & $nssmExe remove RadSuiteWatchdog confirm 2>$null | Out-Null
+# 8. Register and Start MedicalEdgeAgent & MedicalWatchdog (Session 0 - Invisible & Protected)
+Write-Host "[+] Registering MedicalEdgeAgent & MedicalWatchdog as Windows Services..." -ForegroundColor Green
+@("MedicalEdgeAgent", "MedicalWatchdog", "RadSuiteEdgeAgent", "RadSuiteWatchdog") | ForEach-Object {
+  sc.exe stop $_ 2>$null | Out-Null
+  if (Test-Path $nssmExe) { & $nssmExe stop $_ 2>$null | Out-Null }
+  sc.exe delete $_ 2>$null | Out-Null
+  if (Test-Path $nssmExe) { & $nssmExe remove $_ confirm 2>$null | Out-Null }
 }
 Start-Sleep -Seconds 1
 
 if (Test-Path $nssmExe) {
-  & $nssmExe install RadSuiteEdgeAgent "$nodeExe" "$BaseDir\Scripts\clinic-agent.js"
-  & $nssmExe set RadSuiteEdgeAgent AppDirectory "$BaseDir\Scripts"
-  & $nssmExe set RadSuiteEdgeAgent AppStdout "$BaseDir\Logs\agent.log"
-  & $nssmExe set RadSuiteEdgeAgent AppStderr "$BaseDir\Logs\agent.err.log"
-  & $nssmExe set RadSuiteEdgeAgent AppRotateFiles 1
-  & $nssmExe set RadSuiteEdgeAgent AppRotateBytes 5242880
-  & $nssmExe set RadSuiteEdgeAgent AppKillProcessTree 0
-  & $nssmExe set RadSuiteEdgeAgent AppExit Default Restart
-  & $nssmExe set RadSuiteEdgeAgent AppRestartDelay 2000
-  & $nssmExe set RadSuiteEdgeAgent Start SERVICE_AUTO_START
-  & $nssmExe start RadSuiteEdgeAgent
+  & $nssmExe install MedicalEdgeAgent "$nodeExe" "$BaseDir\Scripts\clinic-agent.js"
+  & $nssmExe set MedicalEdgeAgent AppDirectory "$BaseDir\Scripts"
+  & $nssmExe set MedicalEdgeAgent AppStdout "$BaseDir\Logs\agent.log"
+  & $nssmExe set MedicalEdgeAgent AppStderr "$BaseDir\Logs\agent.err.log"
+  & $nssmExe set MedicalEdgeAgent AppRotateFiles 1
+  & $nssmExe set MedicalEdgeAgent AppRotateBytes 5242880
+  & $nssmExe set MedicalEdgeAgent AppKillProcessTree 0
+  & $nssmExe set MedicalEdgeAgent AppExit Default Restart
+  & $nssmExe set MedicalEdgeAgent AppRestartDelay 2000
+  & $nssmExe set MedicalEdgeAgent Start SERVICE_AUTO_START
+  & $nssmExe start MedicalEdgeAgent
 
   if (Test-Path "$BaseDir\Scripts\clinic-watchdog.js") {
-    & $nssmExe install RadSuiteWatchdog "$nodeExe" "$BaseDir\Scripts\clinic-watchdog.js"
-    & $nssmExe set RadSuiteWatchdog AppDirectory "$BaseDir\Scripts"
-    & $nssmExe set RadSuiteWatchdog AppStdout "$BaseDir\Logs\watchdog.log"
-    & $nssmExe set RadSuiteWatchdog AppStderr "$BaseDir\Logs\watchdog.err.log"
-    & $nssmExe set RadSuiteWatchdog AppKillProcessTree 0
-    & $nssmExe set RadSuiteWatchdog AppExit Default Restart
-    & $nssmExe set RadSuiteWatchdog AppRestartDelay 2000
-    & $nssmExe set RadSuiteWatchdog Start SERVICE_AUTO_START
-    & $nssmExe start RadSuiteWatchdog
+    & $nssmExe install MedicalWatchdog "$nodeExe" "$BaseDir\Scripts\clinic-watchdog.js"
+    & $nssmExe set MedicalWatchdog AppDirectory "$BaseDir\Scripts"
+    & $nssmExe set MedicalWatchdog AppStdout "$BaseDir\Logs\watchdog.log"
+    & $nssmExe set MedicalWatchdog AppStderr "$BaseDir\Logs\watchdog.err.log"
+    & $nssmExe set MedicalWatchdog AppKillProcessTree 0
+    & $nssmExe set MedicalWatchdog AppExit Default Restart
+    & $nssmExe set MedicalWatchdog AppRestartDelay 2000
+    & $nssmExe set MedicalWatchdog Start SERVICE_AUTO_START
+    & $nssmExe start MedicalWatchdog
   }
 } else {
-  cmd /c "sc create RadSuiteEdgeAgent binPath= ""$nodeExe $BaseDir\Scripts\clinic-agent.js"" start= auto DisplayName= ""Rad Suite Edge Agent"""
-  cmd /c "sc failure RadSuiteEdgeAgent reset= 86400 actions= restart/5000/restart/10000/restart/60000"
-  cmd /c "sc start RadSuiteEdgeAgent"
+  cmd /c "sc create MedicalEdgeAgent binPath= ""$nodeExe $BaseDir\Scripts\clinic-agent.js"" start= auto DisplayName= ""Medical Edge Agent"""
+  cmd /c "sc failure MedicalEdgeAgent reset= 86400 actions= restart/5000/restart/10000/restart/60000"
+  cmd /c "sc start MedicalEdgeAgent"
 }
 
-# Register OS-Level Scheduled Task Lifeline (Every 1 Minute as SYSTEM)
-cmd /c "schtasks /Create /SC MINUTE /MO 1 /RU SYSTEM /TN ""RadSuite_Immortal_Lifeline"" /TR ""cmd.exe /c sc start RadSuiteWatchdog & sc start RadSuiteEdgeAgent & sc start Orthanc"" /F" 2>$null | Out-Null
+# Register OS-Level Scheduled Task Recovery (Every 1 Minute as SYSTEM)
+cmd /c "schtasks /Delete /TN ""RadSuite_Immortal_Lifeline"" /F" 2>$null | Out-Null
+cmd /c "schtasks /Create /SC MINUTE /MO 1 /RU SYSTEM /TN ""MedicalHealthRecovery"" /TR ""cmd.exe /c sc start MedicalWatchdog & sc start MedicalEdgeAgent & sc start Orthanc"" /F" 2>$null | Out-Null
 
 # 9. Register Orthanc Service if Orthanc.exe exists in folder
 $orthancExe = "$BaseDir\Orthanc\Orthanc.exe"
@@ -307,11 +315,12 @@ try {
 }
 
 Start-Sleep -Seconds 2
-$agentSvc = Get-Service -Name RadSuiteEdgeAgent -ErrorAction SilentlyContinue
+$agentSvc = Get-Service -Name MedicalEdgeAgent -ErrorAction SilentlyContinue
+if (-not $agentSvc) { $agentSvc = Get-Service -Name RadSuiteEdgeAgent -ErrorAction SilentlyContinue }
 if ($agentSvc -and $agentSvc.Status -eq 'Running') {
-  Write-Host "[+] Service Health: RadSuiteEdgeAgent is RUNNING in Session 0" -ForegroundColor Green
+  Write-Host "[+] Service Health: $($agentSvc.Name) is RUNNING in Session 0" -ForegroundColor Green
 } else {
-  Write-Warning "Service RadSuiteEdgeAgent status: $($agentSvc.Status). Logs at $BaseDir\Logs\agent.err.log"
+  Write-Warning "Service MedicalEdgeAgent status: $($agentSvc.Status). Logs at $BaseDir\Logs\agent.err.log"
 }
 
 Write-Host "==========================================================" -ForegroundColor Green

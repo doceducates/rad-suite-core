@@ -44,13 +44,12 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'worklist', href: '/worklist', label: 'HMIS', icon: FileText, category: 'clinical', shortcut: '3' },
   { id: 'pacs', href: '/pacs', label: 'PACS', icon: HardDrive, category: 'clinical', shortcut: '4' },
   { id: 'workspace', href: '/workspace', label: 'Workspace', icon: Activity, category: 'clinical', shortcut: '5' },
-  { id: 'batch', href: '/batch', label: 'Rapid Scribe', icon: Layers, category: 'clinical', shortcut: '6' },
 
   // Voice & Intake
+  { id: 'studio', href: '/studio', label: 'Voice Lab', icon: Mic, category: 'imaging', shortcut: '6' },
   { id: 'atlas', href: '/atlas', label: 'Anatomy Atlas', icon: BookOpen, category: 'imaging', shortcut: 'a' },
-  { id: 'studio', href: '/studio', label: 'Voice Lab', icon: Mic, category: 'imaging', shortcut: '7' },
-  { id: 'intake', href: '/intake', label: 'Intake & OCR', icon: Inbox, category: 'imaging', shortcut: '8' },
-  { id: 'archive', href: '/worklist?tab=archive', label: 'Archive & Logbook', icon: ClipboardList, category: 'imaging', shortcut: '9' },
+  { id: 'intake', href: '/intake', label: 'Intake & OCR', icon: Inbox, category: 'imaging', shortcut: '7' },
+  { id: 'archive', href: '/worklist?tab=archive', label: 'Archive & Logbook', icon: ClipboardList, category: 'imaging', shortcut: '8' },
 
   // Hospital System
   { id: 'audit', href: '/audit', label: 'Audit Trail', icon: ShieldCheck, category: 'system', shortcut: '0', roles: ['admin'] },

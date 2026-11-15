@@ -8,10 +8,13 @@ import Link from 'next/link';
 import { Edit3, Phone } from 'lucide-react';
 import { notify } from '@/services/notification.service';
 import { WorklistMultiStudyBadge, WorklistManualBadge } from './worklist-badges';
+import { AgeDiscrepancyPopover } from './age-discrepancy-popover';
 import type { PacsStudyResult } from '@/types/pacs';
 
 interface WorklistPatientCellProps {
   study: PacsStudyResult;
+  isMyCases?: boolean;
+  onRefresh?: () => void;
   onEditPatient?: (study: PacsStudyResult) => void;
   onOpenMergeModal?: (study: PacsStudyResult) => void;
   onFilterPatientMrn?: (mrn: string) => void;
@@ -19,6 +22,8 @@ interface WorklistPatientCellProps {
 
 export function WorklistPatientCell({
   study,
+  isMyCases = false,
+  onRefresh,
   onEditPatient,
   onOpenMergeModal,
   onFilterPatientMrn,
@@ -75,8 +80,11 @@ export function WorklistPatientCell({
         >
           {study.patientName || 'Unnamed Patient'}
         </Link>
-        <span className="text-[11px] font-medium text-secondary">
+        <span className="text-[11px] font-medium text-secondary inline-flex items-center">
           {study.age > 0 ? `${study.age}y` : 'Age N/A'} • {study.gender || 'O'}
+          {isMyCases && study.ageDiscrepancy && (
+            <AgeDiscrepancyPopover study={study} onRefresh={onRefresh} />
+          )}
         </span>
         {onEditPatient && (
           <button

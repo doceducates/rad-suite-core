@@ -257,6 +257,7 @@ export function MyCasesTable({
           isOpen={Boolean(selectedReportStudy)}
           onClose={() => setSelectedReportStudy(null)}
           onReportSaved={() => fetchMyCases()}
+          currentUserId={currentUserId}
         />
       )}
 

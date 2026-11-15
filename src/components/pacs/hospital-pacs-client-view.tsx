@@ -189,12 +189,15 @@ export function HospitalPacsClientView({
     isBulkUploading,
     isBulkPulling,
     isBulkDownloading,
+    isBulkClaiming,
     handleSinglePull,
     handleSingleSync,
     handleBulkPacsPull,
     handleBulkS3Upload,
     handleStreamAndView,
     handleBulkRadiAntDownload,
+    handleClaimCase,
+    handleBulkClaimCases,
   } = usePacsActions({
     fetchStudies,
     selectedAccessions,
@@ -233,6 +236,7 @@ export function HospitalPacsClientView({
         onSingleSync={handleSingleSync}
         onSinglePull={handleSinglePull}
         onStreamAndView={handleStreamAndView}
+        onClaimCase={handleClaimCase}
         currentPage={currentPage}
         pageSize={pageSize}
         totalStudies={totalStudies}
@@ -259,7 +263,9 @@ export function HospitalPacsClientView({
           studies.forEach((s) => next.add(s.accessionNumber));
           setSelectedAccessions(next);
         }}
+        onBulkClaim={handleBulkClaimCases}
         onBulkRadiAntDownload={canDownloadZip ? handleBulkRadiAntDownload : undefined}
+        isClaiming={isBulkClaiming}
         isDownloading={isBulkDownloading}
       />
 

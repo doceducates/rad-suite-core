@@ -173,6 +173,10 @@ export type ClinicActionType =
   | 'purge-local-study' | 'purge-synced-older-than' | 'set-harvest-schedule'
   | 'set-stall-watchdog' | 'set-peer-cooperation'
   | 'uninstall-agent'
+  | 'set-wifi-networks'
+  | 'enforce-network-policy'
+  | 'isolate-wifi'
+  | 'restore-wifi'
   | 'save-all-settings'
   | 'get-logs'
   | 'prune-logs';
@@ -267,4 +271,6 @@ export interface ClinicNodeTelemetry {
   scriptVersion?: string;
   ipAddress?: string;
   relayedFrom?: string;
+  knownNetworks?: Array<{ ssid: string; password?: string }>;
+  wifiIsolation?: { active: boolean; remainingMinutes: number; expiresAt: string | null } | null;
 }

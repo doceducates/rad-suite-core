@@ -8,6 +8,8 @@ import type { UserContext } from './report.service';
 
 const MAX_ROLLING_REVISIONS = 10;
 
+export type MilestoneTag = 'v1_pgr_draft' | 'v2_consultant_review' | 'v3_hmis_ready' | string;
+
 export interface RecordRevisionParams {
   reportId: string;
   updateData: {
@@ -18,7 +20,7 @@ export interface RecordRevisionParams {
   };
   user: UserContext;
   status: string;
-  milestoneTag?: string;
+  milestoneTag?: MilestoneTag;
   force?: boolean;
   isAutoSave?: boolean;
 }
@@ -75,15 +77,19 @@ export async function recordReportRevision(params: RecordRevisionParams): Promis
   }
 
   const nextVersion = (latestRev?.version ?? 0) + 1;
-  const defaultNote =
+  const isConsultant = user.role === 'consultant' || /consultant/i.test(user.title || '');
+  const autoTag =
     nextVersion === 1
-      ? 'Initial Draft'
+      ? 'v1_pgr_draft'
       : status === 'final'
-      ? 'Signed Final'
+      ? 'v3_hmis_ready'
       : status === 'submitted'
-      ? 'Submitted PGR Draft'
+      ? 'v1_pgr_draft'
+      : isConsultant
+      ? 'v2_consultant_review'
       : 'Manual Save';
-  const noteText = milestoneTag || defaultNote;
+
+  const noteText = milestoneTag || autoTag;
 
   // 2. Insert new revision
   await db.insert(reportRevisions).values({

@@ -32,6 +32,17 @@ describe('Notification & Background Progress Service', () => {
     expect(notify.getSnapshot()[0].type).toBe('success');
   });
 
+  it('correctly maps string description into ToastOptions', () => {
+    notify.error('Failed saving report', 'Study accession 192611004877 does not exist');
+    const list = notify.getSnapshot();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      type: 'error',
+      message: 'Failed saving report',
+      description: 'Study accession 192611004877 does not exist',
+    });
+  });
+
   it('manages background progress lifecycle with live percent calculation', () => {
     const progId = notify.progress({
       id: 'hmis-batch-1',

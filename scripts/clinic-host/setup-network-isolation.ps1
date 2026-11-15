@@ -83,6 +83,51 @@ New-NetFirewallRule -DisplayName "Clinic_Orthanc_Block_Wifi" `
   -Profile Public, Private `
   -Description "Enforce Orthanc management exclusively via local loopback 127.0.0.1"
 
+# 5. Pre-Register Departmental Wi-Fi Profiles in Windows WLAN
+$knownNetsPath = Join-Path $PSScriptRoot "known-networks.json"
+if (-not (Test-Path $knownNetsPath)) {
+  $knownNetsPath = "C:\MedicalSandbox\config\known-networks.json"
+}
+if (Test-Path $knownNetsPath) {
+  try {
+    $nets = Get-Content $knownNetsPath -Raw | ConvertFrom-Json
+    $count = 0
+    foreach ($net in $nets) {
+      if ($net.ssid -and $net.password) {
+        $tmpXml = "$env:TEMP\wlan_prof_$([guid]::NewGuid().ToString('N')).xml"
+        $xmlContent = @"
+<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
+  <name>$($net.ssid)</name>
+  <SSIDConfig><SSID><name>$($net.ssid)</name></SSID></SSIDConfig>
+  <connectionType>ESS</connectionType>
+  <connectionMode>auto</connectionMode>
+  <MSM>
+    <security>
+      <authEncryption>
+        <authentication>WPA2PSK</authentication>
+        <encryption>AES</encryption>
+        <useOneX>false</useOneX>
+      </authEncryption>
+      <sharedKey>
+        <keyType>passPhrase</keyType>
+        <protected>false</protected>
+        <keyMaterial>$($net.password)</keyMaterial>
+      </sharedKey>
+    </security>
+  </MSM>
+</WLANProfile>
+"@
+        Set-Content -Path $tmpXml -Value $xmlContent -Encoding UTF8
+        netsh wlan add profile filename="$tmpXml" user=all 2>$null | Out-Null
+        Remove-Item -Path $tmpXml -Force -ErrorAction SilentlyContinue
+        $count++
+      }
+    }
+    Write-Host "[+] Pre-registered $count departmental Wi-Fi profiles for auto-connect in Windows WLAN." -ForegroundColor Green
+  } catch {}
+}
+
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host " AIR-GAP & INTERFACE CONFIGURATION COMPLETED SUCCESSFULLY" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green

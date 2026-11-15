@@ -68,6 +68,7 @@ export const POST = withAuth(
       {
         mrn: body.mrn || body.patientMrn,
         accession: body.accession || body.accessionNumber,
+        patientName: body.patientName || body.patient_name || '',
         moduleId: body.moduleId,
         scanType: body.scanType,
         modality: body.modality,

@@ -43,7 +43,7 @@ export interface ZenCompanionBodyProps {
   clinicalHistory?: string;
   isDragging?: boolean;
   isResizing?: boolean;
-  onSendToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSendToHmis?: (options?: { deepVerify?: boolean }) => void;
   sendingHmis?: boolean;
   onRevertHmis?: () => void;
   revertingHmis?: boolean;

@@ -29,6 +29,7 @@ const UpdateDetailsSchema = z.object({
   contrastUsed: z.boolean().optional(),
   contrastAgent: z.string().optional(),
   contrastVolumeMl: z.number().optional(),
+  mergeIfConflict: z.boolean().optional(),
 });
 
 export const GET = withAuth(
@@ -113,8 +114,20 @@ export const PATCH = withAuth(
     try {
       const decodedAccession = decodeURIComponent(accession);
       const result = await updatePatientAndStudyDetails(decodedAccession, parsed.data, user);
-      return NextResponse.json({ success: true, study: result.study });
+      return NextResponse.json({ success: true, study: result.study, merged: (result as any).merged });
     } catch (err: any) {
+      if (err.isConflict) {
+        return NextResponse.json(
+          {
+            success: false,
+            isConflict: true,
+            conflictCode: err.conflictCode,
+            error: err.message,
+            conflictStudy: err.conflictStudy,
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ success: false, error: err.message || 'Failed updating patient details' }, { status: 500 });
     }
   },

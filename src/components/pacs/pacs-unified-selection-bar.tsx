@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CloudUpload, Download, X, CheckSquare } from 'lucide-react';
+import { CloudUpload, Download, X, CheckSquare, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface PacsUnifiedSelectionBarProps {
@@ -9,9 +9,11 @@ interface PacsUnifiedSelectionBarProps {
   totalFilteredCount: number;
   onClearSelection: () => void;
   onSelectAllFiltered: () => void;
+  onBulkClaim?: () => void;
   onBulkS3Upload?: () => void;
   onBulkPacsPull?: () => void;
   onBulkRadiAntDownload?: () => void;
+  isClaiming?: boolean;
   isUploading?: boolean;
   isPulling?: boolean;
   isDownloading?: boolean;
@@ -22,9 +24,11 @@ export function PacsUnifiedSelectionBar({
   totalFilteredCount,
   onClearSelection,
   onSelectAllFiltered,
+  onBulkClaim,
   onBulkS3Upload,
   onBulkPacsPull,
   onBulkRadiAntDownload,
+  isClaiming = false,
   isUploading = false,
   isPulling = false,
   isDownloading = false,
@@ -52,6 +56,21 @@ export function PacsUnifiedSelectionBar({
             <CheckSquare className="w-3.5 h-3.5" />
             <span>Select all {totalFilteredCount}</span>
           </button>
+        )}
+
+        {/* Bulk Action: Claim to My Cases */}
+        {onBulkClaim && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onBulkClaim}
+            disabled={isClaiming || isUploading || isPulling || isDownloading}
+            className="gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
+            title="Import and claim selected studies into My Cases"
+          >
+            <UserCheck className={`w-3.5 h-3.5 ${isClaiming ? 'animate-bounce' : ''}`} />
+            <span>{isClaiming ? 'Claiming Cases...' : `Claim ${selectedCount} to My Cases`}</span>
+          </Button>
         )}
 
         {/* Bulk Pull from PACS into MedicalSandbox */}

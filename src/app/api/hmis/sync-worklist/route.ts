@@ -31,6 +31,12 @@ export const POST = withAuth(
       } : undefined;
 
       const summary = await syncHmisAndPacsWorklist(filters, credentials);
+      if (summary.error) {
+        return NextResponse.json(
+          { success: false, error: summary.error, summary },
+          { status: 502 }
+        );
+      }
       return NextResponse.json({
         success: true,
         summary,

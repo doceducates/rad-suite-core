@@ -8,20 +8,20 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 export function DashboardQuickLaunchpad() {
   const tools = [
     {
-      title: 'Voice Studio',
-      desc: 'Real-time AI smart dictation',
+      title: 'Voice Lab',
+      desc: 'CUDA VoiceStudio STT, Vault & Medical Vocabulary',
       href: '/studio',
       icon: Mic,
       color: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
-      badge: 'STT Lab',
+      badge: 'Voice Lab',
     },
     {
-      title: 'Rapid Scribe',
-      desc: 'High-throughput batch reporting',
-      href: '/batch',
-      icon: Layers,
+      title: 'Anatomy Atlas',
+      desc: 'Interactive 3D cross-sectional atlas',
+      href: '/atlas',
+      icon: BookOpen,
       color: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
-      badge: 'Batch',
+      badge: 'Atlas',
     },
     {
       title: 'Intake & OCR',

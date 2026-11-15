@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { Eye, MonitorPlay, Trash2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WorklistQuickHmisButton } from './worklist-quick-hmis-button';
+import { WorklistSyncDemographicsButton } from './worklist-sync-demographics-button';
 import type { PacsStudyResult } from '@/types/pacs';
 
 interface WorklistRowActionsProps {
   study: PacsStudyResult;
+  isMyCases?: boolean;
   onRefresh?: () => void;
   currentUserId?: string;
   currentUserName?: string;
@@ -20,6 +22,7 @@ interface WorklistRowActionsProps {
 
 export function WorklistRowActions({
   study,
+  isMyCases = false,
   onRefresh,
   currentUserId,
   currentUserName,
@@ -35,6 +38,13 @@ export function WorklistRowActions({
 
   return (
     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {(isTakenUpByMe || isMyCases) && (
+        <WorklistSyncDemographicsButton
+          study={study}
+          onRefresh={onRefresh}
+        />
+      )}
+
       {isTakenUpByMe && (
         <WorklistQuickHmisButton
           study={study}

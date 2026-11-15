@@ -84,6 +84,8 @@ export function WorklistRowItem({
       {/* 2. Patient & Identifiers (Consolidated) */}
       <WorklistPatientCell
         study={study}
+        isMyCases={isMyCases}
+        onRefresh={onRefresh}
         onEditPatient={onEditPatient}
         onOpenMergeModal={onOpenMergeModal}
         onFilterPatientMrn={onFilterPatientMrn}
@@ -140,6 +142,7 @@ export function WorklistRowItem({
       <td className="py-3 px-4 text-right w-[150px]">
         <WorklistRowActions
           study={study}
+          isMyCases={isMyCases}
           onRefresh={onRefresh}
           currentUserId={currentUserId}
           currentUserName={currentUserName}

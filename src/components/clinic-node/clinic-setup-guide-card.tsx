@@ -37,6 +37,7 @@ export function ClinicSetupGuideCard({
   const orthancPass = diag?.orthancHttp.status === 'pass' || telemetry.orthancStatus === 'running';
 
   const allPassed = isOnline && pacsConnected && s3Connected && orthancPass;
+  const isDeployed = Boolean(telemetry.lastHeartbeat || telemetry.scriptVersion || (telemetry.localStudies && telemetry.localStudies.length > 0));
 
   return (
     <Card className="border-border/70 bg-card shadow-sm overflow-hidden">
@@ -55,6 +56,10 @@ export function ClinicSetupGuideCard({
               ) : isOnline ? (
                 <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono">
                   ACTION NEEDED
+                </Badge>
+              ) : isDeployed ? (
+                <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono">
+                  STANDBY / OFFLINE (PC OFF)
                 </Badge>
               ) : (
                 <Badge variant="outline" className="text-muted-foreground text-[10px] font-mono">

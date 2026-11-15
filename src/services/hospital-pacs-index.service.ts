@@ -201,11 +201,6 @@ export async function queryIndexedHospitalPacs(
   ]);
 
   const total = Number(countRes[0]?.count) || 0;
-  const q = (filters.search || '').trim();
-  const datePreset = filters.datePreset || '48h';
-  if (total === 0 && q && datePreset === '48h') {
-    return queryIndexedHospitalPacs({ ...filters, datePreset: 'all' });
-  }
 
   const { enrichHospitalPacsStudies } = await import('./pacs-study-enrichment.service');
   const enriched = await enrichHospitalPacsStudies(rows);

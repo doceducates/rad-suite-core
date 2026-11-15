@@ -3,7 +3,12 @@
  * Multi-Platform Isolation: Handles Desktop (Tauri/Electron), Mobile (Capacitor/PWA), and Web.
  */
 
-import { htmlToClinicalText, formatFullClinicalReport, FullClinicalReportParams } from './clinical-format';
+import {
+  htmlToClinicalText,
+  stripClinicalCommentMarks,
+  formatFullClinicalReport,
+  FullClinicalReportParams,
+} from './clinical-format';
 
 export interface PatientDemographicsSummary {
   patientName?: string;
@@ -72,12 +77,13 @@ export async function copyToClipboard(text: string): Promise<boolean> {
  */
 export async function copyRichHtmlToClipboard(html: string, fallbackPlainText?: string): Promise<boolean> {
   if (!html || typeof html !== 'string') return false;
-  const plainText = fallbackPlainText || htmlToClinicalText(html);
+  const cleanHtml = stripClinicalCommentMarks(html);
+  const plainText = fallbackPlainText || htmlToClinicalText(cleanHtml);
 
   const nav = typeof navigator !== 'undefined' ? navigator : (typeof window !== 'undefined' ? window.navigator : undefined);
   if (nav?.clipboard && typeof ClipboardItem !== 'undefined') {
     try {
-      const htmlBlob = new Blob([html], { type: 'text/html' });
+      const htmlBlob = new Blob([cleanHtml], { type: 'text/html' });
       const textBlob = new Blob([plainText], { type: 'text/plain' });
       const item = new ClipboardItem({
         'text/html': htmlBlob,

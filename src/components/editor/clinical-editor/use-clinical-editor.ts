@@ -7,16 +7,18 @@ import Highlight from '@tiptap/extension-highlight';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import Placeholder from '@tiptap/extension-placeholder';
-import { Extension } from '@tiptap/core';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ClinicalEditorProps, ActiveSuggestion, SlashMenuState } from './clinical-editor-types';
 import { ClinicalCalloutExtension } from './clinical-callout-extension';
 import { InlineDiffExtension } from './inline-diff-extension';
+import { ClinicalCommentExtension } from './clinical-comment-mark';
+import { ClinicalSearchReplace } from './clinical-search-replace';
+import { ClinicalKeyboardNav } from './clinical-keyboard-nav';
 
 export function useClinicalEditor({
   content,
   onChange,
-  placeholder = 'Type diagnostic findings, keywords (e.g. gb: 4mm stone), or / for templates...',
+  placeholder,
   minHeight = '140px',
   modality = 'CT',
   patientContext,
@@ -24,6 +26,7 @@ export function useClinicalEditor({
   readOnly = false,
 }: ClinicalEditorProps) {
   const [activeSuggestion, setActiveSuggestion] = useState<ActiveSuggestion | null>(null);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [slashState, setSlashState] = useState<SlashMenuState>({
     isOpen: false,
     query: '',
@@ -109,11 +112,12 @@ export function useClinicalEditor({
   }, [readOnly]);
 
   const openSlashMenuManual = useCallback(() => {
-    if (!editor) return;
-    const { from } = editor.state.selection;
+    if (!editorRef.current) return;
+    const ed = editorRef.current;
+    const { from } = ed.state.selection;
     let coords: { top: number; left: number } | null = null;
     try {
-      const posCoords = editor.view.coordsAtPos(from);
+      const posCoords = ed.view.coordsAtPos(from);
       if (posCoords) {
         coords = {
           top: posCoords.bottom + 6,
@@ -181,64 +185,11 @@ export function useClinicalEditor({
     }
   }, [readOnly, modality, patientContext, activeSection]);
 
-  // Custom keymap extension for Tab, Escape, and Slash navigation handling
-  const KeyboardNavigationExtension = Extension.create({
-    name: 'clinicalKeyboardNav',
-    addKeyboardShortcuts() {
-      return {
-        ArrowDown: () => {
-          if (slashStateRef.current.isOpen) {
-            window.dispatchEvent(new CustomEvent('clinical-slash-nav', { detail: 'down' }));
-            return true;
-          }
-          return false;
-        },
-        ArrowUp: () => {
-          if (slashStateRef.current.isOpen) {
-            window.dispatchEvent(new CustomEvent('clinical-slash-nav', { detail: 'up' }));
-            return true;
-          }
-          return false;
-        },
-        Enter: () => {
-          if (slashStateRef.current.isOpen) {
-            window.dispatchEvent(new CustomEvent('clinical-slash-nav', { detail: 'enter' }));
-            return true;
-          }
-          return false;
-        },
-        Tab: () => {
-          if (slashStateRef.current.isOpen) {
-            window.dispatchEvent(new CustomEvent('clinical-slash-nav', { detail: 'enter' }));
-            return true;
-          }
-          if (activeSuggestionRef.current) {
-            acceptSuggestion();
-            return true;
-          }
-          return false;
-        },
-        Escape: () => {
-          if (slashStateRef.current.isOpen) {
-            closeSlashMenu();
-            return true;
-          }
-          if (activeSuggestionRef.current) {
-            dismissSuggestion();
-            return true;
-          }
-          return false;
-        },
-        'Mod-Space': () => {
-          if (editorRef.current) {
-            requestAiCompletion(editorRef.current);
-            return true;
-          }
-          return false;
-        },
-      };
-    },
-  });
+  const defaultPlaceholder = ({ node }: any) => {
+    if (node.type.name === 'heading') return 'Heading...';
+    if (placeholder) return placeholder;
+    return "Press 'space' for AI, '/' for templates & commands...";
+  };
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -251,20 +202,36 @@ export function useClinicalEditor({
       Highlight.configure({ multicolor: true }),
       Subscript,
       Superscript,
-      Placeholder.configure({ placeholder }),
+      Placeholder.configure({
+        placeholder: defaultPlaceholder,
+        emptyEditorClass: 'is-editor-empty',
+        emptyNodeClass: 'is-empty',
+      }),
       ClinicalCalloutExtension,
+      ClinicalCommentExtension.configure({
+        onCommentActivated: (id) => setActiveCommentId(id),
+      }),
+      ClinicalSearchReplace,
       InlineDiffExtension.configure({
         onAccept: () => acceptSuggestion(),
         onDismiss: () => dismissSuggestion(),
       }),
-      KeyboardNavigationExtension,
+      ClinicalKeyboardNav.configure({
+        isSlashOpen: () => slashStateRef.current.isOpen,
+        hasActiveSuggestion: () => !!activeSuggestionRef.current,
+        onAcceptSuggestion: () => acceptSuggestion(),
+        onDismissSuggestion: () => dismissSuggestion(),
+        onCloseSlash: () => closeSlashMenu(),
+        onRequestAiCompletion: () => editorRef.current && requestAiCompletion(editorRef.current),
+        readOnly,
+      }),
     ],
     content: content || '',
     editorProps: {
       clipboardTextSerializer: (slice) => slice.content.textBetween(0, slice.content.size, '\n\n'),
       attributes: {
         class:
-          'focus:outline-none p-3 pl-12 text-xs leading-relaxed text-foreground prose prose-sm dark:prose-invert max-w-none select-text',
+          'focus:outline-none p-3 pl-12 pr-14 text-xs leading-relaxed text-foreground prose prose-sm dark:prose-invert max-w-none select-text',
         style: `min-height: ${minHeight};`,
       },
     },
@@ -323,6 +290,8 @@ export function useClinicalEditor({
   return {
     editor,
     activeSuggestion,
+    activeCommentId,
+    setActiveCommentId,
     slashState,
     isAiLoading,
     isFocused,

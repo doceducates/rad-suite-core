@@ -39,7 +39,7 @@ export const POST = withAuth(
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(65000),
       });
 
       const data = await res.json();

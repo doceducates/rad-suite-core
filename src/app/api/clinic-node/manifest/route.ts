@@ -19,7 +19,7 @@ function isTokenAuthorized(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   try {
     if (!isTokenAuthorized(req)) {
-      const cookie = req.cookies.get('rad_session')?.value;
+      const cookie = req.cookies.get('rad_suite_session')?.value || req.cookies.get('rad_session')?.value;
       if (!cookie && process.env.NODE_ENV === 'production') {
         return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
       }

@@ -1,8 +1,8 @@
 // Layer 2: Hybrid AI Surgical Delta Patcher Service
-import { GoogleGenAI } from '@google/genai';
 import { SignoutTemplate, ConsultantPatchResult } from '@/types/signout';
 import { getSignoutTemplate, isSectionPositive } from './templates/signout-templates.data';
 import { runDeterministicSurgicalPatch } from './consultant-delta-rules.service';
+import { callAICompletion, extractJsonFromModelResponse } from './ai-router.service';
 
 export interface RunPatchParams {
   modalityOrTitle: string;
@@ -11,12 +11,6 @@ export interface RunPatchParams {
   deltaNote: string;
   focusedSectionId?: string | null;
   templateFormat?: 'standardized' | 'hmis';
-}
-
-function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey });
 }
 
 export async function runConsultantSurgicalPatch(
@@ -49,42 +43,41 @@ export async function runConsultantSurgicalPatch(
     };
   }
 
-  // 2. AI Completion via GoogleGenAI if available
-  const aiClient = getAiClient();
-  if (aiClient) {
-    try {
-      const systemInstruction = `You are a Senior Consultant Radiology Reporting Agent integrated into Rad Suite.
+  // 2. AI Completion via Universal AI Router (OpenRouter / Local / Cloud)
+  try {
+    const systemPrompt = `You are a Senior Consultant Radiology Reporting Agent integrated into Rad Suite.
 Modify ONLY the anatomical sections mentioned in the Consultant Shorthand Delta Note.
 If the consultant clears a finding (e.g. "normal", "clear", "no abscess"), replace with the exact normal baseline text.
 If the consultant adds/modifies pathology, write formal radiological prose and remove contradicted normal statements.
 Re-generate impressionBullets array summarizing all abnormal sections in order of clinical severity.
-Return JSON with updatedSections (array of {id, text}), patchedImpression (array of string), and changesSummary (array of string).`;
+Return strict JSON with updatedSections (array of {id, text}), patchedImpression (array of string), and changesSummary (array of string).`;
 
-      const sectionsContext = template.sections.map((s) => ({
-        id: s.id,
-        heading: s.heading,
-        currentText: sectionTexts[s.id] || (templateFormat === 'hmis' ? s.normalHmis : s.normalStandardized),
-        normalBaseline: templateFormat === 'hmis' ? s.normalHmis : s.normalStandardized,
-      }));
+    const sectionsContext = template.sections.map((s) => ({
+      id: s.id,
+      heading: s.heading,
+      currentText: sectionTexts[s.id] || (templateFormat === 'hmis' ? s.normalHmis : s.normalStandardized),
+      normalBaseline: templateFormat === 'hmis' ? s.normalHmis : s.normalStandardized,
+    }));
 
-      const userPrompt = `MODALITY: ${template.title}
+    const userPrompt = `MODALITY: ${template.title}
 FOCUSED SECTION: ${focusedSectionId || 'Auto-detect'}
 CONSULTANT DELTA NOTE: "${deltaNote}"
 SECTIONS:
 ${JSON.stringify(sectionsContext, null, 2)}`;
 
-      const response = await aiClient.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: userPrompt,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-        },
-      });
+    const rawText = await callAICompletion(
+      {
+        systemPrompt,
+        userPrompt,
+        jsonMode: true,
+        temperature: 0.1,
+      },
+      'copilot'
+    );
 
-      const rawText = response.text;
-      if (rawText) {
-        const parsed = JSON.parse(rawText);
+    if (rawText) {
+      const parsed = extractJsonFromModelResponse<any>(rawText);
+      if (parsed) {
         const nextSections = { ...sectionTexts };
         if (Array.isArray(parsed.updatedSections)) {
           parsed.updatedSections.forEach((u: any) => {
@@ -97,9 +90,9 @@ ${JSON.stringify(sectionsContext, null, 2)}`;
           changesSummary: Array.isArray(parsed.changesSummary) ? parsed.changesSummary : ['Applied consultant adjustments.'],
         };
       }
-    } catch (aiErr) {
-      console.warn('[AI_PATCH_WARN] Fallback to heuristic patcher:', aiErr);
     }
+  } catch (aiErr) {
+    console.warn('[AI_PATCH_WARN] Fallback to heuristic patcher:', aiErr);
   }
 
   // 3. Resilient Heuristic Fallback

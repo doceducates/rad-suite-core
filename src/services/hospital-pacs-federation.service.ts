@@ -21,6 +21,7 @@ function resolveDicomDateFilter(preset?: string, from?: string, to?: string): st
 
   if (preset === 'today') return format(now);
   if (preset === 'yesterday') return format(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+  if (preset === '48h') return getLast48HoursDicomRange().startDicomDate;
   if (from) return normalizeDicomDate(from);
   return '';
 }
@@ -189,9 +190,7 @@ export async function federateHospitalPacsQuery(
       const isNumeric = q && /^\d+$/.test(q);
       const isAcc = filters.searchField === 'accession' || (filters.searchField === 'all' && isNumeric && q.length >= 10);
       const isMrn = filters.searchField === 'mrn' || (filters.searchField === 'all' && !isAcc && (isNumeric || q.startsWith('*')));
-      const targetDate = q && (!filters.datePreset || filters.datePreset === '48h')
-        ? (filters.customFrom ? resolveDicomDateFilter('custom', filters.customFrom, filters.customTo) : '')
-        : resolveDicomDateFilter(filters.datePreset, filters.customFrom, filters.customTo);
+      const targetDate = resolveDicomDateFilter(filters.datePreset, filters.customFrom, filters.customTo);
       const searchPayload = {
         date: targetDate,
         modality: filters.modality && filters.modality !== 'all' ? filters.modality : 'MR',
@@ -223,7 +222,7 @@ export async function federateHospitalPacsQuery(
       else if (filters.datePreset === 'yesterday') dimseFilter.dateRange = 'yesterday';
       else if (filters.datePreset === '7d') dimseFilter.dateRange = 'week';
       else if (filters.datePreset === '30d') dimseFilter.dateRange = 'month';
-      else if (filters.datePreset === '48h' && !filters.search) {
+      else if (filters.datePreset === '48h') {
         const range = getLast48HoursDicomRange();
         dimseFilter.dateFrom = range.startDicomDate;
         dimseFilter.dateTo = range.endDicomDate;

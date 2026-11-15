@@ -47,7 +47,7 @@ export interface ZenCompanionPanelProps {
   impression: string;
   clinicalHistory?: string;
   onInsertImpression: (text: string) => void;
-  onSendToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSendToHmis?: (options?: { deepVerify?: boolean }) => void;
   sendingHmis?: boolean;
   onRevertHmis?: () => void;
   revertingHmis?: boolean;

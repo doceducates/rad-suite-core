@@ -16,34 +16,44 @@ export interface ModelManifestItem {
   sizeBytes: number;
 }
 
+export function resolveModelUrl(name: string): string {
+  // If running inside full-stack Next.js environment with secure API:
+  const isNextApp = typeof window !== 'undefined' && !window.location.port.includes('5847');
+  if (isNextApp) {
+    return `/api/anatomy/model/${name}`;
+  }
+  return `/models/${name}.glb`;
+}
+
 export const SYSTEM_GLB_MAP: Record<AnatomicalSystemId, string> = {
-  skeletal: '/models/skeletal.glb',
-  muscular: '/models/muscular.glb',
-  circulatory: '/models/circulatory.glb',
-  nervous: '/models/nervous.glb',
-  respiratory: '/models/respiratory.glb',
-  digestive: '/models/digestive.glb',
-  urinary: '/models/urinary.glb',
-  reproductive: '/models/reproductive.glb',
-  endocrine: '/models/endocrine.glb',
-  lymphatic: '/models/lymphatic.glb',
-  integumentary: '/models/integumentary.glb',
+  skeletal: resolveModelUrl('skeletal'),
+  muscular: resolveModelUrl('muscular'),
+  circulatory: resolveModelUrl('circulatory'),
+  nervous: resolveModelUrl('nervous'),
+  respiratory: resolveModelUrl('respiratory'),
+  digestive: resolveModelUrl('digestive'),
+  urinary: resolveModelUrl('urinary'),
+  reproductive: resolveModelUrl('reproductive'),
+  endocrine: resolveModelUrl('endocrine'),
+  lymphatic: resolveModelUrl('lymphatic'),
+  integumentary: resolveModelUrl('integumentary'),
 };
 
 const GLB_CATEGORY_MAP: Record<string, { file: string; system: AnatomicalSystemId }> = {
-  skull_head: { file: '/models/skull.glb', system: 'skeletal' },
-  skeletal: { file: '/models/skeletal.glb', system: 'skeletal' },
-  muscles: { file: '/models/muscular.glb', system: 'muscular' },
-  circulatory: { file: '/models/circulatory.glb', system: 'circulatory' },
-  nervous: { file: '/models/nervous.glb', system: 'nervous' },
-  respiratory: { file: '/models/respiratory.glb', system: 'respiratory' },
-  digestive: { file: '/models/digestive.glb', system: 'digestive' },
-  urinary: { file: '/models/urinary.glb', system: 'urinary' },
-  reproductive: { file: '/models/reproductive.glb', system: 'reproductive' },
-  endocrine: { file: '/models/endocrine.glb', system: 'endocrine' },
-  lymphatic: { file: '/models/lymphatic.glb', system: 'lymphatic' },
-  integumentary: { file: '/models/integumentary.glb', system: 'integumentary' },
-  all: { file: '/models/skeletal.glb', system: 'skeletal' },
+  skull_head: { file: resolveModelUrl('skull'), system: 'skeletal' },
+  skeletal: { file: resolveModelUrl('skeletal'), system: 'skeletal' },
+  muscles: { file: resolveModelUrl('muscular'), system: 'muscular' },
+  circulatory: { file: resolveModelUrl('circulatory'), system: 'circulatory' },
+  nervous: { file: resolveModelUrl('nervous'), system: 'nervous' },
+  respiratory: { file: resolveModelUrl('respiratory'), system: 'respiratory' },
+  digestive: { file: resolveModelUrl('digestive'), system: 'digestive' },
+  urinary: { file: resolveModelUrl('urinary'), system: 'urinary' },
+  reproductive: { file: resolveModelUrl('reproductive'), system: 'reproductive' },
+  endocrine: { file: resolveModelUrl('endocrine'), system: 'endocrine' },
+  lymphatic: { file: resolveModelUrl('lymphatic'), system: 'lymphatic' },
+  integumentary: { file: resolveModelUrl('integumentary'), system: 'integumentary' },
+  visceral: { file: resolveModelUrl('visceral'), system: 'respiratory' },
+  all: { file: resolveModelUrl('skeletal'), system: 'skeletal' },
 };
 
 export class AnatomyModelLoader {
@@ -140,7 +150,19 @@ export class AnatomyModelLoader {
             onProgress?.(xhr.loaded, xhr.total);
           }
         },
-        reject
+        (err) => {
+          // If secure route failed and url was /api/anatomy/model/X, try fallback to /models/X.glb
+          if (url.startsWith('/api/anatomy/model/')) {
+            const modelName = url.replace('/api/anatomy/model/', '');
+            const fallbackUrl = `/models/${modelName}.glb`;
+            console.warn(`[AnatomyModelLoader] Retrying with static fallback ${fallbackUrl}`);
+            this.loadGLBModel(fallbackUrl, system, nodeManager, clippingManager, onProgress)
+              .then(resolve)
+              .catch(reject);
+            return;
+          }
+          reject(err);
+        }
       );
     });
   }

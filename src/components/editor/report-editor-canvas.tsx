@@ -105,6 +105,7 @@ export function ReportEditorCanvas({
             modality={modality}
             activeSection="findings"
             viewMode="split"
+            studyId={studyId}
             patientContext={patientContext}
           />
         </div>
@@ -153,6 +154,7 @@ export function ReportEditorCanvas({
             modality={modality}
             activeSection="impression"
             viewMode="split"
+            studyId={studyId}
             patientContext={patientContext}
           />
         </div>

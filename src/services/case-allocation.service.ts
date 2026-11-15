@@ -65,30 +65,19 @@ export async function claimCase(
 
   const match = await getStudyWithAssignee(cleanAcc);
 
-  // If study is not in DB yet, auto-import from local archive/unified registry if present
+  // If study is not in DB yet, auto-import from local archive/unified registry or Hospital PACS
   let targetStudyId = match?.study?.id;
   if (!match) {
-    const { getUnifiedCase } = await import('./unified-case.service');
-    const uCase = getUnifiedCase(cleanAcc);
-    if (uCase) {
-      const { importStudyToWorklist } = await import('./pacs.service');
-      const imp = await importStudyToWorklist(uCase as any, user.id, user.name);
-      await tagCaseForUserStorage(imp.accessionNumber, user.id);
-      return {
-        success: true,
-        accessionNumber: imp.accessionNumber,
-        studyId: imp.studyId,
-        assignedRadiologistId: user.id,
-        assignedRadiologistName: user.name,
-        claimedAt: new Date().toISOString(),
-        message: 'Case imported and claimed successfully',
-      };
+    const { resolveAndClaimExternalStudy } = await import('./case-import-resolver.service');
+    const externalResult = await resolveAndClaimExternalStudy(cleanAcc, user);
+    if (externalResult) {
+      return externalResult;
     }
 
     return {
       success: false,
       accessionNumber: cleanAcc,
-      message: 'Study not found in database registry or local archive',
+      message: 'Study not found in database registry, local archive, or Hospital PACS index',
     };
   }
 

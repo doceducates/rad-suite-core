@@ -7,6 +7,7 @@ import { queryS3Studies } from './s3-case.service';
 import { getClinicNodeStatus } from './clinic-node.service';
 import { deduplicatePacsStudies } from './pacs-deduplication.service';
 import { matchesModality } from '@/lib/modality-inference';
+import { matchesDate } from './unified-case-filters';
 import { rbacService } from './rbac.service';
 import { getUserById, getCurrentUser } from './auth.service';
 
@@ -150,6 +151,7 @@ export async function aggregateMultiSourceStudies(filter: PacsQueryFilter = {}):
       const filtered = nodeStudies.filter((st) => {
         if (mod && !matchesModality(st.modality, mod)) return false;
         if (acc && !st.accessionNumber.toUpperCase().includes(acc)) return false;
+        if (!matchesDate(st.studyDate, filter)) return false;
         if (q) {
           return (
             st.accessionNumber.toLowerCase().includes(q) ||

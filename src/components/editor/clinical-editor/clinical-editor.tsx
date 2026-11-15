@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { EditorContent } from '@tiptap/react';
 import { ClinicalEditorProps } from './clinical-editor-types';
 import { useClinicalEditor } from './use-clinical-editor';
+import { useClinicalContextMenu } from './use-clinical-context-menu';
 import { ClinicalToolbarDesktop } from './clinical-toolbar-desktop';
 import { ClinicalToolbarMobile } from './clinical-toolbar-mobile';
 import { ClinicalFloatingBar } from './clinical-floating-bar';
-import { ClinicalSlashMenu } from './clinical-slash-menu';
 import { getClinicalSlashItems } from './clinical-slash-items';
 import { ClinicalBlockHandle } from './clinical-block-handle';
+import { ClinicalEditorOverlays } from './clinical-editor-overlays';
+import { ClinicalCommentItem, computeSmartCommentCoords } from './clinical-comment-types';
+import { getTopLevelBlock } from './clinical-block-helpers';
 
 export function ClinicalEditor(props: ClinicalEditorProps) {
   const {
@@ -19,11 +22,15 @@ export function ClinicalEditor(props: ClinicalEditorProps) {
     frameless = false,
     modality = 'CT',
     onAiAction,
+    studyId,
+    activeSection = 'findings',
   } = props;
 
   const {
     editor,
     activeSuggestion,
+    activeCommentId,
+    setActiveCommentId,
     slashState,
     isAiLoading,
     isFocused,
@@ -35,8 +42,107 @@ export function ClinicalEditor(props: ClinicalEditorProps) {
   } = useClinicalEditor(props);
 
   const [isContainerFocused, setIsContainerFocused] = React.useState(false);
+  const [isSearchOpen, setIsSearchOpen] = React.useState(false);
+  const [commentCoords, setCommentCoords] = React.useState<{ top: number; left: number } | null>(null);
+  const [activeQuotedText, setActiveQuotedText] = React.useState('');
+  
+  const storageKey = `radsuite_comments_${studyId || props.patientContext?.templateId || 'case'}_${activeSection}`;
+  const [commentsMap, setCommentsMap] = React.useState<Record<string, ClinicalCommentItem>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const stored = localStorage.getItem(storageKey);
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const updateCommentsMap: React.Dispatch<React.SetStateAction<Record<string, ClinicalCommentItem>>> = React.useCallback(
+    (action) => {
+      setCommentsMap((prev) => {
+        const next = typeof action === 'function' ? action(prev) : action;
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(next));
+          } catch {}
+        }
+        return next;
+      });
+    },
+    [storageKey]
+  );
+
   const showToolbar = !readOnly && (isFocused || isContainerFocused);
   const editorContainerRef = useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!activeCommentId || !editor) {
+      setCommentCoords(null);
+      return;
+    }
+    try {
+      const domEl = editor.view.dom.querySelector(`span[data-comment-id="${activeCommentId}"]`);
+      if (domEl) {
+        const rect = domEl.getBoundingClientRect();
+        setCommentCoords(computeSmartCommentCoords(editorContainerRef.current, rect.top));
+        setActiveQuotedText(domEl.textContent || '');
+      } else {
+        const { from } = editor.state.selection;
+        const coords = editor.view.coordsAtPos(from);
+        setCommentCoords(computeSmartCommentCoords(editorContainerRef.current, coords ? coords.top : null));
+      }
+    } catch {
+      setCommentCoords(null);
+    }
+  }, [activeCommentId, editor]);
+
+  const handleAddComment = (selectedText: string) => {
+    if (!editor) return;
+    const commentId = `cmt_${Date.now()}`;
+    editor.commands.setComment(commentId);
+    setActiveQuotedText(selectedText);
+    setActiveCommentId(commentId);
+    try {
+      const { from } = editor.state.selection;
+      const coords = editor.view.coordsAtPos(from);
+      setCommentCoords(computeSmartCommentCoords(editorContainerRef.current, coords ? coords.top : null));
+    } catch {}
+  };
+
+  const handleAddCommentForBlock = (pos: number, text: string) => {
+    if (!editor) return;
+    const commentId = `cmt_${Date.now()}`;
+    const block = getTopLevelBlock(editor, pos);
+    if (block) {
+      editor.chain().focus().setTextSelection({ from: block.start, to: block.end }).setComment(commentId).run();
+    } else {
+      editor.commands.setComment(commentId);
+    }
+    setActiveQuotedText(text.slice(0, 80));
+    setActiveCommentId(commentId);
+    try {
+      const coords = editor.view.coordsAtPos(pos);
+      setCommentCoords(computeSmartCommentCoords(editorContainerRef.current, coords ? coords.top : null));
+    } catch {}
+  };
+
+  useEffect(() => {
+    const handleTriggerCommentEvent = () => {
+      if (!editor || readOnly) return;
+      const { from, to } = editor.state.selection;
+      if (from !== to) {
+        const text = editor.state.doc.textBetween(from, to, ' ');
+        handleAddComment(text.trim());
+      } else {
+        const block = getTopLevelBlock(editor, from);
+        const text = block?.node?.textContent || '';
+        handleAddCommentForBlock(from, text);
+      }
+    };
+
+    window.addEventListener('clinical-trigger-comment', handleTriggerCommentEvent);
+    return () => window.removeEventListener('clinical-trigger-comment', handleTriggerCommentEvent);
+  }, [editor, readOnly]);
 
   const handleCustomAiPrompt = async (prompt: string, selectedText: string) => {
     if (!editor) return;
@@ -62,6 +168,15 @@ export function ClinicalEditor(props: ClinicalEditorProps) {
       setIsAiLoading(false);
     }
   };
+
+  const {
+    contextMenu,
+    emptySpaceAi,
+    handleContextMenu,
+    closeContextMenu,
+    closeEmptySpaceAi,
+    handleEmptySpaceSubmit,
+  } = useClinicalContextMenu(editor, readOnly, handleCustomAiPrompt);
 
   const handleAiAction = async (action: string) => {
     if (!editor) return;
@@ -132,60 +247,53 @@ export function ClinicalEditor(props: ClinicalEditorProps) {
   }
 
   const editorContentNode = (
-    <div ref={editorContainerRef} className="relative flex-1 flex flex-col min-h-0 overflow-y-auto">
+    <div
+      ref={editorContainerRef}
+      onContextMenu={handleContextMenu}
+      className="relative flex-1 flex flex-col min-h-0 overflow-y-auto"
+    >
       <ClinicalBlockHandle
         editor={editor}
         containerRef={editorContainerRef}
         onTriggerAiForBlock={(text) => handleCustomAiPrompt('Polish and refine this clinical block', text)}
+        onOpenSlashMenu={openSlashMenuManual}
+        onAddCommentForBlock={handleAddComment}
         readOnly={readOnly}
       />
       <EditorContent editor={editor} />
       <ClinicalFloatingBar
         editor={editor}
         onCustomAiPrompt={handleCustomAiPrompt}
+        onAddComment={handleAddComment}
+        onOpenSearch={() => setIsSearchOpen((prev) => !prev)}
       />
-      {slashState.isOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-transparent"
-            onClick={closeSlashMenu}
-          />
-          <div
-            className="fixed z-50 animate-in fade-in zoom-in-95 duration-75"
-            style={
-              slashState.coords
-                ? {
-                    top: `${Math.min(
-                      slashState.coords.top,
-                      (typeof window !== 'undefined' ? window.innerHeight : 800) - 340
-                    )}px`,
-                    left: `${slashState.coords.left}px`,
-                  }
-                : {
-                    top: '25%',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                  }
-            }
-          >
-            <ClinicalSlashMenu
-              items={filteredSlashItems}
-              command={(item) => {
-                if (editor && slashState.pos.from <= slashState.pos.to) {
-                  editor
-                    .chain()
-                    .focus()
-                    .deleteRange({ from: slashState.pos.from, to: slashState.pos.to })
-                    .run();
-                }
-                item.action(editor);
-                closeSlashMenu();
-              }}
-              onClose={closeSlashMenu}
-            />
-          </div>
-        </>
-      )}
+      <ClinicalEditorOverlays
+        editor={editor}
+        containerRef={editorContainerRef}
+        modality={modality}
+        isSearchOpen={isSearchOpen}
+        onCloseSearch={() => setIsSearchOpen(false)}
+        contextMenu={contextMenu}
+        onCloseContextMenu={closeContextMenu}
+        onAddComment={handleAddComment}
+        onAddCommentForBlock={handleAddCommentForBlock}
+        onCustomAiPrompt={handleCustomAiPrompt}
+        emptySpaceAi={emptySpaceAi}
+        onCloseEmptySpaceAi={closeEmptySpaceAi}
+        onEmptySpaceSubmit={handleEmptySpaceSubmit}
+        activeCommentId={activeCommentId}
+        commentCoords={commentCoords}
+        activeQuotedText={activeQuotedText}
+        commentsMap={commentsMap}
+        setCommentsMap={updateCommentsMap}
+        setActiveCommentId={setActiveCommentId}
+        setCommentCoords={setCommentCoords}
+        setActiveQuotedText={setActiveQuotedText}
+        slashState={slashState}
+        closeSlashMenu={closeSlashMenu}
+        filteredSlashItems={filteredSlashItems}
+        readOnly={readOnly}
+      />
     </div>
   );
 

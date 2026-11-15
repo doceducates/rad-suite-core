@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @source "../**/*.{ts,tsx,js,jsx,mdx}";
-@source "../..";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -351,13 +350,16 @@ body {
   margin: 0.5rem 0 !important;
 }
 
+.tiptap p.is-empty::before,
+.tiptap h2.is-empty::before,
+.tiptap h3.is-empty::before,
 .tiptap p.is-editor-empty:first-child::before {
   color: var(--muted-foreground);
   content: attr(data-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 /* AI Inline Redline Diff Suggestions */
@@ -379,6 +381,48 @@ body {
 .tiptap .ai-diff-widget {
   display: inline-flex !important;
   vertical-align: baseline !important;
+}
+
+/* Inline Clinical Comments & Consultant Discussion Marks */
+.tiptap .clinical-comment-mark {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+  border-bottom: 2px solid rgba(245, 158, 11, 0.65) !important;
+  border-radius: 2px !important;
+  padding: 1px 2px !important;
+  cursor: pointer !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.tiptap .clinical-comment-mark:hover,
+.tiptap .clinical-comment-mark.is-active {
+  background-color: rgba(245, 158, 11, 0.32) !important;
+  border-bottom-color: rgba(245, 158, 11, 1) !important;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.3) !important;
+}
+
+.dark .tiptap .clinical-comment-mark {
+  background-color: rgba(251, 191, 36, 0.22) !important;
+  border-bottom: 2px solid rgba(251, 191, 36, 0.75) !important;
+}
+
+.dark .tiptap .clinical-comment-mark:hover,
+.dark .tiptap .clinical-comment-mark.is-active {
+  background-color: rgba(251, 191, 36, 0.38) !important;
+  border-bottom-color: rgba(251, 191, 36, 1) !important;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.4) !important;
+}
+
+/* In-Editor Search & Replace Highlights */
+.tiptap .search-result {
+  background-color: rgba(56, 189, 248, 0.25) !important;
+  border-radius: 2px !important;
+  padding: 0 1px !important;
+}
+
+.tiptap .search-result-current {
+  background-color: rgba(245, 158, 11, 0.6) !important;
+  outline: 1.5px solid rgba(245, 158, 11, 0.9) !important;
+  border-radius: 2px !important;
 }
 
 /* Institutional Report Print Rules */

@@ -61,6 +61,7 @@ export interface UpdatePatientStudyInput {
   contrastUsed?: boolean;
   contrastAgent?: string;
   contrastVolumeMl?: number;
+  mergeIfConflict?: boolean;
 }
 
 export function inferBodyPart(description?: string, modality?: string): string {

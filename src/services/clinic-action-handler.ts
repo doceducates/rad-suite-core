@@ -43,7 +43,18 @@ export function applyClinicActionSettings(
     current.orthancStatus = 'stopped';
     current.online = false;
     current.status = 'uninstalled';
+  } else if (action === 'set-wifi-networks') {
+    (current as any).knownNetworks = Array.isArray(payload) ? payload : (payload?.networks || []);
+  } else if (action === 'isolate-wifi') {
+    const duration = typeof payload === 'number' ? payload : (payload?.duration || payload?.minutes || 30);
+    const expiresAt = new Date(Date.now() + duration * 60000).toISOString();
+    current.wifiIsolation = { active: true, remainingMinutes: duration, expiresAt };
+    current.syncPaused = true;
+  } else if (action === 'restore-wifi') {
+    current.wifiIsolation = { active: false, remainingMinutes: 0, expiresAt: null };
+    current.syncPaused = false;
   } else if (action === 'save-all-settings') {
+    if (payload?.knownNetworks) (current as any).knownNetworks = payload.knownNetworks;
     if (payload?.harvestSchedule) current.harvestSchedule = payload.harvestSchedule;
     if (payload?.syncRules) current.syncRules = payload.syncRules;
     if (payload?.stallWatchdog) current.stallWatchdog = payload.stallWatchdog;

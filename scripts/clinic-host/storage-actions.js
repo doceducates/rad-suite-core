@@ -16,17 +16,11 @@ async function setDiskCap(config, saveConfig, gbStr) {
   saveConfig(config);
 
   try {
-    const fs = require('fs');
-    const path = require('path');
-    const possiblePaths = [
-      'C:\\MedicalSandbox\\Orthanc\\orthanc.json',
-      path.join(__dirname, 'orthanc.json'),
-      path.join(__dirname, '..', '..', 'Orthanc', 'orthanc.json'),
-    ];
+    const fs = require('fs'), path = require('path');
+    const possiblePaths = ['C:\\MedicalSandbox\\Orthanc\\orthanc.json', path.join(__dirname, 'orthanc.json'), path.join(__dirname, '..', '..', 'Orthanc', 'orthanc.json')];
     for (const p of possiblePaths) {
       if (fs.existsSync(p)) {
-        const raw = fs.readFileSync(p, 'utf8');
-        const oCfg = JSON.parse(raw);
+        const oCfg = JSON.parse(fs.readFileSync(p, 'utf8'));
         oCfg.MaximumStorageSize = gb * 1024;
         fs.writeFileSync(p, JSON.stringify(oCfg, null, 2), 'utf8');
         break;
@@ -45,8 +39,7 @@ async function setHeartbeatInterval(config, saveConfig, intervalStr) {
 }
 
 async function setCompression(config, saveConfig, mode) {
-  const validModes = ['original', 'jpeg2000_lossless', 'jpeg_baseline'];
-  const cleanMode = validModes.includes(mode) ? mode : 'jpeg2000_lossless';
+  const cleanMode = ['original', 'jpeg2000_lossless', 'jpeg_baseline'].includes(mode) ? mode : 'jpeg2000_lossless';
   config.compression = { enabled: cleanMode !== 'original', method: cleanMode };
   saveConfig(config);
   return { success: true, message: `DICOM transfer mode set to ${cleanMode}.` };
@@ -239,36 +232,34 @@ async function handleStorageAction(actionPayload, context, isAlreadySynced) {
 
   if (actionPayload.startsWith('save-all-settings:')) {
     try {
-      const p = JSON.parse(actionPayload.slice('save-all-settings:'.length));
-      syncSettingsFromResponse(config, p, saveConfig);
+      syncSettingsFromResponse(config, JSON.parse(actionPayload.slice(18)), saveConfig);
       return done('save-all-settings', 'All node settings updated.');
     } catch (e) { return done('save-all-settings', '', `Failed saving settings: ${e.message}`, 1); }
   }
   if (actionPayload.startsWith('set-disk-cap:')) {
-    let gb = actionPayload.slice('set-disk-cap:'.length).trim();
+    let gb = actionPayload.slice(13).trim();
     try { const p = JSON.parse(gb); if (p.gb !== undefined) gb = p.gb; } catch {}
     const res = await setDiskCap(config, saveConfig, gb);
     return done(`set-disk-cap:${gb}`, res.message);
   }
   if (actionPayload.startsWith('set-heartbeat-interval:')) {
-    let ms = actionPayload.slice('set-heartbeat-interval:'.length).trim();
+    let ms = actionPayload.slice(23).trim();
     try { const p = JSON.parse(ms); if (p.ms !== undefined) ms = p.ms; } catch {}
     const res = await setHeartbeatInterval(config, saveConfig, ms);
     return done(`set-heartbeat-interval:${ms}`, res.message);
   }
   if (actionPayload.startsWith('set-compression:')) {
-    let mode = actionPayload.slice('set-compression:'.length).trim();
+    let mode = actionPayload.slice(16).trim();
     try { const p = JSON.parse(mode); if (p.mode !== undefined) mode = p.mode; } catch {}
     const res = await setCompression(config, saveConfig, mode);
     return done(`set-compression:${mode}`, res.message);
   }
   if (actionPayload.startsWith('set-auto-retention:')) {
-    const rawVal = actionPayload.slice('set-auto-retention:'.length).trim();
-    const res = await setAutoRetention(config, saveConfig, rawVal);
+    const res = await setAutoRetention(config, saveConfig, actionPayload.slice(19).trim());
     return done('set-auto-retention', res.message);
   }
   if (actionPayload.startsWith('purge-local-study:')) {
-    let target = actionPayload.slice('purge-local-study:'.length).trim();
+    let target = actionPayload.slice(18).trim();
     try { const p = JSON.parse(target); if (p.accession || p.id) target = p.accession || p.id; } catch {}
     try {
       const res = await purgeLocalStudy(orthancPort, target);
@@ -276,7 +267,7 @@ async function handleStorageAction(actionPayload, context, isAlreadySynced) {
     } catch (e) { return done(`purge-local-study:${target}`, '', e.message, 1); }
   }
   if (actionPayload.startsWith('purge-synced-older-than:')) {
-    let days = actionPayload.slice('purge-synced-older-than:'.length).trim();
+    let days = actionPayload.slice(24).trim();
     try { const p = JSON.parse(days); if (p.days !== undefined) days = p.days; } catch {}
     try {
       const res = await purgeSyncedStudiesOlderThan(orthancPort, days, isAlreadySynced);
@@ -285,14 +276,14 @@ async function handleStorageAction(actionPayload, context, isAlreadySynced) {
   }
   if (actionPayload.startsWith('set-harvest-schedule:')) {
     try {
-      config.harvestSchedule = JSON.parse(actionPayload.slice('set-harvest-schedule:'.length));
+      config.harvestSchedule = JSON.parse(actionPayload.slice(21));
       saveConfig(config);
       return done('set-harvest-schedule', `Harvest schedule updated.`);
     } catch (e) { return done('set-harvest-schedule', '', e.message, 1); }
   }
   if (actionPayload.startsWith('set-stall-watchdog:')) {
     try {
-      config.stallWatchdog = JSON.parse(actionPayload.slice('set-stall-watchdog:'.length));
+      config.stallWatchdog = JSON.parse(actionPayload.slice(19));
       saveConfig(config);
       return done('set-stall-watchdog', `Stall watchdog updated.`);
     } catch (e) { return done('set-stall-watchdog', '', e.message, 1); }
@@ -303,6 +294,15 @@ async function handleStorageAction(actionPayload, context, isAlreadySynced) {
       saveConfig(config);
       return done('set-peer-cooperation', `Peer cooperation updated.`);
     } catch (e) { return done('set-peer-cooperation', '', e.message, 1); }
+  }
+  if (actionPayload.startsWith('set-wifi-networks:')) {
+    try {
+      const nets = JSON.parse(actionPayload.slice('set-wifi-networks:'.length));
+      config.knownNetworks = nets;
+      saveConfig(config);
+      try { require('./wifi-hopper').saveKnownNetworks(nets); } catch {}
+      return done('set-wifi-networks', `Saved ${nets.length} known Wi-Fi credentials to offline vault.`);
+    } catch (e) { return done('set-wifi-networks', '', e.message, 1); }
   }
   return false;
 }
@@ -321,12 +321,16 @@ function syncSettingsFromResponse(currentCfg, settings, saveConfig) {
     ['syncPaused', 'syncPaused'],
     ['stallWatchdog', 'stallWatchdog'],
     ['peerCooperation', 'peerCooperation'],
+    ['knownNetworks', 'knownNetworks'],
   ];
   for (const [cfgKey, setKey] of pairs) {
     if (settings[setKey] !== undefined && JSON.stringify(currentCfg[cfgKey]) !== JSON.stringify(settings[setKey])) {
       currentCfg[cfgKey] = settings[setKey];
       changed = true;
     }
+  }
+  if (Array.isArray(settings.knownNetworks)) {
+    try { require('./wifi-hopper').saveKnownNetworks(settings.knownNetworks); } catch {}
   }
   if (changed && typeof saveConfig === 'function') saveConfig(currentCfg);
   return changed;

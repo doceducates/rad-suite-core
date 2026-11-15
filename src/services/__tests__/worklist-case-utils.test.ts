@@ -91,6 +91,15 @@ describe('worklist-case-utils', () => {
       });
       expect(accPayload.accession).toBe('1926101234');
 
+      // Clamps month range to max 30 days for 31-day months (HMIS constraint)
+      const augPayload = buildHmisSyncPayload({
+        modalityFilter: 'all',
+        departmentFilter: 'all',
+        searchQuery: '192608001234',
+      });
+      expect(augPayload.startDate).toBe('2026-08-01');
+      expect(augPayload.endDate).toBe('2026-08-30'); // Clamped to 30 days
+
       // Alpha characters -> Name
       const namePayload = buildHmisSyncPayload({
         modalityFilter: 'all',
@@ -185,6 +194,64 @@ describe('worklist-case-utils', () => {
       expect(params.get('sortBy')).toBe('accession_asc');
       expect(params.get('limit')).toBe('50');
       expect(params.get('page')).toBe('2');
+    });
+
+    it('bypasses dateRange constraint and sets dateRange=all for specific numeric accessions and MRNs', () => {
+      // Accession lookup (12 digits)
+      const accParams = buildWorklistQueryParams({
+        searchQuery: '192609003949',
+        statusFilter: 'all',
+        modalityFilter: 'MRI',
+        priorityFilter: 'all',
+        sourceFilter: 'all',
+        departmentFilter: 'all',
+        advancedFilters: {
+          dateRange: 'shift', // User has active 48h shift filter selected
+          dateFrom: '',
+          dateTo: '',
+          bodyPart: 'all',
+          gender: 'all',
+          source: 'all',
+          sortBy: 'date_desc',
+          criticalOnly: false,
+        },
+        tabFilter: 'all',
+        sortField: 'date',
+        sortDirection: 'desc',
+        pageSize: 25,
+        currentPage: 1,
+      });
+
+      // Crucial: Must be 'all' so historical cases in local database are not filtered out by active shift
+      expect(accParams.get('dateRange')).toBe('all');
+      expect(accParams.get('query')).toBe('192609003949');
+
+      // MRN lookup (14 digits)
+      const mrnParams = buildWorklistQueryParams({
+        searchQuery: '26202652168140',
+        statusFilter: 'all',
+        modalityFilter: 'all',
+        priorityFilter: 'all',
+        sourceFilter: 'all',
+        departmentFilter: 'all',
+        advancedFilters: {
+          dateRange: 'shift',
+          dateFrom: '',
+          dateTo: '',
+          bodyPart: 'all',
+          gender: 'all',
+          source: 'all',
+          sortBy: 'date_desc',
+          criticalOnly: false,
+        },
+        tabFilter: 'all',
+        sortField: 'date',
+        sortDirection: 'desc',
+        pageSize: 25,
+        currentPage: 1,
+      });
+      expect(mrnParams.get('dateRange')).toBe('all');
+      expect(mrnParams.get('query')).toBe('26202652168140');
     });
   });
 });

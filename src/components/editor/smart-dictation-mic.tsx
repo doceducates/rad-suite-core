@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Mic, MicOff, Volume2 } from 'lucide-react';
+import { Mic, MicOff, Volume2, Sparkles, Loader2 } from 'lucide-react';
 import { parseVoiceCommands } from '@/services/smart-dictation.service';
 import { playRecordingInterruptedSound, stopTitleAlert } from '@/services/sound.service';
 import { LottieWaveform } from '@/components/ui/lottie-waveform';
@@ -14,6 +14,8 @@ interface SmartDictationMicProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg';
   showWaveform?: boolean;
+  modality?: string;
+  studyDescription?: string;
 }
 
 export function SmartDictationMic({
@@ -21,72 +23,107 @@ export function SmartDictationMic({
   className,
   size = 'sm',
   showWaveform = false,
+  modality = 'CT',
+  studyDescription = '',
 }: SmartDictationMicProps) {
   const [isRecording, setIsRecording] = useState(false);
-  const recognitionRef = useRef<any>(null);
-  const intentionalStopRef = useRef(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        intentionalStopRef.current = true;
-        recognitionRef.current.stop();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
       }
       stopTitleAlert();
     };
   }, []);
 
-  const toggleRecording = () => {
+  const startVoiceStudioRecording = async () => {
     if (typeof window === 'undefined') return;
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, sampleRate: 16000, echoCancellation: true, noiseSuppression: true },
+      });
+      streamRef.current = stream;
 
-    if (!SpeechRec) {
-      notify.warning('Speech recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.');
-      return;
-    }
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : 'audio/webm';
 
-    if (isRecording) {
-      intentionalStopRef.current = true;
-      if (recognitionRef.current) recognitionRef.current.stop();
-      setIsRecording(false);
-      return;
-    }
+      const recorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
 
-    intentionalStopRef.current = false;
-    const rec = new SpeechRec();
-    rec.continuous = true;
-    rec.interimResults = false;
-    rec.lang = 'en-US';
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
 
-    rec.onresult = (e: any) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) {
-          const raw = e.results[i][0].transcript;
-          const parsed = parseVoiceCommands(raw);
-          if (parsed.remainingText || parsed.action !== 'NONE') {
-            onTranscript(parsed.remainingText, parsed.action);
-          }
+      recorder.onstop = async () => {
+        setIsRecording(false);
+        setIsProcessing(true);
+
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+          streamRef.current = null;
         }
-      }
-    };
 
-    rec.onerror = (e: any) => {
-      console.warn('Speech recognition error:', e.error);
-      if (!intentionalStopRef.current) {
-        playRecordingInterruptedSound();
-      }
-    };
+        const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (audioBlob.size < 100) {
+          setIsProcessing(false);
+          return;
+        }
 
-    rec.onend = () => {
-      if (!intentionalStopRef.current && isRecording) {
-        playRecordingInterruptedSound();
-      }
+        try {
+          const formData = new FormData();
+          formData.append('audio', audioBlob, 'dictation.webm');
+          formData.append('modality', modality);
+          formData.append('studyDescription', studyDescription);
+          formData.append('autoStructure', 'false'); // Return raw transcript
+
+          const res = await fetch('/api/ai/voicestudio', { method: 'POST', body: formData });
+          const data = await res.json();
+
+          if (data.success && data.rawTranscript) {
+            const parsed = parseVoiceCommands(data.rawTranscript);
+            if (parsed.remainingText || parsed.action !== 'NONE') {
+              onTranscript(parsed.remainingText, parsed.action);
+            } else {
+              onTranscript(data.rawTranscript);
+            }
+            notify.success('Transcribed via VoiceStudio CUDA');
+          } else {
+            notify.error(data.error || 'VoiceStudio transcription failed');
+          }
+        } catch (err: any) {
+          notify.error(`Dictation error: ${err.message || 'Offline'}`);
+        } finally {
+          setIsProcessing(false);
+        }
+      };
+
+      recorder.start(250);
+      setIsRecording(true);
+    } catch (err: any) {
+      notify.warning(`Microphone access error: ${err.message}`);
       setIsRecording(false);
-    };
+    }
+  };
 
-    rec.start();
-    recognitionRef.current = rec;
-    setIsRecording(true);
+  const stopVoiceStudioRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopVoiceStudioRecording();
+    } else {
+      startVoiceStudioRecording();
+    }
   };
 
   return (
@@ -95,14 +132,29 @@ export function SmartDictationMic({
         size={size}
         variant={isRecording ? 'danger' : 'secondary'}
         onClick={toggleRecording}
+        disabled={isProcessing}
         className={cn(
-          'gap-1.5 transition-all shadow-sm',
+          'gap-1.5 transition-all shadow-sm cursor-pointer',
           isRecording ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse' : 'border-zinc-200 dark:border-zinc-700'
         )}
-        title={isRecording ? 'Click to stop voice dictation' : 'Click to start hands-free voice dictation'}
+        title={isRecording ? 'Stop VoiceStudio Dictation' : 'Start VoiceStudio CUDA Dictation'}
       >
-        {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-primary" />}
-        <span>{isRecording ? 'Stop Dictating' : 'Voice Dictate'}</span>
+        {isProcessing ? (
+          <>
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Transcribing...</span>
+          </>
+        ) : isRecording ? (
+          <>
+            <MicOff className="w-4 h-4" />
+            <span>Stop Dictating</span>
+          </>
+        ) : (
+          <>
+            <Mic className="w-4 h-4 text-rose-500" />
+            <span>Voice Dictate</span>
+          </>
+        )}
       </Button>
 
       {showWaveform && isRecording && (

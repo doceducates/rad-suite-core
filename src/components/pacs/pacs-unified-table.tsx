@@ -15,6 +15,7 @@ interface PacsUnifiedTableProps {
   onSingleSync: (accession: string) => void;
   onSinglePull?: (accession: string) => void;
   onStreamAndView: (study: HospitalPacsStudy, mode?: 'review' | 'report') => void;
+  onClaimCase?: (accession: string) => void;
   currentPage: number;
   pageSize: number;
   totalStudies: number;
@@ -37,6 +38,7 @@ export function PacsUnifiedTable({
   onSingleSync,
   onSinglePull,
   onStreamAndView,
+  onClaimCase,
   currentPage,
   pageSize,
   totalStudies,
@@ -202,6 +204,7 @@ export function PacsUnifiedTable({
                   onSingleSync={onSingleSync}
                   onSinglePull={onSinglePull}
                   onStreamAndView={onStreamAndView}
+                  onClaimCase={onClaimCase}
                   renderS3StatusBadge={renderS3StatusBadge}
                   canPull={canPull}
                   canUpload={canUpload}

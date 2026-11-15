@@ -12,9 +12,9 @@ import { findingsListToHtml } from '@/lib/clinical-format';
 
 describe('Unified Single Source of Truth Template Service (Option B)', () => {
   it('should load all modular templates into the unified catalog', () => {
-    expect(CT_TEMPLATES.length).toBe(21);
-    expect(MRI_TEMPLATES.length).toBe(40);
-    expect(MASTER_TEMPLATE_CATALOG.length).toBe(61);
+    expect(CT_TEMPLATES.length).toBe(24);
+    expect(MRI_TEMPLATES.length).toBe(43);
+    expect(MASTER_TEMPLATE_CATALOG.length).toBe(67);
   });
 
   it('all templates must strictly adhere to Option B clean clinical paragraphs without unparsed placeholders', () => {

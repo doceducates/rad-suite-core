@@ -6,7 +6,6 @@ import { WorklistFilterBar } from './worklist-filter-bar';
 import { WorklistModals } from './worklist-modals';
 import { WorklistSelectionBar } from './worklist-selection-bar';
 import { WorklistReportingView } from './worklist-reporting-view';
-import { WorklistPatientTracer } from './worklist-patient-tracer';
 import { WorklistHmisSettingsModal } from './worklist-hmis-settings-modal';
 import { HmisTrackingPanel } from '@/components/hmis/hmis-tracking-panel';
 import { HmisPublishedPanel } from '@/components/hmis/hmis-published-panel';
@@ -73,6 +72,7 @@ export function WorklistTable({
     handleStatusChange,
     handleTrackCase,
     handleSyncHmis,
+    handleSearchSubmit,
     handleReset,
     handleBatchDeleteCases,
     fetchCases,
@@ -144,6 +144,8 @@ export function WorklistTable({
       <WorklistFilterBar
         searchQuery={searchQuery}
         onSearchChange={(q) => { setSearchQuery(q); setCurrentPage(1); }}
+        onSearchSubmit={(q) => handleSearchSubmit(q)}
+        syncingHmis={syncingHmis}
         statusFilter={statusFilter}
         onStatusChange={(s) => { setStatusFilter(s); setCurrentPage(1); }}
         modalityFilter={modalityFilter}
@@ -163,12 +165,6 @@ export function WorklistTable({
         onReset={() => handleReset()}
         totalFilteredCount={cases.length}
         totalCount={totalCount}
-      />
-
-      {/* Dynamic Cascading Patient Journey Tracer (when searching an accession or MRN) */}
-      <WorklistPatientTracer
-        searchQuery={searchQuery}
-        onOpenReportModal={(st) => setSelectedReportStudy(st)}
       />
 
       {/* View Switcher based on Active Tab */}

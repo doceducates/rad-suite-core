@@ -18,6 +18,8 @@ interface ClinicalBlockHandleProps {
   editor: Editor;
   containerRef: React.RefObject<HTMLDivElement | null>;
   onTriggerAiForBlock?: (text: string) => void;
+  onOpenSlashMenu?: () => void;
+  onAddCommentForBlock?: (text: string) => void;
   readOnly?: boolean;
 }
 
@@ -25,6 +27,8 @@ export function ClinicalBlockHandle({
   editor,
   containerRef,
   onTriggerAiForBlock,
+  onOpenSlashMenu,
+  onAddCommentForBlock,
   readOnly = false,
 }: ClinicalBlockHandleProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -48,6 +52,19 @@ export function ClinicalBlockHandle({
     }
   };
 
+  const handleAddCommentAction = () => {
+    const node = editor.state.doc.nodeAt(currentPos);
+    const text = node?.textContent || '';
+    if (onAddCommentForBlock) {
+      onAddCommentForBlock(text.trim());
+    }
+  };
+
+  const handlePlusClick = () => {
+    insertBlockBelow(editor, currentPos);
+    onOpenSlashMenu?.();
+  };
+
   return (
     <>
       {dropIndicator && (
@@ -67,11 +84,11 @@ export function ClinicalBlockHandle({
         }`}
         style={{ top: `${handleState.top}px` }}
       >
-        {/* Plus button to add block below */}
+        {/* Plus button to add block below and open block picker */}
         <button
           type="button"
-          onClick={() => insertBlockBelow(editor, currentPos)}
-          title="Add block below"
+          onClick={handlePlusClick}
+          title="Click to add a block below"
           className="w-5 h-5 rounded hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -87,7 +104,7 @@ export function ClinicalBlockHandle({
           }}
           onDragEnd={handleDragEnd}
           onClick={() => setMenuOpen(!menuOpen)}
-          title="Drag to reorder, click for block menu"
+          title="Drag to move, click to open block menu"
           className={`w-5 h-5 rounded hover:bg-muted flex items-center justify-center cursor-grab active:cursor-grabbing transition-colors ${
             menuOpen ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground'
           }`}
@@ -104,6 +121,7 @@ export function ClinicalBlockHandle({
           onDuplicate={() => duplicateBlock(editor, currentPos)}
           onDelete={() => deleteBlock(editor, currentPos)}
           onAiAction={handleAiAction}
+          onAddComment={handleAddCommentAction}
         />
       </div>
     </>

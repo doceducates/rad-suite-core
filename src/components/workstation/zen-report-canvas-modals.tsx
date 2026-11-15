@@ -30,6 +30,7 @@ interface ZenReportCanvasModalsProps {
   patientMrn?: string;
   pgrName?: string;
   consultantName?: string;
+  initialDiffOpen?: boolean;
 }
 
 export function ZenReportCanvasModals({
@@ -56,14 +57,30 @@ export function ZenReportCanvasModals({
   patientMrn,
   pgrName,
   consultantName,
+  initialDiffOpen = false,
 }: ZenReportCanvasModalsProps) {
   return (
     <>
       <ReportRevisionDrawer
         isOpen={isHistoryOpen}
         onClose={onCloseHistory}
+        initialDiffOpen={initialDiffOpen}
         reportId={reportId || accessionNumber || studyId}
         currentVersion={currentVersion || 1}
+        activeFindings={report.findings || ''}
+        activeImpression={report.impression || ''}
+        pgrDraftFindings={(report as any).pgrDraftFindings}
+        pgrDraftImpression={(report as any).pgrDraftImpression}
+        sidebarFindings={
+          report.discussionJson && typeof report.discussionJson === 'object'
+            ? (report.discussionJson as any).positiveFindings || []
+            : []
+        }
+        consultantNotes={
+          report.discussionJson && typeof report.discussionJson === 'object'
+            ? (report.discussionJson as any).consultantNotes || ''
+            : ''
+        }
         onRestoreRevision={(restored) => {
           setReport((prev) => ({
             ...prev,

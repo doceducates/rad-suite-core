@@ -93,12 +93,19 @@ export const patients = sqliteTable('patients', {
   age: integer('age').notNull(),
   gender: text('gender').notNull(),
   phone: text('phone'),
+  cnic: text('cnic'),
+  guardianName: text('guardian_name'),
   email: text('email'),
   address: text('address'),
   emergencyContact: text('emergency_contact'),
   bloodGroup: text('blood_group'),
   allergies: text('allergies'),
+  clinicalNotes: text('clinical_notes'),
+  hmisAge: integer('hmis_age'),
+  dicomAge: integer('dicom_age'),
+  ageSource: text('age_source').default('dicom'),
   createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at'),
 });
 
 export const studies = sqliteTable('studies', {

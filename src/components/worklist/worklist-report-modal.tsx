@@ -3,17 +3,16 @@
 // Layer 4 (Presentation): Quick In-Place Report Modal with Case Assignment Gating
 // Strict File Size Invariant: Target < 250 lines, max 350 lines
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { WorklistReportModalHeader } from './worklist-report-modal-header';
 import { WorklistReportModalBody } from './worklist-report-modal-body';
 import { WorklistReportModalReader } from './worklist-report-modal-reader';
 import { WorklistReportModalFooter } from './worklist-report-modal-footer';
 import { WorklistEditPatientModal } from './worklist-edit-patient-modal';
 import { LghReportModal } from '@/components/reports/lgh-report-modal';
-import { WORKLIST_TEMPLATES, findBestTemplateForStudy } from './worklist-templates';
-import { htmlToClinicalText, clinicalTextToHtml, formatFullClinicalReport } from '@/lib/clinical-format';
-import { saveWorklistReportPayload, fetchWorklistReportData, copyFullReportText } from './worklist-report-save';
-import { copyToClipboard } from '@/lib/clipboard';
+import { WORKLIST_TEMPLATES } from './worklist-templates';
+import { clinicalTextToHtml } from '@/lib/clinical-format';
+import { saveWorklistReportPayload, loadInitialWorklistReport, copyFullReportText } from './worklist-report-save';
 import { notify } from '@/services/notification.service';
 import { useWorklistReportIntegrations } from '@/hooks/use-worklist-report-integrations';
 import { config } from '@/lib/config';
@@ -58,6 +57,16 @@ export function WorklistReportModal({
   const [showOfficialModal, setShowOfficialModal] = useState(false);
   const [consultantName, setConsultantName] = useState('');
 
+  const loadedStudyKeyRef = useRef<string | null>(null);
+  const handleSaveRef = useRef<((targetStatus?: ReportStatus) => Promise<void>) | null>(null);
+
+  const onEnsureReportSaved = useCallback(async () => {
+    if (handleSaveRef.current) {
+      await handleSaveRef.current(status);
+    }
+    return reportId;
+  }, [status, reportId]);
+
   const {
     sendingHmis, submittingHmis, revertingHmis, hmisNotice,
     syncingGoogleDoc, googleDocUrl, setGoogleDocUrl, googleNotice,
@@ -69,45 +78,24 @@ export function WorklistReportModal({
     impression,
     history,
     reportId,
-    onEnsureReportSaved: async () => {
-      await handleSave(status);
-      return reportId;
-    },
+    onEnsureReportSaved,
     setErrorMessage,
   });
 
   const loadData = useCallback(async (targetStudy: PacsStudyResult) => {
     setLoading(true);
     try {
-      const rep = await fetchWorklistReportData(targetStudy);
+      const rep = await loadInitialWorklistReport(targetStudy);
       if (rep) {
         setReportId(rep.id);
-        setHistory(rep.clinicalHistory || '');
-        setTechnique(rep.technique || `${targetStudy.modality} examination performed according to standard protocol.`);
-        setFindingsHtml(rep.findings || '');
-        setImpressionHtml(rep.impression || '');
-        const rawFindings = htmlToClinicalText(rep.findings);
-        const rawImpression = htmlToClinicalText(rep.impression);
-
-        if (!rawFindings.trim()) {
-          const bestTpl = findBestTemplateForStudy(targetStudy.modality, targetStudy.studyDescription);
-          if (bestTpl) {
-            if (!rep.technique && bestTpl.template.technique) setTechnique(bestTpl.template.technique);
-            setFindings(bestTpl.template.findings);
-            setImpression(bestTpl.template.impression);
-            setFindingsHtml(clinicalTextToHtml(bestTpl.template.findings));
-            setImpressionHtml(clinicalTextToHtml(bestTpl.template.impression));
-          } else {
-            setFindings('');
-            setImpression('');
-          }
-        } else {
-          setFindings(rawFindings);
-          setImpression(rawImpression);
-        }
-
-        setStatus(rep.status || 'draft');
-        setCriticalFinding(Boolean(rep.criticalFinding));
+        setHistory(rep.history);
+        setTechnique(rep.technique);
+        setFindings(rep.findings);
+        setFindingsHtml(rep.findingsHtml);
+        setImpression(rep.impression);
+        setImpressionHtml(rep.impressionHtml);
+        setStatus(rep.status as ReportStatus);
+        setCriticalFinding(rep.criticalFinding);
         if (rep.googleDocUrl) setGoogleDocUrl(rep.googleDocUrl);
       }
     } catch (err: any) {
@@ -117,20 +105,30 @@ export function WorklistReportModal({
     }
   }, [setGoogleDocUrl]);
 
-  useEffect(() => {
-    if (!study || !isOpen) return;
-    setActiveStudy(study);
-    setReportId(study.reportId);
+  const resetStudyState = useCallback((target: PacsStudyResult) => {
+    loadedStudyKeyRef.current = `${target.studyId || ''}:${target.accessionNumber || ''}`;
+    setActiveStudy(target);
+    setReportId(target.reportId);
     resetNotices();
-    const s = study.status || 'draft';
+    const s = target.status || 'draft';
     setStatus(['final', 'finalized', 'reported'].includes(s) ? 'final' : ['preliminary', 'submitted', 'amended'].includes(s) ? (s as ReportStatus) : 'draft');
-    setCriticalFinding(Boolean(study.criticalFinding));
+    setCriticalFinding(Boolean(target.criticalFinding));
     setErrorMessage(null);
     setSavedTime(null);
     setCopied(false);
     setViewMode('read');
-    loadData(study);
-  }, [study, isOpen, resetNotices, loadData]);
+    loadData(target);
+  }, [resetNotices, loadData]);
+
+  useEffect(() => {
+    if (!study || !isOpen) {
+      loadedStudyKeyRef.current = null;
+      return;
+    }
+    const currentKey = `${study.studyId || ''}:${study.accessionNumber || ''}`;
+    if (loadedStudyKeyRef.current === currentKey) return;
+    resetStudyState(study);
+  }, [study, isOpen, resetStudyState]);
 
   // Keyboard Escape listener
   useEffect(() => {
@@ -142,17 +140,17 @@ export function WorklistReportModal({
 
   if (!isOpen || !study) return null;
 
-  const isTakenUpByMe = Boolean(currentUserId && activeStudy?.assignedRadiologistId === currentUserId);
-  const isClaimedByOther = Boolean(activeStudy?.assignedRadiologistId && (!currentUserId || activeStudy.assignedRadiologistId !== currentUserId));
+  const targetStudy = activeStudy || study;
+  const isTakenUpByMe = Boolean(currentUserId && targetStudy.assignedRadiologistId === currentUserId);
+  const isClaimedByOther = Boolean(targetStudy.assignedRadiologistId && (!currentUserId || targetStudy.assignedRadiologistId !== currentUserId));
 
   const handleSelectCompanion = (acc: string) => {
-    if (!study || acc === activeStudy?.accessionNumber) return;
+    if (!study || acc === targetStudy.accessionNumber) return;
     const companion = study.companionStudies?.find((cs) => cs.accessionNumber === acc);
     const target: PacsStudyResult = companion
-      ? { ...study, accessionNumber: companion.accessionNumber, studyDescription: companion.studyDescription, modality: companion.modality || study.modality, status: companion.status || 'draft' }
+      ? { ...study, accessionNumber: companion.accessionNumber, studyDescription: companion.studyDescription, modality: companion.modality || study.modality, status: (companion.status as any) || 'draft' }
       : study;
-    setActiveStudy(target);
-    loadData(target);
+    resetStudyState(target);
   };
 
   const handleClaimCurrentCase = async () => {
@@ -203,13 +201,12 @@ export function WorklistReportModal({
   const handleSave = async (targetStatus?: ReportStatus) => {
     setSaving(true);
     setErrorMessage(null);
-    const target = activeStudy || study;
     const newStatus = targetStatus || status;
 
     try {
       const { reportId: newReportId } = await saveWorklistReportPayload({
         reportId,
-        study: target,
+        study: targetStudy,
         history,
         technique,
         findings,
@@ -222,11 +219,11 @@ export function WorklistReportModal({
       setStatus(newStatus);
       setSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       onReportSaved?.({
-        ...target,
+        ...targetStudy,
         reportId: newReportId,
         status: newStatus,
         criticalFinding,
-        priority: criticalFinding ? 'stat' : target.priority,
+        priority: criticalFinding ? 'stat' : targetStudy.priority,
       });
     } catch (err: any) {
       setErrorMessage(err.message || 'Error saving report');
@@ -234,6 +231,7 @@ export function WorklistReportModal({
       setSaving(false);
     }
   };
+  handleSaveRef.current = handleSave;
 
   return (
     <div
@@ -245,7 +243,7 @@ export function WorklistReportModal({
         className="bg-surface border border-outline-variant rounded-none sm:rounded-2xl shadow-2xl w-full max-w-full sm:max-w-4xl h-full sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden"
       >
         <WorklistReportModalHeader
-          study={activeStudy || study}
+          study={targetStudy}
           copied={copied}
           onCopyReport={handleCopyReport}
           onPrintOfficialReport={() => setShowOfficialModal(true)}
@@ -254,26 +252,26 @@ export function WorklistReportModal({
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           companionStudies={study.companionStudies}
-          activeAccession={activeStudy?.accessionNumber}
+          activeAccession={targetStudy.accessionNumber}
           onSelectStudy={handleSelectCompanion}
         />
 
         {viewMode === 'read' ? (
           <WorklistReportModalReader
-            study={activeStudy || study}
+            study={targetStudy}
             history={history}
             technique={technique}
             findings={findings}
             findingsHtml={findingsHtml}
             impression={impression}
             impressionHtml={impressionHtml}
-            pgrName={activeStudy?.assignedRadiologistName || 'Reporting Radiologist'}
+            pgrName={targetStudy.assignedRadiologistName || 'Reporting Radiologist'}
             consultantName=""
             onSwitchToEdit={() => setViewMode('edit')}
           />
         ) : (
           <WorklistReportModalBody
-            modality={(activeStudy || study).modality}
+            modality={targetStudy.modality}
             errorMessage={errorMessage}
             history={history}
             setHistory={setHistory}
@@ -303,7 +301,7 @@ export function WorklistReportModal({
           loading={loading}
           isTakenUpByMe={isTakenUpByMe}
           isClaimedByOther={isClaimedByOther}
-          assignedDoctorName={activeStudy?.assignedRadiologistName}
+          assignedDoctorName={targetStudy.assignedRadiologistName}
           onClaimCase={onClaimCase ? handleClaimCurrentCase : undefined}
           claimingCase={claimingCase}
           onSyncGoogleDoc={handleSyncGoogleDoc}
@@ -314,16 +312,16 @@ export function WorklistReportModal({
           isFinalSubmitAllowed={Boolean(config.hmisAllowFinalSubmit)}
           onSubmitFinalToHmis={handleSubmitFinalToHmis}
           submittingHmis={submittingHmis}
-          patientName={(activeStudy || study).patientName}
-          patientMrn={(activeStudy || study).patientMrn || (activeStudy || study).patientId}
-          accessionNumber={(activeStudy || study).accessionNumber}
-          studyDescription={(activeStudy || study).studyDescription}
+          patientName={targetStudy.patientName}
+          patientMrn={targetStudy.patientMrn || targetStudy.patientId}
+          accessionNumber={targetStudy.accessionNumber}
+          studyDescription={targetStudy.studyDescription}
           companionStudies={study.companionStudies}
         />
 
         <WorklistEditPatientModal
           isOpen={isEditingPatient}
-          study={activeStudy || study}
+          study={targetStudy}
           onClose={() => setIsEditingPatient(false)}
           onPatientUpdated={(updated) => {
             setActiveStudy(updated);
@@ -334,10 +332,10 @@ export function WorklistReportModal({
         {showOfficialModal && (
           <LghReportModal
             isOpen={showOfficialModal} onClose={() => setShowOfficialModal(false)}
-            study={activeStudy || study}
-            patient={{ fullName: (activeStudy || study)?.patientName, age: (activeStudy || study)?.age, gender: (activeStudy || study)?.gender, mrNumber: (activeStudy || study)?.patientMrn || (activeStudy || study)?.patientId, clinicalHistory: history }}
+            study={targetStudy}
+            patient={{ fullName: targetStudy.patientName, age: targetStudy.age, gender: targetStudy.gender, mrNumber: targetStudy.patientMrn || targetStudy.patientId, clinicalHistory: history }}
             report={{ id: reportId, findings, impression, technique, clinicalHistory: history, status }}
-            pgrName={activeStudy?.assignedRadiologistName || 'Resident Radiologist'}
+            pgrName={targetStudy.assignedRadiologistName || 'Resident Radiologist'}
             onPgrNameChange={() => {}} consultantName={consultantName} onConsultantNameChange={setConsultantName}
           />
         )}

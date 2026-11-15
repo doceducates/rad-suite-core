@@ -17,7 +17,12 @@ export interface UseVoiceStudioDictationOptions {
   patientAge?: string;
   patientGender?: string;
   patientName?: string;
+  patientMrn?: string;
+  accessionNumber?: string;
+  studyId?: string;
+  source?: 'reporting_canvas' | 'comment' | 'voice_lab';
   radiologistName?: string;
+  autoStructure?: boolean;
   onSuccess?: (result: { rawTranscript: string; structured?: StructuredReportData | null }) => void;
   onError?: (error: string) => void;
 }
@@ -109,8 +114,12 @@ export function useVoiceStudioDictation(options: UseVoiceStudioDictationOptions 
             if (options.patientAge) formData.append('patientAge', options.patientAge);
             if (options.patientGender) formData.append('patientGender', options.patientGender);
             if (options.patientName) formData.append('patientName', options.patientName);
+            if (options.patientMrn) formData.append('patientMrn', options.patientMrn);
+            if (options.accessionNumber) formData.append('accessionNumber', options.accessionNumber);
+            if (options.studyId) formData.append('studyId', options.studyId);
             if (options.radiologistName) formData.append('radiologistName', options.radiologistName);
-            formData.append('autoStructure', 'true');
+            formData.append('source', options.source || 'reporting_canvas');
+            formData.append('autoStructure', options.autoStructure !== false ? 'true' : 'false');
 
             const res = await fetch('/api/ai/voicestudio', {
               method: 'POST',

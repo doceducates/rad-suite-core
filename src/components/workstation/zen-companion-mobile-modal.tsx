@@ -33,7 +33,7 @@ interface ZenCompanionMobileModalProps {
   findings: string;
   impression: string;
   clinicalHistory?: string;
-  onSendToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSendToHmis?: (options?: { deepVerify?: boolean }) => void;
   sendingHmis?: boolean;
   onRevertHmis?: () => void;
   revertingHmis?: boolean;

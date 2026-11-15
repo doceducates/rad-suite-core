@@ -50,20 +50,23 @@ export function consolidatePatientStudies(cases: PacsStudyResult[]): PacsStudyRe
     }
 
     // Multiple studies for the same patient:
-    // Pick primary study: prefer STAT priority, or claimed/in-progress, or first in sort order
+    // Prefer active (non-cancelled) studies as primary and in candidate group
+    const nonCancelled = group.filter((s) => (s.status as string) !== 'cancelled');
+    const effectiveGroup = nonCancelled.length > 0 ? nonCancelled : group;
+
     const primary =
-      group.find((s) => s.priority === 'stat') ||
-      group.find((s) => s.status === 'draft' || s.status === 'preliminary' || (s.status as string) === 'in_progress') ||
-      group[0];
+      effectiveGroup.find((s) => s.priority === 'stat') ||
+      effectiveGroup.find((s) => s.status === 'draft' || s.status === 'preliminary' || (s.status as string) === 'in_progress') ||
+      effectiveGroup[0];
 
-    const isStat = group.some((s) => s.priority === 'stat');
-    const hasCritical = group.some((s) => Boolean(s.criticalFinding));
-    const anyHasImages = group.some((s) => Boolean(s.hasImages));
+    const isStat = effectiveGroup.some((s) => s.priority === 'stat');
+    const hasCritical = effectiveGroup.some((s) => Boolean(s.criticalFinding));
+    const anyHasImages = effectiveGroup.some((s) => Boolean(s.hasImages));
 
-    const totalInstances = group.reduce((sum, s) => sum + (s.numInstances || 0), 0);
-    const totalSeries = group.reduce((sum, s) => sum + (s.numSeries || 0), 0);
+    const totalInstances = effectiveGroup.reduce((sum, s) => sum + (s.numInstances || 0), 0);
+    const totalSeries = effectiveGroup.reduce((sum, s) => sum + (s.numSeries || 0), 0);
 
-    const companionStudies = group
+    const companionStudies = effectiveGroup
       .filter((s) => s.accessionNumber.toUpperCase() !== primary.accessionNumber.toUpperCase())
       .map((s) => ({
         accessionNumber: s.accessionNumber,
@@ -77,16 +80,16 @@ export function consolidatePatientStudies(cases: PacsStudyResult[]): PacsStudyRe
     consolidated.push({
       item: {
         ...primary,
-        isMultiStudy: true,
-        duplicateCount: group.length,
+        isMultiStudy: effectiveGroup.length > 1,
+        duplicateCount: effectiveGroup.length,
         priority: isStat ? 'stat' : primary.priority,
         criticalFinding: hasCritical,
         hasImages: anyHasImages,
         numInstances: totalInstances || primary.numInstances,
         numSeries: totalSeries || primary.numSeries,
-        studies: group,
+        studies: effectiveGroup,
         companionStudies,
-        diagnosisHighlight: primary.diagnosisHighlight || group.find((s) => s.diagnosisHighlight)?.diagnosisHighlight,
+        diagnosisHighlight: primary.diagnosisHighlight || effectiveGroup.find((s) => s.diagnosisHighlight)?.diagnosisHighlight,
       },
       pos,
     });

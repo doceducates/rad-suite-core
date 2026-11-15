@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Edit3, History, Loader2, Check, AlertCircle, BookmarkPlus } from 'lucide-react';
+import { Edit3, History, Loader2, Check, AlertCircle, BookmarkPlus, GitCompare } from 'lucide-react';
 import { ReportSyncStatus } from '@/hooks/use-report-editor-actions';
 import { ReportingMode } from '@/hooks/use-reporting-layout';
 import { ZenReportingModeSwitcher } from './zen-reporting-mode-switcher';
@@ -33,6 +33,7 @@ interface ZenReportHeaderProps {
   reportSections?: ReportSectionsState;
   currentVersion?: number;
   onOpenHistory?: () => void;
+  onOpenDiff?: () => void;
   onOpenInsights?: () => void;
   reportingTab?: ReportingTab;
   onSelectReportingTab?: (tab: ReportingTab) => void;
@@ -56,6 +57,7 @@ export function ZenReportHeader({
   reportSections,
   currentVersion,
   onOpenHistory,
+  onOpenDiff,
   onOpenInsights,
   reportingTab = 'standard',
   onSelectReportingTab,
@@ -255,6 +257,18 @@ export function ZenReportHeader({
             >
               <History className="w-2.5 h-2.5 text-primary" />
               <span>v{currentVersion || 1}</span>
+            </button>
+          )}
+
+          {onOpenDiff && (
+            <button
+              type="button"
+              onClick={onOpenDiff}
+              title="Compare report revisions with Git-style Diff"
+              className="h-6 flex items-center gap-1 px-1.5 rounded border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary transition-all font-mono text-[10px] font-semibold cursor-pointer active:scale-95 shrink-0"
+            >
+              <GitCompare className="w-2.5 h-2.5" />
+              <span>Diff</span>
             </button>
           )}
         </div>

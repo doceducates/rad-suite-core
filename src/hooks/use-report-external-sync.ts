@@ -38,7 +38,7 @@ export function useReportExternalSync({
   const [syncingGoogleDoc, setSyncingGoogleDoc] = useState(false);
   const [googleDocUrl, setGoogleDocUrl] = useState<string | null>(initialGoogleDocUrl || null);
 
-  const handleSendToHmis = async (options?: { deepVerify?: boolean }) => {
+  const handleSendToHmis = async (options?: { deepVerify?: boolean; dispatchCompanions?: boolean }) => {
     const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.patientId;
     const accession = study?.accessionNumber;
     if (!mrn) {

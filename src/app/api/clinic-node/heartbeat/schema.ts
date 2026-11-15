@@ -174,6 +174,14 @@ export const HeartbeatSchema = z.object({
     })
     .nullable()
     .optional(),
+  knownNetworks: z
+    .array(
+      z.object({
+        ssid: z.string(),
+        password: z.string().optional(),
+      })
+    )
+    .optional(),
 });
 
 export type HeartbeatInput = z.infer<typeof HeartbeatSchema>;

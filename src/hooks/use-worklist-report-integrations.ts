@@ -3,7 +3,7 @@
 // Layer 4 (Presentation Hook): Remote Integrations (HMIS & Google Docs) for Worklist Report Modal
 // Strict File Size Invariant: Target < 250 lines
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { clinicalTextToHtml } from '@/lib/clinical-format';
 import { notify } from '@/services/notification.service';
 import type { PacsStudyResult } from '@/types/pacs';
@@ -37,13 +37,13 @@ export function useWorklistReportIntegrations({
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [submittingHmis, setSubmittingHmis] = useState(false);
 
-  const resetNotices = () => {
+  const resetNotices = useCallback(() => {
     setHmisNotice(null);
     setGoogleNotice(null);
     setGoogleDocUrl(null);
-  };
+  }, []);
 
-  const handleSendToHmis = async (options?: { deepVerify?: boolean; dispatchCompanions?: boolean }) => {
+  const handleSendToHmis = useCallback(async (options?: { deepVerify?: boolean; dispatchCompanions?: boolean }) => {
     if (!study) return;
     const mrn = study.patientMrn || study.patientId;
     if (!mrn) {
@@ -52,55 +52,54 @@ export function useWorklistReportIntegrations({
       return;
     }
 
-    import('@/services/hmis/hmis-background-queue.service').then(({ enqueueHmisDrafts }) => {
-      const draftItems: any[] = [
-        {
-          studyId: study.studyId,
-          accessionNumber: study.accessionNumber || 'UNKNOWN',
-          patientMrn: mrn,
-          patientName: study.patientName,
-          scanType: study.studyDescription,
-          modality: study.modality,
-          bodyPart: study.bodyPart,
-          hmisCpt: study.hmisCpt,
-          hmisInvestigationId: study.hmisInvestigationId || (study as any).investigationId,
-          technique,
-          findings: clinicalTextToHtml(findings),
-          impression: clinicalTextToHtml(impression),
-          clinicalHistory: history,
-        },
-      ];
+    const { enqueueHmisDrafts } = await import('@/services/hmis/hmis-background-queue.service');
+    const draftItems: any[] = [
+      {
+        studyId: study.studyId,
+        accessionNumber: study.accessionNumber || 'UNKNOWN',
+        patientMrn: mrn,
+        patientName: study.patientName,
+        scanType: study.studyDescription,
+        modality: study.modality,
+        bodyPart: study.bodyPart,
+        hmisCpt: study.hmisCpt,
+        hmisInvestigationId: study.hmisInvestigationId || (study as any).investigationId,
+        technique,
+        findings: clinicalTextToHtml(findings),
+        impression: clinicalTextToHtml(impression),
+        clinicalHistory: history,
+      },
+    ];
 
-      if (options?.dispatchCompanions && Array.isArray(study.companionStudies)) {
-        for (const cs of study.companionStudies) {
-          if (cs.accessionNumber && cs.accessionNumber !== study.accessionNumber) {
-            draftItems.push({
-              studyId: cs.studyId,
-              accessionNumber: cs.accessionNumber,
-              patientMrn: mrn,
-              patientName: study.patientName,
-              scanType: cs.studyDescription || study.studyDescription,
-              modality: cs.modality || study.modality,
-              bodyPart: cs.bodyPart || study.bodyPart,
-              hmisCpt: cs.hmisCpt,
-              hmisInvestigationId: cs.hmisInvestigationId || (cs as any).investigationId,
-              technique,
-              findings: clinicalTextToHtml(findings),
-              impression: clinicalTextToHtml(impression),
-              clinicalHistory: history,
-            });
-          }
+    if (options?.dispatchCompanions && Array.isArray(study.companionStudies)) {
+      for (const cs of study.companionStudies) {
+        if (cs.accessionNumber && cs.accessionNumber !== study.accessionNumber) {
+          draftItems.push({
+            studyId: (cs as any).studyId || study.studyId,
+            accessionNumber: cs.accessionNumber,
+            patientMrn: mrn,
+            patientName: study.patientName,
+            scanType: cs.studyDescription || study.studyDescription,
+            modality: cs.modality || study.modality,
+            bodyPart: (cs as any).bodyPart || study.bodyPart,
+            hmisCpt: (cs as any).hmisCpt || study.hmisCpt,
+            hmisInvestigationId: (cs as any).hmisInvestigationId || (cs as any).investigationId || study.hmisInvestigationId,
+            technique,
+            findings: clinicalTextToHtml(findings),
+            impression: clinicalTextToHtml(impression),
+            clinicalHistory: history,
+          });
         }
       }
+    }
 
-      enqueueHmisDrafts(draftItems, {
-        deepVerify: options?.deepVerify,
-        originPath: typeof window !== 'undefined' ? window.location.pathname : '',
-      });
+    enqueueHmisDrafts(draftItems, {
+      deepVerify: options?.deepVerify,
+      originPath: typeof window !== 'undefined' ? window.location.pathname : '',
     });
-  };
+  }, [study, technique, findings, impression, history, setErrorMessage]);
 
-  const handleRevertHmis = async () => {
+  const handleRevertHmis = useCallback(async () => {
     if (!study) return;
     setRevertingHmis(true);
     setErrorMessage(null);
@@ -129,9 +128,9 @@ export function useWorklistReportIntegrations({
     } finally {
       setRevertingHmis(false);
     }
-  };
+  }, [study, setErrorMessage]);
 
-  const handleSyncGoogleDoc = async () => {
+  const handleSyncGoogleDoc = useCallback(async () => {
     setSyncingGoogleDoc(true);
     setErrorMessage(null);
     try {
@@ -162,9 +161,9 @@ export function useWorklistReportIntegrations({
     } finally {
       setSyncingGoogleDoc(false);
     }
-  };
+  }, [reportId, onEnsureReportSaved, setErrorMessage]);
 
-  const handleSubmitFinalToHmis = async (options?: { deepVerify?: boolean }) => {
+  const handleSubmitFinalToHmis = useCallback(async (options?: { deepVerify?: boolean }) => {
     if (!study) return;
     const mrn = study.patientMrn || study.patientId;
     if (!mrn) {
@@ -226,7 +225,7 @@ export function useWorklistReportIntegrations({
     } finally {
       setSubmittingHmis(false);
     }
-  };
+  }, [study, technique, findings, impression, history, setErrorMessage]);
 
   return {
     sendingHmis,

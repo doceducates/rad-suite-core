@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const expectedSecret = process.env.CLINIC_NODE_SECRET || 'clinic-secret-token';
 
     if (token !== expectedSecret && req.headers.get('x-clinic-token') !== expectedSecret) {
-      const cookie = req.cookies.get('rad_session')?.value;
+      const cookie = req.cookies.get('rad_suite_session')?.value || req.cookies.get('rad_session')?.value;
       if (!cookie && process.env.NODE_ENV === 'production') {
         return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
       }

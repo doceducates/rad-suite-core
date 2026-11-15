@@ -14,6 +14,9 @@ export interface UseQuickPolishReportParams {
   patientGender?: string;
   patientName?: string;
   pgrName?: string;
+  reportStyle?: string;
+  impressionStyle?: string;
+  consultantNotes?: string;
 }
 
 export function useQuickPolishReport({
@@ -26,13 +29,22 @@ export function useQuickPolishReport({
   patientGender,
   patientName,
   pgrName,
+  reportStyle = 'categorized',
+  impressionStyle = 'local_high_yield',
+  consultantNotes,
 }: UseQuickPolishReportParams) {
   const [isPolishingWholeReport, setIsPolishingWholeReport] = useState(false);
   const [polishNotice, setPolishNotice] = useState<string | null>(null);
 
-  const handleQuickPolishWholeReport = async () => {
+  const handleQuickPolishWholeReport = async (overrideParams?: {
+    findings?: string;
+    consultantNotes?: string;
+    reportStyle?: string;
+    impressionStyle?: string;
+  }) => {
     if (isPolishingWholeReport) return;
-    const plainFindings = (report.findings || '').replace(/<[^>]*>/g, '').trim();
+    const effectiveFindings = overrideParams?.findings || report.findings || '';
+    const plainFindings = effectiveFindings.replace(/<[^>]*>/g, '').trim();
     if (!plainFindings) {
       setPolishNotice('⚠️ Please enter or dictate findings first before polishing.');
       setTimeout(() => setPolishNotice(null), 4000);
@@ -41,14 +53,14 @@ export function useQuickPolishReport({
 
     try {
       setIsPolishingWholeReport(true);
-      setPolishNotice('✨ Polishing whole report with Local AI (~60s)...');
+      setPolishNotice('✨ Synthesizing & polishing report with AI...');
       const res = await fetch('/api/ai/polish-report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clinicalHistory: report.clinicalHistory,
           technique: report.technique,
-          findings: report.findings,
+          findings: effectiveFindings,
           impression: report.impression,
           modality,
           studyDescription,
@@ -56,6 +68,9 @@ export function useQuickPolishReport({
           patientGender,
           patientName,
           radiologistName: pgrName,
+          reportStyle: overrideParams?.reportStyle || reportStyle,
+          impressionStyle: overrideParams?.impressionStyle || impressionStyle,
+          consultantNotes: overrideParams?.consultantNotes || consultantNotes,
         }),
       });
       const data = await res.json();

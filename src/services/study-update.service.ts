@@ -78,22 +78,139 @@ export async function updatePatientAndStudyDetails(
   if (newAcc && newAcc !== study.accessionNumber) {
     const [conflict] = await db.select().from(studies).where(eq(studies.accessionNumber, newAcc)).limit(1);
     if (conflict) {
-      throw new Error(`Accession number "${newAcc}" is already in use by another study.`);
+      if (input.mergeIfConflict) {
+        const { mergeManualCaseToHmis } = await import('./case-merge.service');
+        await mergeManualCaseToHmis(
+          { sourceAccession: study.accessionNumber, targetAccession: newAcc, notes: 'Auto-merged via details update' },
+          user
+        );
+        const [targetStudy] = await db.select().from(studies).where(eq(studies.id, conflict.id)).limit(1);
+        const [targetPatient] = await db.select().from(patients).where(eq(patients.id, targetStudy.patientId)).limit(1);
+        const mappedTarget: PacsStudyResult = {
+          accessionNumber: targetStudy.accessionNumber,
+          patientName: targetPatient.fullName,
+          patientMrn: targetPatient.mrNumber,
+          patientId: targetPatient.mrNumber,
+          age: targetPatient.age,
+          gender: targetPatient.gender as any,
+          dateOfBirth: targetPatient.dob || undefined,
+          modality: targetStudy.modality,
+          studyDescription: targetStudy.scanType,
+          studyDate: targetStudy.scheduledAt ? new Date(targetStudy.scheduledAt).toISOString() : new Date().toISOString(),
+          studyTime: targetStudy.scheduledAt ? new Date(targetStudy.scheduledAt).toTimeString().slice(0, 8) : undefined,
+          numSeries: 1,
+          numInstances: 1,
+          pacsServerAe: 'DATABASE',
+          studyInstanceUid: targetStudy.id,
+          source: 'worklist',
+        };
+        return { success: true, study: mappedTarget, merged: true } as any;
+      }
+
+      const [conflictPat] = await db.select().from(patients).where(eq(patients.id, conflict.patientId)).limit(1);
+      const err: any = new Error(
+        `Accession number "${newAcc}" is already in use by another study (${conflictPat?.fullName || 'Patient'} - ${conflict.scanType}).`
+      );
+      err.isConflict = true;
+      err.conflictCode = 'ACCESSION_EXISTS';
+      err.conflictStudy = {
+        accessionNumber: conflict.accessionNumber,
+        patientName: conflictPat?.fullName || 'Unknown Patient',
+        patientMrn: conflictPat?.mrNumber || '',
+        scanType: conflict.scanType,
+        modality: conflict.modality,
+        status: conflict.status,
+      };
+      throw err;
     }
   }
 
-  // 3. Update Patient record
+  // 3. Update Patient record & handle MRN collisions
   if (patient) {
+    let targetPatientId = patient.id;
+
+    if (newMrn && newMrn !== patient.mrNumber) {
+      const [existingPatientWithMrn] = await db
+        .select()
+        .from(patients)
+        .where(eq(patients.mrNumber, newMrn))
+        .limit(1);
+
+      if (existingPatientWithMrn && existingPatientWithMrn.id !== patient.id) {
+        // Patient with this MRN already exists. Check if they have an active study matching this one.
+        const existingPatientStudies = await db
+          .select()
+          .from(studies)
+          .where(eq(studies.patientId, existingPatientWithMrn.id));
+
+        const matchingStudy = existingPatientStudies.find(
+          (s) => s.accessionNumber.toUpperCase() === newAcc || s.id === newAcc
+        );
+
+        if (matchingStudy && matchingStudy.id !== study.id) {
+          if (input.mergeIfConflict) {
+            const { mergeManualCaseToHmis } = await import('./case-merge.service');
+            await mergeManualCaseToHmis(
+              { sourceAccession: study.accessionNumber, targetAccession: matchingStudy.accessionNumber, notes: 'MRN collision auto-merge' },
+              user
+            );
+            const [mergedStudy] = await db.select().from(studies).where(eq(studies.id, matchingStudy.id)).limit(1);
+            return {
+              success: true,
+              study: {
+                accessionNumber: mergedStudy.accessionNumber,
+                patientName: existingPatientWithMrn.fullName,
+                patientMrn: existingPatientWithMrn.mrNumber,
+                patientId: existingPatientWithMrn.mrNumber,
+                age: existingPatientWithMrn.age,
+                gender: existingPatientWithMrn.gender as any,
+                dateOfBirth: existingPatientWithMrn.dob || undefined,
+                modality: mergedStudy.modality,
+                studyDescription: mergedStudy.scanType,
+                studyDate: mergedStudy.scheduledAt ? new Date(mergedStudy.scheduledAt).toISOString() : new Date().toISOString(),
+                numSeries: 1,
+                numInstances: 1,
+                pacsServerAe: 'DATABASE',
+                studyInstanceUid: mergedStudy.id,
+                source: 'worklist',
+              },
+              merged: true,
+            } as any;
+          }
+
+          const err: any = new Error(
+            `Patient with MRN "${newMrn}" (${existingPatientWithMrn.fullName}) already exists with study "${matchingStudy.accessionNumber}".`
+          );
+          err.isConflict = true;
+          err.conflictCode = 'MRN_STUDY_EXISTS';
+          err.conflictStudy = {
+            accessionNumber: matchingStudy.accessionNumber,
+            patientName: existingPatientWithMrn.fullName,
+            patientMrn: existingPatientWithMrn.mrNumber,
+            scanType: matchingStudy.scanType,
+            modality: matchingStudy.modality,
+            status: matchingStudy.status,
+          };
+          throw err;
+        }
+
+        // Reassign current study and any companion studies of the patient to this existing patient record
+        await db.update(studies).set({ patientId: existingPatientWithMrn.id }).where(eq(studies.patientId, patient.id));
+        targetPatientId = existingPatientWithMrn.id;
+        patient = existingPatientWithMrn;
+      }
+    }
+
     const patientUpdates: Record<string, any> = {};
     if (input.patientName?.trim()) patientUpdates.fullName = input.patientName.trim();
-    if (newMrn) patientUpdates.mrNumber = newMrn;
+    if (newMrn && targetPatientId === patient.id) patientUpdates.mrNumber = newMrn;
     if (input.age !== undefined && input.age >= 0) patientUpdates.age = input.age;
     if (input.gender) patientUpdates.gender = input.gender;
     if (input.dob) patientUpdates.dob = input.dob;
     if (input.phone !== undefined) patientUpdates.phone = input.phone.trim();
 
     if (Object.keys(patientUpdates).length > 0) {
-      await db.update(patients).set(patientUpdates as any).where(eq(patients.id, patient.id));
+      await db.update(patients).set(patientUpdates as any).where(eq(patients.id, targetPatientId));
     }
   }
 
@@ -116,6 +233,17 @@ export async function updatePatientAndStudyDetails(
 
   if (Object.keys(studyUpdates).length > 0) {
     await db.update(studies).set(studyUpdates as any).where(eq(studies.id, study.id));
+  }
+
+  // If accession was renamed, sync corresponding hmis_draft_vault entries
+  if (newAcc && newAcc !== study.accessionNumber) {
+    try {
+      const { hmisDraftVault } = await import('@/db/schema');
+      await db
+        .update(hmisDraftVault)
+        .set({ accession: newAcc, patientMrn: newMrn || patient?.mrNumber || '' })
+        .where(eq(hmisDraftVault.accession, study.accessionNumber));
+    } catch {}
   }
 
   await logAudit({

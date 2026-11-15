@@ -65,13 +65,22 @@ function ToastCard({ notification }: { notification: ToastNotification }) {
       {icons[notification.type]}
 
       <div className="flex-1 min-w-0 pr-1">
-        <p className="text-xs font-medium text-on-surface leading-snug break-words">
+        <p className="text-xs font-semibold text-on-surface leading-snug break-words">
           {notification.message}
         </p>
         {notification.description && (
-          <p className="text-[11px] text-secondary mt-1 leading-normal break-words">
+          <div
+            className={cn(
+              'text-[11px] mt-1.5 leading-relaxed break-words rounded p-1.5',
+              notification.type === 'error'
+                ? 'bg-error/10 text-error border border-error/25 font-mono text-[10.5px]'
+                : notification.type === 'warning'
+                ? 'bg-tertiary/10 text-tertiary border border-tertiary/25'
+                : 'text-secondary'
+            )}
+          >
             {notification.description}
-          </p>
+          </div>
         )}
         {notification.actionLabel && notification.onAction && (
           <button

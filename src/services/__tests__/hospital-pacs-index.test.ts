@@ -176,7 +176,7 @@ describe('hospital-pacs-index.service', () => {
     expect(found?.pacsSource).toBe('CLINIC_NODE');
   });
 
-  it('auto-broadens 48h search to all dates when text search yields 0 matches in 48h', async () => {
+  it('respects 48h date filter during text search without auto-broadening', async () => {
     // Insert a study scanned 20 days ago
     await indexHospitalPacsStudies([
       {
@@ -190,14 +190,22 @@ describe('hospital-pacs-index.service', () => {
       },
     ]);
 
-    // Query with default '48h' preset but specific text search 'eman'
+    // Query with default '48h' preset and specific text search 'eman'
     const res = await queryIndexedHospitalPacs({
       search: 'eman',
       datePreset: '48h',
     });
 
-    // Should automatically expand to all dates and find Eman
-    expect(res.total).toBeGreaterThanOrEqual(1);
-    expect(res.studies.some((s) => s.patientName === 'EMAN FATIMA')).toBe(true);
+    // Should strictly respect 48h filter and return 0 matches
+    expect(res.total).toBe(0);
+    expect(res.studies.length).toBe(0);
+
+    // Querying with datePreset: 'all' finds the study
+    const allRes = await queryIndexedHospitalPacs({
+      search: 'eman',
+      datePreset: 'all',
+    });
+    expect(allRes.total).toBeGreaterThanOrEqual(1);
+    expect(allRes.studies.some((s) => s.patientName === 'EMAN FATIMA')).toBe(true);
   });
 });

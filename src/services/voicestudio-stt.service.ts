@@ -1,12 +1,16 @@
 /**
  * VoiceStudio Local STT Service (Layer 2 - Domain/Services)
  * Interfaces with local CUDA-accelerated VoiceStudio instance on port 3900.
- * Injects modality-specific prompt biasing to optimize radiology speech recognition.
+ * Injects dynamic medical vocabulary hints to optimize radiology speech recognition.
  */
+import fs from 'fs';
+import path from 'path';
 import { config } from '@/lib/config';
+import { buildAcousticVocabularyPrompt } from './clinical-vocabulary.service';
 
 export interface VoiceStudioTranscribeOptions {
-  audioBuffer: Buffer;
+  audioBuffer?: Buffer;
+  audioUrl?: string;
   mimeType?: string;
   modality?: string;
   studyDescription?: string;
@@ -26,36 +30,46 @@ export interface VoiceStudioTranscribeResult {
 const DEFAULT_VOICESTUDIO_URL = config.voiceStudioUrl || 'http://127.0.0.1:3900';
 
 /**
- * Generates an acoustic conditioning prompt to bias Whisper towards specialized radiology lexicon.
+ * Resolves an audio buffer from a file path, URL, or raw buffer.
  */
-export function buildRadiologyAcousticPrompt(
-  modality = 'CT',
-  studyDescription?: string,
-  clinicalHistory?: string
-): string {
-  const normModality = modality.toUpperCase();
-  const desc = studyDescription ? `Study: ${studyDescription}. ` : '';
-  const hist = clinicalHistory ? `Indication: ${clinicalHistory}. ` : '';
-
-  let modalitySpecificTerms = '';
-  if (normModality.includes('MR')) {
-    modalitySpecificTerms =
-      'T1-weighted, T2-weighted, FLAIR, DWI, ADC, gradient echo, contrast enhancement, hyperintense, hypointense, isointense, thecal sac, marrow signal, disc bulge, ligamentum flavum, neural foramina, cauda equina.';
-  } else if (normModality.includes('CT')) {
-    modalitySpecificTerms =
-      'axial, coronal, sagittal, attenuation, Hounsfield units, hypodense, hyperdense, isodense, contrast enhancement, pulmonary vasculature, main PA patent, embolus, thrombus, parenchymal, consolidation, effusion, lymphadenopathy, calvarium.';
-  } else if (normModality.includes('X-RAY') || normModality.includes('XR')) {
-    modalitySpecificTerms =
-      'cardiothoracic ratio, costophrenic angles, infiltrates, opacity, lucency, fracture, subluxation, osteopenia, cortical alignment.';
-  } else {
-    modalitySpecificTerms =
-      'echogenicity, hypoechoic, hyperechoic, acoustic shadowing, through transmission, doppler flow, parenchymal.';
+export function resolveAudioBuffer(
+  audioBuffer?: Buffer,
+  audioUrl?: string
+): { buffer: Buffer; mimeType: string } | null {
+  if (audioBuffer && audioBuffer.length > 0) {
+    return { buffer: audioBuffer, mimeType: 'audio/webm' };
   }
 
-  return (
-    `Radiology examination dictation. Modality: ${normModality}. ${desc}${hist}` +
-    `Anatomical terminology: ${modalitySpecificTerms}`
-  ).trim();
+  if (audioUrl) {
+    // 1. Direct local media audio query: /api/media/audio?id=rec_... or /api/voice/recordings/stream?id=rec_...
+    const mediaIdMatch = audioUrl.match(/id=(rec_[0-9a-zA-Z_]+)/);
+    if (mediaIdMatch) {
+      const mediaId = mediaIdMatch[1];
+      const audioDir = path.join(process.cwd(), 'storage', 'media', 'audio');
+      const vaultDir = path.join(process.cwd(), 'storage', 'media', 'voice_vault');
+      for (const dir of [audioDir, vaultDir]) {
+        if (fs.existsSync(dir)) {
+          const matched = fs.readdirSync(dir).find((f) => f.startsWith(mediaId));
+          if (matched) {
+            const buf = fs.readFileSync(path.join(dir, matched));
+            const ext = path.extname(matched).toLowerCase();
+            const mimeType = ext === '.wav' ? 'audio/wav' : ext === '.mp4' ? 'audio/mp4' : 'audio/webm';
+            return { buffer: buf, mimeType };
+          }
+        }
+      }
+    }
+
+    // 2. Base64 Data URL
+    if (audioUrl.startsWith('data:audio/')) {
+      const parts = audioUrl.split(';base64,');
+      const mime = parts[0].replace('data:', '');
+      const buf = Buffer.from(parts[1], 'base64');
+      return { buffer: buf, mimeType: mime };
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -70,7 +84,7 @@ export async function checkVoiceStudioHealth(overrideUrl?: string): Promise<{
   const targetUrl = overrideUrl || DEFAULT_VOICESTUDIO_URL;
   try {
     const res = await fetch(`${targetUrl}/health`, {
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(2500),
     });
     if (res.ok) {
       const data = await res.json();
@@ -94,20 +108,25 @@ export async function transcribeAudioWithVoiceStudio(
 ): Promise<VoiceStudioTranscribeResult> {
   const {
     audioBuffer,
-    mimeType = 'audio/wav',
-    modality,
+    audioUrl,
+    mimeType = 'audio/webm',
+    modality = 'CT',
     studyDescription,
-    clinicalHistory,
     model = 'whisper-1',
     baseUrl = DEFAULT_VOICESTUDIO_URL,
   } = options;
 
-  if (!audioBuffer || audioBuffer.length === 0) {
-    return { success: false, error: 'Empty audio buffer provided' };
+  const resolved = resolveAudioBuffer(audioBuffer, audioUrl);
+  if (!resolved || resolved.buffer.length === 0) {
+    return { success: false, error: 'Empty or unresolvable audio buffer' };
   }
 
-  const prompt = buildRadiologyAcousticPrompt(modality, studyDescription, clinicalHistory);
-  const ext = mimeType.includes('webm') ? 'webm' : 'wav';
+  const effectiveBuffer = resolved.buffer;
+  const effectiveMime = resolved.mimeType || mimeType;
+
+  // Build acoustic condition prompt with learned medical vocabulary
+  const prompt = buildAcousticVocabularyPrompt(modality, studyDescription);
+  const ext = effectiveMime.includes('wav') ? 'wav' : 'webm';
   const boundary = `----VoiceStudioBoundary${Date.now()}`;
 
   const delimiter = `\r\n--${boundary}\r\n`;
@@ -117,11 +136,11 @@ export async function transcribeAudioWithVoiceStudio(
     `${delimiter}Content-Disposition: form-data; name="model"\r\n\r\n${model}` +
     `${delimiter}Content-Disposition: form-data; name="prompt"\r\n\r\n${prompt}` +
     `${delimiter}Content-Disposition: form-data; name="file"; filename="dictation.${ext}"\r\n` +
-    `Content-Type: ${mimeType}\r\n\r\n`;
+    `Content-Type: ${effectiveMime}\r\n\r\n`;
 
   const headerBuffer = Buffer.from(headerPart, 'utf-8');
   const footerBuffer = Buffer.from(closeDelimiter, 'utf-8');
-  const bodyBuffer = Buffer.concat([headerBuffer, audioBuffer, footerBuffer]);
+  const bodyBuffer = Buffer.concat([headerBuffer, effectiveBuffer, footerBuffer]);
 
   try {
     const res = await fetch(`${baseUrl}/v1/audio/transcriptions`, {

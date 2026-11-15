@@ -22,6 +22,7 @@ export interface ClinicalEditorProps {
   className?: string;
   frameless?: boolean;
   onAiAction?: (actionName: string) => void;
+  studyId?: string;
 }
 
 export interface SlashMenuItem {

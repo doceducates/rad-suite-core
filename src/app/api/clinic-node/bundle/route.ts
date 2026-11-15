@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { getClinicNodeStatus } from '@/services/clinic-node.service';
+import { DEFAULT_CLINIC_WIFI_NETWORKS } from '@/services/clinic-node-storage';
 import { getClinicHostFiles } from '@/services/clinic-node-manifest.service';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const archiverModule = require('archiver');
@@ -41,7 +42,7 @@ function isTokenAuthorized(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   try {
     if (!isTokenAuthorized(req)) {
-      const cookie = req.cookies.get('rad_session')?.value;
+      const cookie = req.cookies.get('rad_suite_session')?.value || req.cookies.get('rad_session')?.value;
       if (!cookie) {
         return NextResponse.json({ success: false, error: 'Unauthorized clinic token or session' }, { status: 401 });
       }
@@ -62,6 +63,7 @@ export async function GET(req: NextRequest) {
 
     const url = new URL(req.url);
     const targetNodeId = url.searchParams.get('nodeId') || undefined;
+    const reqOrigin = `${url.protocol}//${url.host}`.replace(/\/+$/, '');
 
     for (const f of filesToBundle) {
       const fullPath = path.join(scriptsDir, f);
@@ -71,6 +73,9 @@ export async function GET(req: NextRequest) {
             const rawConfig = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
             const clinicSecret = process.env.CLINIC_NODE_SECRET || 'clinic-secret-token';
             rawConfig.clinicNodeToken = clinicSecret;
+            if (reqOrigin && !reqOrigin.includes('localhost')) {
+              rawConfig.radSuiteUrl = reqOrigin;
+            }
 
             if (targetNodeId && targetNodeId !== 'auto' && targetNodeId !== 'new-node') {
               rawConfig.nodeId = targetNodeId;
@@ -85,12 +90,14 @@ export async function GET(req: NextRequest) {
                   }
                   if (nodeStatus.name) rawConfig.name = nodeStatus.name;
                   if (nodeStatus.hostname) rawConfig.primaryHostname = nodeStatus.hostname;
+                  rawConfig.knownNetworks = nodeStatus.knownNetworks || DEFAULT_CLINIC_WIFI_NETWORKS;
                 }
               } catch {}
             } else {
               rawConfig.nodeId = 'auto';
               rawConfig.name = 'auto';
               rawConfig.primaryHostname = '';
+              rawConfig.knownNetworks = DEFAULT_CLINIC_WIFI_NETWORKS;
             }
             archive.append(JSON.stringify(rawConfig, null, 2), { name: f });
             continue;

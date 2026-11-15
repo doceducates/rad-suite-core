@@ -15,6 +15,19 @@ export function getTopLevelBlock(editor: Editor, pos: number): TopLevelBlockInfo
   const clampedPos = Math.min(Math.max(0, pos), doc.content.size);
   const $pos = doc.resolve(clampedPos);
 
+  // If cursor is inside a listItem, return the listItem block
+  for (let d = $pos.depth; d >= 1; d--) {
+    const node = $pos.node(d);
+    if (node.type.name === 'listItem') {
+      return {
+        start: $pos.before(d),
+        end: $pos.after(d),
+        node,
+        index: $pos.index(d - 1),
+      };
+    }
+  }
+
   if ($pos.depth >= 1) {
     const start = $pos.before(1);
     const end = $pos.after(1);
@@ -140,9 +153,17 @@ export function turnBlockInto(
   const chain = editor.chain().focus().setTextSelection(focusPos);
 
   if (type === 'paragraph') {
-    chain.clearNodes().setParagraph().run();
+    if (editor.can().liftListItem('listItem')) {
+      chain.liftListItem('listItem').run();
+    } else {
+      chain.clearNodes().setParagraph().run();
+    }
   } else if (type === 'heading') {
-    chain.clearNodes().setHeading({ level: attrs?.level || 2 }).run();
+    if (editor.can().liftListItem('listItem')) {
+      chain.liftListItem('listItem').setHeading({ level: attrs?.level || 2 }).run();
+    } else {
+      chain.clearNodes().setHeading({ level: attrs?.level || 2 }).run();
+    }
   } else if (type === 'bulletList') {
     chain.clearNodes().toggleBulletList().run();
   } else if (type === 'orderedList') {

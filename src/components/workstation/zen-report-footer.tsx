@@ -14,9 +14,9 @@ interface ZenReportFooterProps {
   onToggleDictation: () => void;
   onSave: () => void;
   copyReportText?: string | (() => string | Promise<string>);
-  onSendToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSendToHmis?: (options?: { deepVerify?: boolean }) => void;
   sendingHmis?: boolean;
-  onSubmitToHmis?: (options?: { deepVerify: boolean }) => void;
+  onSubmitToHmis?: (options?: { deepVerify?: boolean }) => void;
   submittingHmis?: boolean;
   isFinalSubmitAllowed?: boolean;
   onRevertHmis?: () => void;
