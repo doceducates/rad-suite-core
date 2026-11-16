@@ -58,7 +58,6 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
   const [sourceFilter, setSourceFilter] = useState('all');
   const [showFilmCharges, setShowFilmCharges] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterValues>(defaultAdvancedFilters);
-
   const [sortField, setSortField] = useState<string>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [currentPage, setCurrentPage] = useState(1);
@@ -74,12 +73,8 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
   });
 
   const {
-    handleClaimCase,
-    handleBatchClaimCases,
-    handleReleaseCase,
-    handleStatusChange,
-    handleTrackCase,
-    handleBatchDeleteCases,
+    handleClaimCase, handleBatchClaimCases, handleReleaseCase,
+    handleStatusChange, handleTrackCase, handleBatchDeleteCases,
   } = useWorklistCaseActions(setCases, setTotalCount, setUpdatingId, setTrackingId);
 
   const autoSyncedRef = useRef(false);
@@ -92,12 +87,8 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
   }, []);
 
   const handleSort = (field: string) => {
-    if (sortField === field) {
-      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
+    setSortDirection((prev) => (sortField === field ? (prev === 'asc' ? 'desc' : 'asc') : 'asc'));
+    if (sortField !== field) setSortField(field);
     setCurrentPage(1);
   };
 
@@ -219,6 +210,36 @@ export function useWorklistCases(initialCases: PacsStudyResult[] = [], initialTo
       console.error('[LOCAL_SEARCH_ERR]', err);
     } finally {
       setLoading(false);
+    }
+
+    // Auto-cascade to All Dates if 0 local results with active relative date filter
+    if (localHits === 0 && advancedFilters.dateRange !== 'all') {
+      try {
+        const allDatesParams = buildWorklistQueryParams({
+          searchQuery: q,
+          statusFilter,
+          modalityFilter,
+          priorityFilter,
+          sourceFilter,
+          departmentFilter,
+          advancedFilters: { ...advancedFilters, dateRange: 'all' },
+          tabFilter,
+          sortField,
+          sortDirection,
+          pageSize,
+          currentPage: 1,
+          showFilmCharges,
+        });
+        const allRes = await fetch(`/api/worklist?${allDatesParams.toString()}`).then((r) => r.json());
+        if (allRes?.success && (allRes.cases || []).length > 0) {
+          setAdvancedFilters((prev) => ({ ...prev, dateRange: 'all' }));
+          setCases(allRes.cases);
+          setTotalCount(allRes.total || 0);
+          if (allRes.stats) setStats(allRes.stats);
+          notify.info(`Found ${allRes.total} case(s) across all dates (date filter expanded to All).`);
+          return;
+        }
+      } catch {}
     }
 
     // Auto-cascade to HMIS if 0 local results and query is an accession or MRN

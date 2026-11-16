@@ -88,7 +88,7 @@ export function ClinicTrackerCard({ telemetry }: ClinicTrackerCardProps) {
             </div>
           </div>
           <div className="p-2 rounded-xl border border-sky-500/25 bg-sky-500/5 text-center">
-            <div className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">Uploading S3</div>
+            <div className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">Uploading to Cloud</div>
             <div className="font-mono font-bold text-sm text-sky-600 dark:text-sky-400">
               {summary.uploading || 0}
             </div>
@@ -189,7 +189,7 @@ export function ClinicTrackerCard({ telemetry }: ClinicTrackerCardProps) {
               </span>
               <span className="font-bold text-xs text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
                 <UploadCloud className="w-3.5 h-3.5" />
-                Stage 2 — Uploading Sandbox to Cloud S3: {activeUpload.accession}
+                Stage 2 — Uploading Sandbox to Cloud VPS: {activeUpload.accession}
               </span>
             </div>
             <span className="font-mono text-xs font-bold text-sky-600 dark:text-sky-400">
@@ -229,7 +229,7 @@ export function ClinicTrackerCard({ telemetry }: ClinicTrackerCardProps) {
           <div className="flex items-center justify-between text-xs font-medium text-amber-700 dark:text-amber-400">
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />
-              <span>Pending Sandbox &rarr; Cloud S3 Upload Queue</span>
+              <span>Pending Sandbox &rarr; Cloud Upload Queue</span>
             </div>
             <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
               {uploadQueue.length} Waiting
@@ -288,7 +288,7 @@ export function ClinicTrackerCard({ telemetry }: ClinicTrackerCardProps) {
                     <td className="py-1.5 px-3 text-right">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="w-3 h-3" />
-                        <span>Synced to S3</span>
+                        <span>Synced to Cloud</span>
                       </span>
                     </td>
                   </tr>

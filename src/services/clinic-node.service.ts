@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import { logAudit } from './audit.service';
-import type { ClinicNodeTelemetry, ClinicActionType, InFlightStudyClaim } from './clinic-node.types';
+import type { ClinicNodeTelemetry, ClinicActionType, InFlightStudyClaim, PeerNodeInfo } from './clinic-node.types';
 import { applyClinicActionSettings } from './clinic-action-handler';
 import {
   reconcileNodeLeases,
@@ -38,11 +38,7 @@ const HEARTBEAT_TIMEOUT_MS = 45000;
 export function updateClinicNodeConfig(nodeId: string, updates: Partial<ClinicNodeTelemetry>): { success: boolean } {
   const store = getNodesStore();
   const current = store.get(nodeId) || { ...DEFAULT_TELEMETRY, nodeId };
-  const updated: ClinicNodeTelemetry = {
-    ...current,
-    ...updates,
-    disk: updates.disk ? { ...current.disk, ...updates.disk } : current.disk,
-  };
+  const updated: ClinicNodeTelemetry = { ...current, ...updates, disk: updates.disk ? { ...current.disk, ...updates.disk } : current.disk };
   store.set(nodeId, updated);
   writeRegistryDisk(store);
   return { success: true };
@@ -52,20 +48,9 @@ export function updateClinicNodeConfig(nodeId: string, updates: Partial<ClinicNo
 
 export function getClinicNodeStatus(nodeId?: string): ClinicNodeTelemetry {
   const store = getNodesStore();
-  let telemetry: ClinicNodeTelemetry | undefined;
-
-  if (nodeId && store.has(nodeId)) {
-    telemetry = store.get(nodeId);
-  } else if (!nodeId) {
-    const globalTel = (globalThis as any).__rad_suite_clinic_telemetry;
-    if (globalTel && store.has(globalTel.nodeId)) {
-      telemetry = globalTel;
-    }
-  }
-  if (!telemetry) {
-    telemetry = Array.from(store.values())[0] || store.get(DEFAULT_TELEMETRY.nodeId) || { ...DEFAULT_TELEMETRY };
-  }
-
+  const globalTel = (globalThis as any).__rad_suite_clinic_telemetry;
+  const targetId = nodeId || (globalTel && store.has(globalTel.nodeId) ? globalTel.nodeId : undefined);
+  const telemetry = (targetId ? store.get(targetId) : null) || Array.from(store.values())[0] || store.get(DEFAULT_TELEMETRY.nodeId) || { ...DEFAULT_TELEMETRY };
   const isOnline = telemetry.lastHeartbeat !== null && Date.now() - new Date(telemetry.lastHeartbeat).getTime() < HEARTBEAT_TIMEOUT_MS;
   return { ...telemetry, online: isOnline };
 }
@@ -131,9 +116,11 @@ export async function getClinicNodeStatusWithRelay(nodeId?: string): Promise<{
       }
     }
     for (const n of relayed.nodes) {
+      clearNodeDecommissioned(n.nodeId);
       const existing = store.get(n.nodeId) || { ...DEFAULT_TELEMETRY, nodeId: n.nodeId };
       store.set(n.nodeId, { ...existing, ...n, name: n.name || existing.name || n.nodeId, hostname: n.hostname || existing.hostname || '' });
     }
+    writeRegistryDisk(store);
     const all = getAllClinicNodes();
     const target = all.find((n) => n.nodeId === (nodeId || relayed.telemetry?.nodeId)) || all[0];
     (globalThis as any).__rad_suite_clinic_telemetry = target;
@@ -147,6 +134,7 @@ export function recordClinicHeartbeat(payload: Partial<ClinicNodeTelemetry> & { 
   success: boolean;
   pendingAction: string | null;
   inFlightStudies: InFlightStudyClaim[];
+  peerNodes?: PeerNodeInfo[];
 } {
   const targetId = payload.nodeId || DEFAULT_TELEMETRY.nodeId;
   if (isNodeDecommissioned(targetId)) {
@@ -204,6 +192,34 @@ export function recordClinicHeartbeat(payload: Partial<ClinicNodeTelemetry> & { 
     pendingAction: null,
   };
 
+  // Dynamic HA Failover: promote secondary if no active primary within 150s
+  const now = Date.now();
+  const otherNodes = Array.from(store.values()).filter((n) => n.nodeId !== targetId);
+  const activePrimary = otherNodes.find(
+    (n) => n.harvestSchedule?.enabled && n.lastHeartbeat && (now - new Date(n.lastHeartbeat).getTime() < 150000)
+  );
+
+  if (updated.peerCooperation?.autoFailover !== false) {
+    if (!activePrimary && !updated.harvestSchedule?.enabled) {
+      updated.harvestSchedule = { ...(updated.harvestSchedule || DEFAULT_TELEMETRY.harvestSchedule), enabled: true } as any;
+    } else if (activePrimary && updated.harvestSchedule?.enabled) {
+      updated.harvestSchedule = { ...updated.harvestSchedule, enabled: false } as any;
+    }
+  }
+
+  const peerNodes: PeerNodeInfo[] = otherNodes
+    .filter((n) => n.lastHeartbeat && (now - new Date(n.lastHeartbeat).getTime() < 300000) && n.lanIp && n.lanIp !== '127.0.0.1')
+    .map((n) => ({
+      nodeId: n.nodeId,
+      name: n.name || n.nodeId,
+      hostname: n.hostname || '',
+      lanIp: n.lanIp || '',
+      isPrimaryHarvester: Boolean(n.harvestSchedule?.enabled),
+      role: n.harvestSchedule?.enabled ? 'primary' : 'secondary_console',
+      orthancHttpPort: 18042,
+      lastHeartbeat: n.lastHeartbeat,
+    }));
+
   store.set(targetId, updated);
   writeRegistryDisk(store);
   (globalThis as any).__rad_suite_clinic_telemetry = updated;
@@ -213,6 +229,7 @@ export function recordClinicHeartbeat(payload: Partial<ClinicNodeTelemetry> & { 
     success: true,
     pendingAction: currentAction,
     inFlightStudies: getInFlightStudies(targetId),
+    peerNodes,
   };
 }
 

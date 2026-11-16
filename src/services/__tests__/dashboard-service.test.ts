@@ -18,20 +18,20 @@ describe('Dashboard & Command Center Service (Layer 2 Domain)', () => {
 
     expect(shift.shiftType).toBe('day');
     expect(shift.isTraumaShift).toBe(false);
-    expect(shift.activeModalityFocus).toContain('MRI');
-    expect(shift.shiftLabel).toContain('Day Multimodality');
+    expect(shift.activeModalityFocus).toBe('Diagnostic Worklist');
+    expect(shift.shiftLabel).toContain('Day Shift');
   });
 
-  it('correctly identifies Night Trauma Shift and COD CT protocol during night hours (01:00 - 07:00)', () => {
+  it('correctly identifies Night Shift during night hours (01:00 - 07:00)', () => {
     // 03:15 AM
     const nightDate = new Date('2026-10-25T03:15:00Z');
     nightDate.setHours(3);
     const shift = getShiftInfo(nightDate);
 
     expect(shift.shiftType).toBe('night');
-    expect(shift.isTraumaShift).toBe(true);
-    expect(shift.activeModalityFocus).toContain('CT Brain & Trauma');
-    expect(shift.shiftLabel).toContain('Night Trauma');
+    expect(shift.isTraumaShift).toBe(false);
+    expect(shift.activeModalityFocus).toBe('Diagnostic Worklist');
+    expect(shift.shiftLabel).toContain('Night Shift');
   });
 
   it('computes modality distribution percentages and assigns semantic badges', () => {

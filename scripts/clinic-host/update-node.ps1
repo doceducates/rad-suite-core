@@ -38,7 +38,10 @@ $files = @(
   "sync-case-slices.js",
   "wifi-hopper.js",
   "clinic-logger.js",
-  "network-policy.js"
+  "network-policy.js",
+  "clinic-handshake-client.js",
+  "clinic-agent-recovery.js",
+  "known-networks.json"
 )
 
 Write-Host "[+] Downloading all $($files.Count) edge scripts atomically from $RadSuiteUrl..." -ForegroundColor Green

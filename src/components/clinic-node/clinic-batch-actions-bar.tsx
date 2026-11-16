@@ -51,10 +51,10 @@ export function ClinicBatchActionsBar({
             onClick={onBatchUpload}
             disabled={isProcessing}
             className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 cursor-pointer"
-            title="Upload selected resident sandbox studies to Cloud S3"
+            title="Upload selected resident sandbox studies to Rad Suite Cloud VPS"
           >
             <UploadCloud className="w-3.5 h-3.5" />
-            <span>Upload S3 ({unsyncedCount})</span>
+            <span>Upload to Cloud ({unsyncedCount})</span>
           </Button>
         )}
 

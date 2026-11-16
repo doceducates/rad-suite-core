@@ -150,6 +150,19 @@ export interface StallWatchdogConfig {
 export interface PeerCooperationConfig {
   enabled: boolean;
   leaseTtlMinutes?: number;
+  peerMeshRelay?: boolean;
+  autoFailover?: boolean;
+}
+
+export interface PeerNodeInfo {
+  nodeId: string;
+  name: string;
+  hostname: string;
+  lanIp: string;
+  isPrimaryHarvester: boolean;
+  role: 'primary' | 'secondary_console';
+  orthancHttpPort: number;
+  lastHeartbeat?: string | null;
 }
 
 export interface InFlightStudyClaim {

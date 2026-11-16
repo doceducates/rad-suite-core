@@ -12,6 +12,7 @@ interface UseClinicPatientCatalogProps {
   syncedStudies?: any[];
   onAction?: (action: ClinicActionType, payload?: any) => Promise<void>;
   onRefreshNode?: () => void;
+  selectedNodeId?: string;
 }
 
 export function useClinicPatientCatalog({
@@ -19,6 +20,7 @@ export function useClinicPatientCatalog({
   syncedStudies = [],
   onAction,
   onRefreshNode,
+  selectedNodeId,
 }: UseClinicPatientCatalogProps) {
   const [queriedPacsStudies, setQueriedPacsStudies] = useState<UnifiedPatientStudy[]>([]);
   const [search, setSearch] = useState('');
@@ -177,9 +179,10 @@ export function useClinicPatientCatalog({
   const handleUploadStudy = async (study: UnifiedPatientStudy) => {
     setUploadingAcc(study.accessionNumber);
     try {
-      await clinicTaskTracker.enqueueUpload([
-        { accession: study.accessionNumber, patientName: study.patientName, modality: study.modality }
-      ]);
+      await clinicTaskTracker.enqueueUpload(
+        [{ accession: study.accessionNumber, patientName: study.patientName, modality: study.modality }],
+        selectedNodeId
+      );
       if (onRefreshNode) onRefreshNode();
     } finally {
       setUploadingAcc(null);
@@ -206,7 +209,8 @@ export function useClinicPatientCatalog({
     setIsBatchProcessing(true);
     try {
       await clinicTaskTracker.enqueueUpload(
-        targets.map((s) => ({ accession: s.accessionNumber, patientName: s.patientName, modality: s.modality }))
+        targets.map((s) => ({ accession: s.accessionNumber, patientName: s.patientName, modality: s.modality })),
+        selectedNodeId
       );
       setSelectedAccessions(new Set());
       if (onRefreshNode) onRefreshNode();
@@ -239,7 +243,8 @@ export function useClinicPatientCatalog({
     setIsBatchProcessing(true);
     try {
       await clinicTaskTracker.enqueuePull(
-        targets.map((s) => ({ accession: s.accessionNumber, patientName: s.patientName, modality: s.modality }))
+        targets.map((s) => ({ accession: s.accessionNumber, patientName: s.patientName, modality: s.modality })),
+        selectedNodeId
       );
       setSelectedAccessions(new Set());
       if (onRefreshNode) onRefreshNode();

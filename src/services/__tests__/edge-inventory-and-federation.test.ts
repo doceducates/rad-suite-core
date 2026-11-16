@@ -80,6 +80,47 @@ describe('Edge Local Inventory Module (Clinic PC Node)', () => {
 
     expect(inventoryModule.getStudyState('ACC_FAIL_001')).toBe('failed');
   });
+
+  it('automatically recovers stale downloading states older than 10 minutes', () => {
+    // Simulate a study stuck in downloading from 2 days ago (e.g. Samina Khalid case)
+    const elevenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    inventoryModule.saveInventory({
+      version: '2.0.0',
+      lastUpdated: elevenMinutesAgo,
+      studies: {
+        'SAMINA_MR': {
+          id: 'SAMINA_MR',
+          accession: 'SAMINA',
+          modality: 'MR',
+          patientName: 'SAMINA KHALID',
+          state: 'downloading',
+          s3Status: 'synced',
+          downloadedSlices: 92,
+          sandboxSlices: 92,
+          totalPacsSlices: 185,
+          downloadStartedAt: elevenMinutesAgo,
+        },
+        'UNSYNCED_MR': {
+          id: 'UNSYNCED_MR',
+          accession: 'UNSYNCED',
+          modality: 'MR',
+          state: 'downloading',
+          s3Status: 'not_uploaded',
+          downloadedSlices: 50,
+          sandboxSlices: 50,
+          downloadStartedAt: elevenMinutesAgo,
+        },
+      },
+    });
+
+    // When summary or getStudies is called, stale states must heal automatically
+    const summary = inventoryModule.getSummary();
+    expect(summary.downloading).toBe(0);
+    expect(summary.synced).toBe(1);
+    expect(summary.inSandbox).toBe(1);
+    expect(inventoryModule.getStudyState('SAMINA')).toBe('synced');
+    expect(inventoryModule.getStudyState('UNSYNCED')).toBe('in_sandbox');
+  });
 });
 
 // 2. Test Script Version Manifest Endpoint

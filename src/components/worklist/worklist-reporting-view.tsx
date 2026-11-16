@@ -46,6 +46,8 @@ interface WorklistReportingViewProps {
   onTrackCase: (acc: string) => Promise<void>;
   onRefresh: () => void;
   onSyncHmis: (opts?: any) => Promise<void>;
+  activeDateRange?: string;
+  onSearchAllDates?: () => void;
 }
 
 export function WorklistReportingView({
@@ -83,6 +85,8 @@ export function WorklistReportingView({
   onTrackCase,
   onRefresh,
   onSyncHmis,
+  activeDateRange,
+  onSearchAllDates,
 }: WorklistReportingViewProps) {
   const [pendingClaimStudy, setPendingClaimStudy] = useState<PacsStudyResult | null>(null);
   const [claimingModal, setClaimingModal] = useState(false);
@@ -202,6 +206,17 @@ export function WorklistReportingView({
             <div className="p-12 text-center text-secondary">
               <p className="font-semibold text-on-surface">No diagnostic cases found in local index</p>
               <p className="text-xs mt-1">Try adjusting your search criteria, modality filter, or date range.</p>
+              {searchQuery && activeDateRange && activeDateRange !== 'all' && onSearchAllDates && (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={onSearchAllDates}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-primary/40 text-primary text-xs font-semibold cursor-pointer transition-colors shadow-xs"
+                  >
+                    <span>🔍 Search &quot;{searchQuery}&quot; across all dates</span>
+                  </button>
+                </div>
+              )}
               {syncingHmis ? (
                 <div className="mt-3 flex items-center justify-center gap-2 text-xs text-primary animate-pulse font-medium">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />

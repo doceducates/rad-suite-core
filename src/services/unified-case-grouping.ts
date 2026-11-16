@@ -6,7 +6,11 @@ import type { PacsStudyResult } from '@/types/pacs';
  * case row per patient encounter. All accession numbers, modalities, descriptions,
  * and statuses are retained within study.studies for compact, organized rendering.
  */
-export function consolidatePatientStudies(cases: PacsStudyResult[]): PacsStudyResult[] {
+export function consolidatePatientStudies(
+  cases: PacsStudyResult[],
+  hideFilmCharges: boolean = true,
+  explicitSearchQuery?: string
+): PacsStudyResult[] {
   if (!cases || cases.length <= 1) return cases;
 
   const patientMap = new Map<string, PacsStudyResult[]>();
@@ -54,19 +58,44 @@ export function consolidatePatientStudies(cases: PacsStudyResult[]): PacsStudyRe
     const nonCancelled = group.filter((s) => (s.status as string) !== 'cancelled');
     const effectiveGroup = nonCancelled.length > 0 ? nonCancelled : group;
 
+    // Separate diagnostic scans from administrative film charges
+    const diagnosticScans = effectiveGroup.filter((s) => !s.isFilmCharges);
+    const hasDiagnosticScans = diagnosticScans.length > 0;
+
+    // Filter displayed studies based on hideFilmCharges:
+    // If hideFilmCharges is true:
+    // - If patient has diagnostic scans, exclude film charges from studies list unless explicitly searched
+    // - If patient has ONLY film charges (unacknowledged scan scenario), keep them so the encounter is visible
+    let displayStudies: PacsStudyResult[];
+    if (hideFilmCharges && hasDiagnosticScans) {
+      displayStudies = diagnosticScans;
+      if (explicitSearchQuery) {
+        const matchingFilms = effectiveGroup.filter(
+          (s) => s.isFilmCharges && s.accessionNumber.toLowerCase().includes(explicitSearchQuery.toLowerCase())
+        );
+        if (matchingFilms.length > 0) {
+          displayStudies = [...diagnosticScans, ...matchingFilms];
+        }
+      }
+    } else {
+      displayStudies = effectiveGroup;
+    }
+
+    const candidateGroup = hasDiagnosticScans ? diagnosticScans : effectiveGroup;
+
     const primary =
-      effectiveGroup.find((s) => s.priority === 'stat') ||
-      effectiveGroup.find((s) => s.status === 'draft' || s.status === 'preliminary' || (s.status as string) === 'in_progress') ||
-      effectiveGroup[0];
+      candidateGroup.find((s) => s.priority === 'stat') ||
+      candidateGroup.find((s) => s.status === 'draft' || s.status === 'preliminary' || (s.status as string) === 'in_progress') ||
+      candidateGroup[0];
 
-    const isStat = effectiveGroup.some((s) => s.priority === 'stat');
-    const hasCritical = effectiveGroup.some((s) => Boolean(s.criticalFinding));
-    const anyHasImages = effectiveGroup.some((s) => Boolean(s.hasImages));
+    const isStat = displayStudies.some((s) => s.priority === 'stat');
+    const hasCritical = displayStudies.some((s) => Boolean(s.criticalFinding));
+    const anyHasImages = displayStudies.some((s) => Boolean(s.hasImages));
 
-    const totalInstances = effectiveGroup.reduce((sum, s) => sum + (s.numInstances || 0), 0);
-    const totalSeries = effectiveGroup.reduce((sum, s) => sum + (s.numSeries || 0), 0);
+    const totalInstances = displayStudies.reduce((sum, s) => sum + (s.numInstances || 0), 0);
+    const totalSeries = displayStudies.reduce((sum, s) => sum + (s.numSeries || 0), 0);
 
-    const companionStudies = effectiveGroup
+    const companionStudies = displayStudies
       .filter((s) => s.accessionNumber.toUpperCase() !== primary.accessionNumber.toUpperCase())
       .map((s) => ({
         accessionNumber: s.accessionNumber,
@@ -80,16 +109,16 @@ export function consolidatePatientStudies(cases: PacsStudyResult[]): PacsStudyRe
     consolidated.push({
       item: {
         ...primary,
-        isMultiStudy: effectiveGroup.length > 1,
-        duplicateCount: effectiveGroup.length,
+        isMultiStudy: displayStudies.length > 1,
+        duplicateCount: displayStudies.length,
         priority: isStat ? 'stat' : primary.priority,
         criticalFinding: hasCritical,
         hasImages: anyHasImages,
         numInstances: totalInstances || primary.numInstances,
         numSeries: totalSeries || primary.numSeries,
-        studies: effectiveGroup,
+        studies: displayStudies,
         companionStudies,
-        diagnosisHighlight: primary.diagnosisHighlight || effectiveGroup.find((s) => s.diagnosisHighlight)?.diagnosisHighlight,
+        diagnosisHighlight: primary.diagnosisHighlight || displayStudies.find((s) => s.diagnosisHighlight)?.diagnosisHighlight,
       },
       pos,
     });

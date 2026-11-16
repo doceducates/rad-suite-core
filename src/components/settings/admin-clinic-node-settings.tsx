@@ -165,6 +165,7 @@ export function AdminClinicNodeSettings() {
           onAction={handleAction}
           onRefreshNode={() => fetchTelemetry(selectedNodeId)}
           loadingNode={loading}
+          selectedNodeId={selectedNodeId}
         />
       )}
 

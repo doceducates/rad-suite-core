@@ -15,6 +15,7 @@ interface ClinicUnifiedPatientTableProps {
   onAction?: (action: ClinicActionType, payload?: any) => Promise<void>;
   onRefreshNode?: () => void;
   loadingNode?: boolean;
+  selectedNodeId?: string;
 }
 
 export function ClinicUnifiedPatientTable({
@@ -23,6 +24,7 @@ export function ClinicUnifiedPatientTable({
   onAction,
   onRefreshNode,
   loadingNode = false,
+  selectedNodeId,
 }: ClinicUnifiedPatientTableProps) {
   const {
     allMergedStudies,
@@ -71,11 +73,18 @@ export function ClinicUnifiedPatientTable({
     syncedStudies,
     onAction,
     onRefreshNode,
+    selectedNodeId,
   });
 
   const totalSandboxSizeMb = useMemo(() => {
     return localStudies.reduce((acc, st) => acc + (st.sizeMb || 0), 0);
   }, [localStudies]);
+
+  const formattedSandboxSize = useMemo(() => {
+    if (totalSandboxSizeMb <= 0) return '0 MB';
+    if (totalSandboxSizeMb >= 1024) return `${(totalSandboxSizeMb / 1024).toFixed(1)} GB`;
+    return `${Math.round(totalSandboxSizeMb)} MB`;
+  }, [totalSandboxSizeMb]);
 
   const unsyncedSandboxCount = useMemo(() => {
     return localStudies.filter((s) => !s.isSyncedToS3 && s.state !== 'synced').length;
@@ -131,7 +140,7 @@ export function ClinicUnifiedPatientTable({
           </span>
           <span className="font-mono text-[11px] flex items-center gap-1.5 text-muted-foreground">
             <HardDrive className="w-3.5 h-3.5 text-primary" />
-            <span>Sandbox Disk: <strong className="text-foreground">{localStudies.length}</strong> cases ({Math.round(totalSandboxSizeMb)} MB)</span>
+            <span>Sandbox Disk: <strong className="text-foreground">{localStudies.length}</strong> cases ({formattedSandboxSize})</span>
           </span>
         </div>
 

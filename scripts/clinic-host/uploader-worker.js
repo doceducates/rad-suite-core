@@ -38,6 +38,92 @@ let isSyncRunning = false;
 let syncTimer = null;
 let lastSyncResult = null;
 let dailyStats = { date: new Date().toISOString().slice(0, 10), casesCount: 0, instancesCount: 0 };
+let peerNodes = [];
+
+async function runPeerMeshSync() {
+  const cfg = loadConfig();
+  if (cfg.peerCooperation?.peerMeshRelay === false || !Array.isArray(peerNodes) || peerNodes.length === 0) return;
+  const primaryPeer = peerNodes.find((p) => p.isPrimaryHarvester && p.lanIp && p.lanIp !== '127.0.0.1');
+  if (!primaryPeer) return;
+
+  const uq = safeRequire('./upload-queue');
+  const uploader = safeRequire('./s3-uploader');
+  const isAlreadySynced = uq.isAlreadySynced || (() => false);
+
+  try {
+    const peerHost = primaryPeer.lanIp;
+    const peerPort = primaryPeer.orthancHttpPort || 18042;
+    const studiesBuf = await new Promise((resolve, reject) => {
+      const req = http.request({ hostname: peerHost, port: peerPort, path: '/studies?expand', method: 'GET', timeout: 4000 }, (res) => {
+        if (res.statusCode !== 200) return reject(new Error(`Peer HTTP ${res.statusCode}`));
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c)).on('end', () => resolve(Buffer.concat(chunks)));
+      });
+      req.on('error', reject).on('timeout', () => req.destroy(new Error('Peer timeout')));
+      req.end();
+    });
+
+    const studies = JSON.parse(studiesBuf.toString('utf8'));
+    if (!Array.isArray(studies)) return;
+
+    for (const st of studies) {
+      const tags = st.MainDicomTags || {};
+      const pTags = st.PatientMainDicomTags || {};
+      const acc = (tags.AccessionNumber || '').trim().toUpperCase();
+      const mod = (tags.Modality || 'MR').toUpperCase();
+      if (!acc) continue;
+
+      if (isAlreadySynced(acc, mod)) continue;
+      if (uq.isClaimedByPeer && uq.isClaimedByPeer(acc, mod, cfg.nodeId)) continue;
+
+      const seriesIds = st.Series || [];
+      if (seriesIds.length === 0) continue;
+
+      if (uq.startSlice) {
+        uq.startSlice({
+          accessionNumber: acc, patientName: pTags.PatientName || 'PATIENT', modality: mod,
+          studyDescription: tags.StudyDescription || '', studyUid: tags.StudyInstanceUID || st.ID,
+          totalSlices: seriesIds.length * 15,
+        });
+      }
+
+      let uploadedSlices = 0;
+      for (const sId of seriesIds) {
+        try {
+          const zipBuf = await new Promise((resolve, reject) => {
+            const req = http.request({ hostname: peerHost, port: peerPort, path: `/series/${sId}/archive`, method: 'GET', timeout: 90000 }, (res) => {
+              if (res.statusCode !== 200) return reject(new Error(`Peer series HTTP ${res.statusCode}`));
+              const chunks = [];
+              res.on('data', (c) => chunks.push(c)).on('end', () => resolve(Buffer.concat(chunks)));
+            });
+            req.on('error', reject).on('timeout', () => req.destroy(new Error('Peer series timeout')));
+            req.end();
+          });
+
+          if (zipBuf && zipBuf.length > 0 && uploader.uploadSeriesZipToStaging) {
+            const zRes = await uploader.uploadSeriesZipToStaging(cfg, {
+              accessionNumber: acc, patientName: (pTags.PatientName || 'PATIENT').replace(/[^a-zA-Z0-9_-]/g, '_'),
+              patientId: pTags.PatientID || '', modality: mod, studyDate: tags.StudyDate || '',
+              studyTime: tags.StudyTime || '', studyDescription: tags.StudyDescription || '',
+              studyUid: tags.StudyInstanceUID || st.ID, seriesNumber: '1',
+              seriesDescription: 'Series', seriesSliceCount: 15, totalStudySlices: seriesIds.length * 15,
+            }, zipBuf);
+            if (zRes && zRes.success) uploadedSlices += 15;
+          }
+        } catch {}
+      }
+
+      if (uploadedSlices > 0 && uq.completeStudyUpload) {
+        uq.completeStudyUpload(`${acc}_${mod}`, {
+          accessionNumber: acc, patientName: pTags.PatientName, modality: mod,
+          studyDescription: tags.StudyDescription, studyDate: tags.StudyDate,
+          studyUid: tags.StudyInstanceUID, sliceCount: uploadedSlices,
+        });
+      }
+      break;
+    }
+  } catch {}
+}
 
 function sendToSupervisor(type, data) {
   if (process.send) {
@@ -152,14 +238,22 @@ async function runSandboxSync(filterAccession = null) {
 // Continuous fast check of the sandbox for newly ready studies (every 20s)
 function scheduleSandboxWatcher() {
   if (syncTimer) clearInterval(syncTimer);
-  syncTimer = setInterval(() => {
-    runSandboxSync().catch(() => {});
+  syncTimer = setInterval(async () => {
+    const res = await runSandboxSync().catch(() => {});
+    if (!res || !res.syncedStudies) {
+      await runPeerMeshSync().catch(() => {});
+    }
   }, 20000);
 }
 
 // IPC message handler from supervisor
 process.on('message', async (msg) => {
   if (!msg || typeof msg !== 'object') return;
+
+  if (msg.cmd === 'peer-nodes' && Array.isArray(msg.peerNodes)) {
+    peerNodes = msg.peerNodes;
+    return;
+  }
 
   if (msg.cmd === 'sync-now' || msg.cmd === 'batch-upload-s3') {
     const accessions = Array.isArray(msg.accessions) ? msg.accessions : (msg.accession ? [msg.accession] : []);

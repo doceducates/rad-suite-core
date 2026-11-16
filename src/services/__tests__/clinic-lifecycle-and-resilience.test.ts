@@ -13,6 +13,7 @@ import {
   markNodeDecommissioned,
   clearNodeDecommissioned,
   isNodeDecommissioned,
+  getNodesStore,
 } from '../clinic-node-storage';
 
 describe('Clinic Node Lifecycle, Remote Decommission & Resilience Suite', () => {
@@ -33,9 +34,9 @@ describe('Clinic Node Lifecycle, Remote Decommission & Resilience Suite', () => 
       expect(content).toContain('RadSuiteWatchdog');
       expect(content).toContain('Orthanc');
 
-      // Invariant: Must kill lingering node or Orthanc processes running from BaseDir
-      expect(content).toContain('Get-Process -Name "node", "Orthanc"');
-      expect(content).toContain('Stop-Process -Force');
+      // Invariant: Must kill lingering node or Orthanc processes running from BaseDir or executing clinic scripts
+      expect(content).toContain("Win32_Process -Filter \"name = 'node.exe'\"");
+      expect(content).toContain('Stop-Process');
 
       // Invariant: Pre-cleanup must happen before Step 2 Directory Layout / file copy
       const reaperIndex = content.indexOf('Clean Up & Terminate Previous Stalling Services');
@@ -254,6 +255,49 @@ describe('Clinic Node Lifecycle, Remote Decommission & Resilience Suite', () => 
       status = getClinicNodeStatus('node-hospital-reconnect');
       expect(status.online).toBe(true);
       expect(status.casesToday).toBe(12);
+    });
+
+    it('seamlessly re-adopts pre-existing node during reinstallation without duplicating or wiping configs', async () => {
+      // 1. Initial registration
+      const first = await handshakeClinicNode({
+        hostname: 'DESKTOP-1LDU8L1',
+        lanIp: '172.29.40.103',
+      });
+      expect(first.success).toBe(true);
+      expect(first.nodeId).toBe('node-desktop-1ldu8l1');
+
+      // Customize server settings (e.g. sync rules or known networks)
+      const store = getNodesStore();
+      const node = store.get('node-desktop-1ldu8l1')!;
+      node.syncRules = {
+        allowedModalities: ['MR', 'CT'],
+        descriptionKeywords: ['spine', 'brain'],
+        bypassKeywords: false,
+        syncMode: 'auto_filtered',
+      };
+      node.knownNetworks = [{ ssid: 'Custom-Hospital-Wifi', password: 'secretpassword' }];
+
+      // 2. Re-install on same machine (triggers handshake again)
+      const reinstall = await handshakeClinicNode({
+        hostname: 'DESKTOP-1LDU8L1',
+        lanIp: '172.29.40.103',
+        requestedNodeId: 'node-desktop-1ldu8l1',
+      });
+
+      // Invariant: Must NOT create duplicate like node-desktop-1ldu8l1-2
+      expect(reinstall.success).toBe(true);
+      expect(reinstall.nodeId).toBe('node-desktop-1ldu8l1');
+
+      // Invariant: Must retain customized sync rules and known networks
+      const after = getClinicNodeStatus('node-desktop-1ldu8l1');
+      expect(after.online).toBe(true);
+      expect(after.syncRules?.allowedModalities).toContain('CT');
+      expect(after.knownNetworks).toEqual([{ ssid: 'Custom-Hospital-Wifi', password: 'secretpassword' }]);
+
+      // Invariant: Total active nodes must only have 1 entry for this machine
+      const all = getAllClinicNodes();
+      const matches = all.filter((n) => n.nodeId.startsWith('node-desktop-1ldu8l1'));
+      expect(matches.length).toBe(1);
     });
   });
 });

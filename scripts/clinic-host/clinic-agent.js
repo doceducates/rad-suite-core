@@ -194,6 +194,7 @@ async function sendHeartbeat(skipActions = false) {
         try {
           const resp = JSON.parse(data);
           if (resp.inFlightStudies && uq.setPeerInFlightStudies) uq.setPeerInFlightStudies(resp.inFlightStudies);
+          if (resp.peerNodes && uploaderWorker?.connected) uploaderWorker.send({ cmd: 'peer-nodes', peerNodes: resp.peerNodes });
           if (!skipActions && resp.pendingAction) await onAdminAction(resp.pendingAction);
           if (resp.settings) {
             const stMod = safeRequire('./storage-actions');

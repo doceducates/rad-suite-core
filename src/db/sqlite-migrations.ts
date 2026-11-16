@@ -34,6 +34,9 @@ export function runSqliteMigrations(sqlite: any): void {
       addPatientCol('guardian_name', 'TEXT DEFAULT ""');
       addPatientCol('clinical_notes', 'TEXT DEFAULT ""');
       addPatientCol('tenant_id', 'TEXT NOT NULL DEFAULT "tnt_lgh"');
+      addPatientCol('hmis_age', 'INTEGER');
+      addPatientCol('dicom_age', 'INTEGER');
+      addPatientCol('age_source', 'TEXT DEFAULT "dicom"');
       addPatientCol('updated_at', 'TEXT');
       sqlite.exec("UPDATE patients SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = '';");
     }
@@ -231,6 +234,13 @@ export function runSqliteMigrations(sqlite: any): void {
     if (vaultCols.length > 0 && !vaultCols.includes('tenant_id')) {
       try {
         sqlite.exec('ALTER TABLE hmis_draft_vault ADD COLUMN tenant_id TEXT NOT NULL DEFAULT "tnt_lgh";');
+      } catch {}
+    }
+
+    const serverCols = sqlite.prepare('PRAGMA table_info(pacs_servers)').all().map((c: any) => c.name);
+    if (serverCols.length > 0 && !serverCols.includes('user_id')) {
+      try {
+        sqlite.exec('ALTER TABLE pacs_servers ADD COLUMN user_id TEXT;');
       } catch {}
     }
 

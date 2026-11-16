@@ -30,15 +30,14 @@ describe('Modality Separation & Schedule Invariant (Rule 14)', () => {
       expect(inferModality('MR', 'MR Brain', 'ALTAF', '092631')).toBe('MR');
     });
 
-    it('infers CT for generic night-shift emergency scans (01:00 AM - 07:30 AM)', () => {
-      // MRI scanner is powered down at night. Generic scans are emergency CTs.
-      expect(inferModality('MR', 'MR Study', 'ABDUL MAJEED', '014258.000')).toBe('CT');
-      expect(inferModality('MR', 'MR Study', 'ABDUL MAJEED', '024421.000')).toBe('CT');
-      expect(inferModality('MR', 'MR Study', 'M SULTAN', '024922.000')).toBe('CT');
-      expect(inferModality('MR', 'MR Study', 'KASHIF', '031125.000')).toBe('CT');
-      expect(inferModality('MR', 'MR Study', 'ZIALLAH', '040406.000')).toBe('CT');
-
-      expect(resolveClinicalDescription('MR Study', null, null, null, 'CT', 'ABDUL MAJEED', '024421.000')).toBe('CT Study');
+    it('preserves MR modality regardless of scan hour with zero artificial schedule assumptions (Rule 14)', () => {
+      // Rule 14: Pure Filter Independence: Modality filtering is governed strictly by
+      // user-configured filters and DICOM metadata, with zero artificial daytime vs nighttime scanner schedule assumptions.
+      expect(inferModality('MR', 'MR Study', 'ABDUL MAJEED', '014258.000')).toBe('MR');
+      expect(inferModality('MR', 'MR Study', 'ABDUL MAJEED', '024421.000')).toBe('MR');
+      expect(inferModality('MR', 'MR Study', 'M SULTAN', '024922.000')).toBe('MR');
+      expect(inferModality('MR', 'MR Study', 'KASHIF', '031125.000')).toBe('MR');
+      expect(inferModality('MR', 'MR Study', 'ZIALLAH', '040406.000')).toBe('MR');
     });
 
     it('preserves pelvic and knee MRIs without false CT classification', () => {

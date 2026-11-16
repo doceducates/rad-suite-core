@@ -66,7 +66,7 @@ export function ClinicPatientRow({
       return (
         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
           <Check className="w-3 h-3" />
-          <span>Synced to S3</span>
+          <span>Synced to Cloud</span>
         </span>
       );
     }
@@ -74,7 +74,7 @@ export function ClinicPatientRow({
       return (
         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/25">
           <UploadCloud className="w-3 h-3 animate-pulse" />
-          <span>Uploading S3</span>
+          <span>Uploading to Cloud</span>
         </span>
       );
     }
@@ -175,7 +175,7 @@ export function ClinicPatientRow({
             </Button>
           )}
 
-          {/* Dynamic Action 2: Upload to S3 (ONLY when study is in sandbox but not yet in S3) */}
+          {/* Dynamic Action 2: Upload to Cloud (ONLY when study is in sandbox but not yet synced to Cloud) */}
           {isLocal && !isS3 && (
             <Button
               size="sm"
@@ -183,10 +183,10 @@ export function ClinicPatientRow({
               disabled={isUploading}
               onClick={() => onUpload(study)}
               className="h-6 px-2 text-[11px] gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 cursor-pointer"
-              title="Upload study slices from Clinic PC to Cloud S3 & VPS"
+              title="Upload study series from Clinic PC to Rad Suite Cloud VPS"
             >
               <UploadCloud className={`w-3 h-3 ${isUploading ? 'animate-pulse' : ''}`} />
-              <span>{isUploading ? 'Syncing...' : 'Upload S3'}</span>
+              <span>{isUploading ? 'Syncing...' : 'Upload to Cloud'}</span>
             </Button>
           )}
 
@@ -198,7 +198,7 @@ export function ClinicPatientRow({
               disabled={isPurging}
               onClick={() => onPurge(study.accessionNumber)}
               className="h-6 px-1.5 text-[11px] text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-              title={isS3 ? 'Purge local cache from Medical Sandbox (safe: backed up in S3)' : 'Delete local files from Medical Sandbox'}
+              title={isS3 ? 'Purge local cache from Medical Sandbox (safe: backed up in Cloud)' : 'Delete local files from Medical Sandbox'}
             >
               <Trash2 className="w-3 h-3" />
             </Button>

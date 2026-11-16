@@ -62,11 +62,19 @@ export function HmisStudyInvestigationCell({ study }: HmisStudyInvestigationCell
             className="p-1.5 rounded-lg bg-surface-container/60 hover:bg-surface-container-high border border-outline-variant/40 transition-colors"
           >
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${getModalityColor(s.modality)}`}>
-                {s.modality}
-              </span>
+              {s.isFilmCharges ? (
+                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
+                  BILL
+                </span>
+              ) : (
+                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${getModalityColor(s.modality)}`}>
+                  {s.modality}
+                </span>
+              )}
               <span
-                className="font-semibold text-on-surface text-[11px] truncate flex-1 min-w-[90px] max-w-[180px]"
+                className={`font-semibold text-[11px] truncate flex-1 min-w-[90px] max-w-[180px] ${
+                  s.isFilmCharges ? 'text-secondary italic' : 'text-on-surface'
+                }`}
                 title={s.studyDescription || s.scanType}
               >
                 {s.studyDescription || s.scanType || 'Diagnostic Scan'}

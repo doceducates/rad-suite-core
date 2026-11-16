@@ -134,13 +134,13 @@ export function ClinicS3SyncCard({
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-              Tier 2: Medical Sandbox &rarr; Cloud S3 Selective Sync
+              Tier 2: Medical Sandbox &rarr; Rad Suite Cloud Selective Sync
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-mono">
-                s3.sehatai.org/radiology
+                radiology.sehatai.org
               </span>
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Filter incoming scans from local Medical Sandbox before uploading to Cloud S3 to conserve bandwidth
+              Filter incoming scans from local Medical Sandbox before uploading to Cloud VPS to conserve bandwidth
             </p>
           </div>
         </div>
@@ -154,7 +154,7 @@ export function ClinicS3SyncCard({
             className="gap-1.5 text-xs font-semibold"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
-            <span>{testing ? 'Probing...' : 'Test S3 Upload'}</span>
+            <span>{testing ? 'Probing...' : 'Test Cloud Upload'}</span>
           </Button>
         </div>
       </div>
@@ -196,7 +196,7 @@ export function ClinicS3SyncCard({
       {/* Modality Filter Chips */}
       <div className="space-y-1.5">
         <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <Filter className="w-3.5 h-3.5 text-primary" /> Allowed Modalities for S3 Upload
+          <Filter className="w-3.5 h-3.5 text-primary" /> Allowed Modalities for Cloud Upload
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {MODALITY_OPTIONS.map((opt) => {
@@ -256,7 +256,7 @@ export function ClinicS3SyncCard({
             className="rounded border-border text-primary focus:ring-primary w-3.5 h-3.5 cursor-pointer"
           />
           <span className="font-semibold text-foreground">
-            Bypass keyword filter (Upload all studies of selected modalities to Cloud S3)
+            Bypass keyword filter (Upload all studies of selected modalities to Cloud)
           </span>
         </label>
 

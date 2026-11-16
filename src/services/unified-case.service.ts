@@ -248,9 +248,26 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
   markCompanionStudies(allCases);
   const stats = computeWorklistStats(allCases, filter);
 
-  // Filter cases
-  const filtered = allCases.filter((c) =>
-    matchesModality(c.modality, filter.modality) &&
+  const shouldHideFilmCharges = filter.hideFilmCharges !== false;
+  // Group multiple studies of the same patient into a single consolidated row unless requested per-study
+  const baseCases = filter.groupBy === 'study'
+    ? allCases
+    : consolidatePatientStudies(allCases, shouldHideFilmCharges, filter.query || filter.accessionNumber);
+
+  const hasSpecificSearch = Boolean(
+    (filter.query && filter.query.trim().length > 0) ||
+    (filter.accessionNumber && filter.accessionNumber.trim().length > 0) ||
+    (filter.patientMrn && filter.patientMrn.trim().length > 0)
+  );
+  const isIdentifierSearch = Boolean(
+    (filter.accessionNumber && filter.accessionNumber.trim().length > 0) ||
+    (filter.patientMrn && filter.patientMrn.trim().length > 0) ||
+    (filter.query && /^\d{8,16}$/.test(filter.query.trim()))
+  );
+
+  // Filter cases (evaluating against consolidated patient encounter)
+  const filtered = baseCases.filter((c) =>
+    matchesModality(c.modality, filter.modality, isIdentifierSearch) &&
     matchesDate(c.studyDate, filter, c.claimedAt) &&
     matchesText(c, filter.query || filter.patientName || filter.accessionNumber || filter.patientMrn) &&
     matchesStatus(c, filter.status) &&
@@ -261,8 +278,8 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
     matchesAssigned(c, filter.assignedTo, filter.currentUserId) &&
     matchesDepartment(c.department, filter.department) &&
     matchesHmisOnly(c, filter.hmisOnly) &&
-    matchesFilmCharges(c, filter.hideFilmCharges) &&
     matchesImagesReady(c, (filter as any).imagesReadyOnly) &&
+    matchesFilmCharges(c, filter.hideFilmCharges, hasSpecificSearch) &&
     (!(filter as any).room || ((c as any).room || '').toLowerCase().includes(String((filter as any).room).toLowerCase())) &&
     (!(filter as any).cpt || ((c as any).hmisCpt || c.studyDescription || '').toLowerCase().includes(String((filter as any).cpt).toLowerCase()))
   );
@@ -272,16 +289,13 @@ export async function getUnifiedWorklist(filter: PacsQueryFilter = {}): Promise<
   // Sort according to requested order
   sortStudies(filtered, filter.sortBy, isPersonalQueue);
 
-  // Group multiple studies of the same patient into a single consolidated row unless requested per-study
-  const consolidated = filter.groupBy === 'study' ? filtered : consolidatePatientStudies(filtered);
-
-  const total = consolidated.length;
-  let cases = consolidated;
+  const total = filtered.length;
+  let cases = filtered;
 
   if (filter.limit && filter.limit > 0) {
     const page = filter.page && filter.page > 0 ? filter.page : 1;
     const offset = (page - 1) * filter.limit;
-    cases = consolidated.slice(offset, offset + filter.limit);
+    cases = filtered.slice(offset, offset + filter.limit);
   }
 
   return { total, cases, stats };

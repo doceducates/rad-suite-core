@@ -210,6 +210,11 @@ export function WorklistTable({
           onTrackCase={handleTrackCase}
           onRefresh={fetchCases}
           onSyncHmis={handleSyncHmis}
+          activeDateRange={advancedFilters.dateRange}
+          onSearchAllDates={() => {
+            setAdvancedFilters((prev: any) => ({ ...prev, dateRange: 'all' }));
+            setCurrentPage(1);
+          }}
         />
       )}
 

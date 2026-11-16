@@ -45,6 +45,32 @@ function findStudyKey(inv, accessionOrKey, modality) {
   return byAcc || comp;
 }
 
+function reconcileStaleStates(inv) {
+  if (!inv || !inv.studies) return false;
+  let changed = false;
+  const now = Date.now();
+  for (const v of Object.values(inv.studies)) {
+    if (!v || typeof v !== 'object') continue;
+    if (v.state === 'uploading') {
+      const lastAct = v.lastUploadActivity ? new Date(v.lastUploadActivity).getTime() : 0;
+      if (!lastAct || (now - lastAct > 300000)) {
+        v.state = (v.s3Status === 'synced') ? 'synced' : 'in_sandbox';
+        v.uploadProgress = (v.s3Status === 'synced') ? 100 : 0;
+        changed = true;
+      }
+    }
+    if (v.state === 'downloading') {
+      const isAct = activeDownloads.has(v.accession) || (activeDownload && activeDownload.accession === v.accession);
+      const start = v.downloadStartedAt ? new Date(v.downloadStartedAt).getTime() : 0;
+      if (!isAct && (!start || (now - start > 600000))) {
+        v.state = (v.s3Status === 'synced') ? 'synced' : ((v.sandboxSlices || v.downloadedSlices || 0) > 0 ? 'in_sandbox' : 'on_pacs');
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 function loadInventory() {
   if (inMemoryInventory) return inMemoryInventory;
   try {
@@ -57,17 +83,10 @@ function loadInventory() {
           const acc = normKey(v.accession || k.split('_')[0]);
           const mod = normMod(v.modality || k.split('_')[1] || 'MR');
           const comp = `${acc}_${mod}`;
-          if (v.state === 'uploading') {
-            const lastAct = v.lastUploadActivity ? new Date(v.lastUploadActivity).getTime() : 0;
-            if (!lastAct || (Date.now() - lastAct > 300000)) {
-              v.state = 'in_sandbox';
-              v.s3Status = 'local_only';
-              v.uploadProgress = 0;
-            }
-          }
           migrated[comp] = { ...v, id: comp, accession: acc, modality: mod };
         }
         parsed.studies = migrated;
+        reconcileStaleStates(parsed);
         inMemoryInventory = parsed;
         return inMemoryInventory;
       }
@@ -123,12 +142,9 @@ function registerDiscovered(studies, pollMeta = null) {
           existing.totalPacsSlices = totalSlices;
           existing.sliceCount = Math.max(existing.sliceCount || 0, totalSlices);
         }
-        if (s.patientName && (!existing.patientName || existing.patientName === 'PATIENT')) existing.patientName = s.patientName;
-        if (s.patientAge && !existing.patientAge) existing.patientAge = s.patientAge;
-        if (s.patientSex && !existing.patientSex) existing.patientSex = s.patientSex;
-        if (s.patientBirthDate && !existing.patientBirthDate) existing.patientBirthDate = s.patientBirthDate;
-        if (s.studyTime && !existing.studyTime) existing.studyTime = s.studyTime;
-        if (s.studyDescription && !existing.studyDescription) existing.studyDescription = s.studyDescription;
+        for (const f of ['patientName', 'patientAge', 'patientSex', 'patientBirthDate', 'studyTime', 'studyDescription']) {
+          if (s[f] && (!existing[f] || existing[f] === 'PATIENT')) existing[f] = s[f];
+        }
         const incomplete = totalSlices > 0 && (existing.sandboxSlices || 0) < totalSlices && existing.state !== 'synced' && existing.state !== 'uploading';
         if (existing.state === 'on_pacs' || existing.state === 'failed' || incomplete) needsSandboxDownload.push(s);
       }
@@ -208,47 +224,33 @@ function updatePacsDownloadProgress(accession, downloadedSlices, totalSlices, mo
 }
 
 function markInSandbox(accession, details = {}) {
-  const inv = loadInventory();
-  const acc = normKey(accession || details.accession || details.accessionNumber);
+  const inv = loadInventory(), acc = normKey(accession || details.accession || details.accessionNumber);
   activeDownloads.delete(acc);
-  if (activeDownload && activeDownload.accession === acc) {
-    activeDownload = activeDownloads.values().next().value || null;
-  }
+  if (activeDownload && activeDownload.accession === acc) activeDownload = activeDownloads.values().next().value || null;
   downloadQueue = downloadQueue.filter((q) => q.accession !== acc);
   if (!acc) return;
-  const mod = normMod(details.modality || 'MR');
-  const key = findStudyKey(inv, acc, mod) || buildCompositeKey(acc, mod);
-  const existing = inv.studies[key] || {};
-  const slices = Number(details.sliceCount || details.numInstances || existing.sandboxSlices || existing.totalPacsSlices || 0);
+  const mod = normMod(details.modality || 'MR'), key = findStudyKey(inv, acc, mod) || buildCompositeKey(acc, mod);
+  const existing = inv.studies[key] || {}, slices = Number(details.sliceCount || details.numInstances || existing.sandboxSlices || existing.totalPacsSlices || 0);
 
   inv.studies[key] = {
     ...existing, id: key, accession: acc, modality: mod,
     patientName: details.patientName || existing.patientName || 'PATIENT',
-    patientId: details.patientId || existing.patientId || '',
-    patientAge: details.patientAge || existing.patientAge || '',
-    patientSex: details.patientSex || existing.patientSex || '',
-    patientBirthDate: details.patientBirthDate || existing.patientBirthDate || '',
-    studyDescription: details.studyDescription || existing.studyDescription || '',
-    studyDate: details.studyDate || existing.studyDate || '',
-    studyTime: details.studyTime || existing.studyTime || '',
-    studyUid: details.studyUid || existing.studyUid || '',
-    numSeries: Number(details.seriesCount || details.numSeries || existing.numSeries || 1),
-    seriesList: details.seriesList || existing.seriesList || [],
-    totalPacsSlices: Math.max(Number(existing.totalPacsSlices || 0), slices),
-    downloadedSlices: slices, sandboxSlices: slices,
-    sliceCount: Math.max(Number(existing.sliceCount || 0), slices),
-    sizeMb: details.sizeMb ?? existing.sizeMb ?? 0,
+    patientId: details.patientId || existing.patientId || '', patientAge: details.patientAge || existing.patientAge || '',
+    patientSex: details.patientSex || existing.patientSex || '', patientBirthDate: details.patientBirthDate || existing.patientBirthDate || '',
+    studyDescription: details.studyDescription || existing.studyDescription || '', studyDate: details.studyDate || existing.studyDate || '',
+    studyTime: details.studyTime || existing.studyTime || '', studyUid: details.studyUid || existing.studyUid || '',
+    numSeries: Number(details.seriesCount || details.numSeries || existing.numSeries || 1), seriesList: details.seriesList || existing.seriesList || [],
+    totalPacsSlices: Math.max(Number(existing.totalPacsSlices || 0), slices), downloadedSlices: slices, sandboxSlices: slices, sliceCount: Math.max(Number(existing.sliceCount || 0), slices),
+    sizeMb: details.sizeMb ? Number(details.sizeMb) : (existing.sizeMb ? Number(existing.sizeMb) : (slices > 0 ? Number((slices * 0.52).toFixed(1)) : 0)),
     state: existing.state === 'synced' ? 'synced' : (existing.state === 'uploading' ? 'uploading' : 'in_sandbox'),
     s3Status: existing.s3Status === 'synced' ? 'synced' : (existing.s3Status === 'uploading' ? 'uploading' : 'local_only'),
-    orthancStudyId: details.orthancStudyId || existing.orthancStudyId,
-    downloadedToSandboxAt: existing.downloadedToSandboxAt || new Date().toISOString(),
+    orthancStudyId: details.orthancStudyId || existing.orthancStudyId, downloadedToSandboxAt: existing.downloadedToSandboxAt || new Date().toISOString(),
   };
   saveInventory(inv);
 }
 
 function markUploading(accession, progressPercent, extra = {}) {
-  const inv = loadInventory();
-  const key = findStudyKey(inv, accession, extra.modality);
+  const inv = loadInventory(), key = findStudyKey(inv, accession, extra.modality);
   if (!key || !inv.studies[key]) return;
   inv.studies[key].state = 'uploading';
   inv.studies[key].s3Status = 'uploading';
@@ -259,29 +261,21 @@ function markUploading(accession, progressPercent, extra = {}) {
 }
 
 function markSynced(accession, s3Details = {}) {
-  const inv = loadInventory();
-  const key = findStudyKey(inv, accession, s3Details.modality);
+  const inv = loadInventory(), key = findStudyKey(inv, accession, s3Details.modality);
   if (!key) return;
-  const existing = inv.studies[key] || {};
-  const acc = normKey(accession || existing.accession);
+  const existing = inv.studies[key] || {}, acc = normKey(accession || existing.accession);
   const mod = normMod(s3Details.modality || existing.modality || 'MR');
   const slices = Number(s3Details.sliceCount || existing.sandboxSlices || existing.totalPacsSlices || 0);
 
   inv.studies[key] = {
     ...existing, id: key, accession: acc, modality: mod,
     patientName: s3Details.patientName || existing.patientName || 'PATIENT',
-    patientId: s3Details.patientId || existing.patientId || '',
-    patientAge: s3Details.patientAge || existing.patientAge || '',
-    patientSex: s3Details.patientSex || existing.patientSex || '',
-    patientBirthDate: s3Details.patientBirthDate || existing.patientBirthDate || '',
-    studyUid: s3Details.studyUid || existing.studyUid || '',
-    studyDate: s3Details.studyDate || existing.studyDate || '',
-    studyTime: s3Details.studyTime || existing.studyTime || '',
-    studyDescription: s3Details.studyDescription || existing.studyDescription || '',
-    seriesList: s3Details.seriesList || existing.seriesList || [],
-    sliceCount: slices, uploadedSlices: slices, uploadProgress: 100,
-    state: 'synced', s3Status: 'synced',
-    s3KeyPrefix: s3Details.s3KeyPrefix || existing.s3KeyPrefix || '',
+    patientId: s3Details.patientId || existing.patientId || '', patientAge: s3Details.patientAge || existing.patientAge || '',
+    patientSex: s3Details.patientSex || existing.patientSex || '', patientBirthDate: s3Details.patientBirthDate || existing.patientBirthDate || '',
+    studyUid: s3Details.studyUid || existing.studyUid || '', studyDate: s3Details.studyDate || existing.studyDate || '',
+    studyTime: s3Details.studyTime || existing.studyTime || '', studyDescription: s3Details.studyDescription || existing.studyDescription || '',
+    seriesList: s3Details.seriesList || existing.seriesList || [], sliceCount: slices, uploadedSlices: slices, uploadProgress: 100,
+    state: 'synced', s3Status: 'synced', s3KeyPrefix: s3Details.s3KeyPrefix || existing.s3KeyPrefix || '',
     syncedAt: new Date().toISOString(),
   };
   saveInventory(inv);
@@ -292,9 +286,7 @@ function markFailed(accession, errorMsg, modality = 'MR') {
   const key = findStudyKey(inv, accession, modality);
   const acc = normKey(accession);
   activeDownloads.delete(acc);
-  if (activeDownload && activeDownload.accession === acc) {
-    activeDownload = activeDownloads.values().next().value || null;
-  }
+  if (activeDownload && activeDownload.accession === acc) activeDownload = activeDownloads.values().next().value || null;
   downloadQueue = downloadQueue.filter((q) => q.accession !== acc);
   if (key && inv.studies[key]) {
     inv.studies[key].state = 'failed';
@@ -323,7 +315,9 @@ function getStudyState(accessionOrUid, modality = 'MR') {
 }
 
 function getSummary() {
-  const inv = loadInventory(), list = Object.values(inv.studies);
+  const inv = loadInventory();
+  if (reconcileStaleStates(inv)) saveInventory(inv);
+  const list = Object.values(inv.studies);
   return {
     total: list.length, onPacs: list.filter((s) => s.state === 'on_pacs').length,
     downloading: list.filter((s) => s.state === 'downloading').length,
@@ -339,7 +333,14 @@ module.exports = {
   loadInventory, saveInventory, buildCompositeKey, registerDiscovered, getKnownCountForDateModality,
   setPacsDownloadQueue, startPacsDownload, updatePacsDownloadProgress, markInSandbox, markUploading,
   markSynced, markFailed, isAlreadyPresent, getStudyState, getSummary, getInventorySummary: getSummary,
-  getAllStudies: () => Object.values(loadInventory().studies),
+  getAllStudies: () => {
+    const inv = loadInventory();
+    if (reconcileStaleStates(inv)) saveInventory(inv);
+    return Object.values(inv.studies).map((s) => ({
+      ...s,
+      sizeMb: s.sizeMb ? Number(s.sizeMb) : ((s.sliceCount || s.sandboxSlices || 0) > 0 ? Number(((s.sliceCount || s.sandboxSlices || 0) * 0.52).toFixed(1)) : 0),
+    }));
+  },
   getActiveDownload: () => activeDownload,
   getActiveDownloads: () => Array.from(activeDownloads.values()),
   getDownloadQueue: () => downloadQueue,

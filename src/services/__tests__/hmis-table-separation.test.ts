@@ -35,12 +35,12 @@ describe('HMIS Worklist Table Separation & Encounter Invariants', () => {
     expect(sampleHmisStudy.room).toBe('MRI Room 1');
   });
 
-  it('correctly matches yesterday date filter for 2026-11-14 studies', () => {
-    // When dateRange is yesterday and current time is on 2026-11-15
-    const isYesterday = matchesDate(sampleHmisStudy.studyDate, { dateRange: 'yesterday' });
+  it('correctly matches yesterday date filter for yesterday studies', () => {
+    const yesterdayDate = new Date(Date.now() - 86400000).toISOString();
+    const isYesterday = matchesDate(yesterdayDate, { dateRange: 'yesterday' });
     expect(isYesterday).toBe(true);
 
-    const isToday = matchesDate(sampleHmisStudy.studyDate, { dateRange: 'today' });
+    const isToday = matchesDate(yesterdayDate, { dateRange: 'today' });
     expect(isToday).toBe(false);
   });
 

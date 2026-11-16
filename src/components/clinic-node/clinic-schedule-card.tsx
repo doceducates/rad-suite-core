@@ -107,7 +107,7 @@ export function ClinicScheduleCard({
               </Badge>
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Control when the clinic node replicates DICOM files to S3 and verify edge services
+              Control when the clinic node replicates DICOM files to the Cloud and verify edge services
             </p>
           </div>
         </div>
@@ -147,7 +147,7 @@ export function ClinicScheduleCard({
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span className="font-semibold text-xs">
-              S3 Selective Sync is PAUSED on clinic node. Files remain stored safely in local Orthanc for edge streaming.
+              Cloud Selective Sync is PAUSED on clinic node. Files remain stored safely in local Orthanc for edge streaming.
             </span>
           </div>
         </div>

@@ -37,42 +37,53 @@ export function ClinicClusterWatchdogCard({
 }: ClinicClusterWatchdogCardProps) {
   const [peerEnabled, setPeerEnabled] = useState(initialPeerCooperation?.enabled ?? true);
   const [leaseTtlMinutes, setLeaseTtlMinutes] = useState(initialPeerCooperation?.leaseTtlMinutes ?? 5);
-
+  const [peerMeshRelay, setPeerMeshRelay] = useState(initialPeerCooperation?.peerMeshRelay ?? true);
+  const [autoFailover, setAutoFailover] = useState(initialPeerCooperation?.autoFailover ?? true);
   const [watchdogEnabled, setWatchdogEnabled] = useState(initialStallWatchdog?.enabled ?? true);
   const [softRestartMinutes, setSoftRestartMinutes] = useState(initialStallWatchdog?.softRestartMinutes ?? 20);
   const [autoRebootMinutes, setAutoRebootMinutes] = useState(initialStallWatchdog?.autoRebootMinutes ?? 40);
   const [maxRebootsPerDay, setMaxRebootsPerDay] = useState(initialStallWatchdog?.maxRebootsPerDay ?? 2);
-
   const [networkWatchdogEnabled, setNetworkWatchdogEnabled] = useState(initialStallWatchdog?.networkWatchdogEnabled ?? true);
   const [wifiGraceMinutes, setWifiGraceMinutes] = useState(initialStallWatchdog?.wifiGraceMinutes ?? 45);
   const [wifiCooldownMinutes, setWifiCooldownMinutes] = useState(initialStallWatchdog?.wifiCooldownMinutes ?? 60);
   const [offlineRebootMinutes, setOfflineRebootMinutes] = useState(initialStallWatchdog?.offlineRebootMinutes ?? 180);
-
   const [knownNetworks, setKnownNetworks] = useState<KnownWifiNetwork[]>(initialKnownNetworks || []);
 
   useEffect(() => {
-    if (initialKnownNetworks) {
-      setKnownNetworks(initialKnownNetworks);
-    }
+    if (initialKnownNetworks) setKnownNetworks(initialKnownNetworks);
   }, [initialKnownNetworks]);
 
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const notify = (
-    pEn = peerEnabled, lTtl = leaseTtlMinutes,
-    wEn = watchdogEnabled, sRestart = softRestartMinutes, aReboot = autoRebootMinutes, mReboots = maxRebootsPerDay,
-    nWd = networkWatchdogEnabled, wGrace = wifiGraceMinutes, wCool = wifiCooldownMinutes, oReboot = offlineRebootMinutes,
-    nets = knownNetworks
-  ) => {
+  type PolicyOverrides = Partial<{
+    peerEnabled: boolean; leaseTtlMinutes: number; peerMeshRelay: boolean; autoFailover: boolean;
+    watchdogEnabled: boolean; softRestartMinutes: number; autoRebootMinutes: number;
+    maxRebootsPerDay: number; networkWatchdogEnabled: boolean; wifiGraceMinutes: number;
+    wifiCooldownMinutes: number; offlineRebootMinutes: number; knownNetworks: KnownWifiNetwork[];
+  }>;
+
+  const notify = (overrides?: PolicyOverrides) => {
+    const o = overrides || {};
     onChange?.(
-      { enabled: pEn, leaseTtlMinutes: lTtl },
       {
-        enabled: wEn, softRestartMinutes: sRestart, autoRebootMinutes: aReboot, maxRebootsPerDay: mReboots,
-        requireNetworkProbe: true, networkWatchdogEnabled: nWd, wifiGraceMinutes: wGrace,
-        wifiCooldownMinutes: wCool, offlineRebootMinutes: oReboot,
+        enabled: o.peerEnabled ?? peerEnabled,
+        leaseTtlMinutes: o.leaseTtlMinutes ?? leaseTtlMinutes,
+        peerMeshRelay: o.peerMeshRelay ?? peerMeshRelay,
+        autoFailover: o.autoFailover ?? autoFailover,
       },
-      nets
+      {
+        enabled: o.watchdogEnabled ?? watchdogEnabled,
+        softRestartMinutes: o.softRestartMinutes ?? softRestartMinutes,
+        autoRebootMinutes: o.autoRebootMinutes ?? autoRebootMinutes,
+        maxRebootsPerDay: o.maxRebootsPerDay ?? maxRebootsPerDay,
+        requireNetworkProbe: true,
+        networkWatchdogEnabled: o.networkWatchdogEnabled ?? networkWatchdogEnabled,
+        wifiGraceMinutes: o.wifiGraceMinutes ?? wifiGraceMinutes,
+        wifiCooldownMinutes: o.wifiCooldownMinutes ?? wifiCooldownMinutes,
+        offlineRebootMinutes: o.offlineRebootMinutes ?? offlineRebootMinutes,
+      },
+      o.knownNetworks ?? knownNetworks
     );
   };
 
@@ -80,7 +91,7 @@ export function ClinicClusterWatchdogCard({
     setSaving(true);
     setSavedSuccess(false);
     try {
-      if (onSavePeerCooperation) await onSavePeerCooperation({ enabled: peerEnabled, leaseTtlMinutes });
+      if (onSavePeerCooperation) await onSavePeerCooperation({ enabled: peerEnabled, leaseTtlMinutes, peerMeshRelay, autoFailover });
       if (onSaveStallWatchdog) {
         await onSaveStallWatchdog({
           enabled: watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay,
@@ -130,7 +141,7 @@ export function ClinicClusterWatchdogCard({
               </Badge>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" checked={peerEnabled} onChange={(e) => { setPeerEnabled(e.target.checked); notify(e.target.checked); }} className="sr-only peer" />
+              <input type="checkbox" checked={peerEnabled} onChange={(e) => { setPeerEnabled(e.target.checked); notify({ peerEnabled: e.target.checked }); }} className="sr-only peer" />
               <div className="w-9 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary" />
             </label>
           </div>
@@ -142,11 +153,47 @@ export function ClinicClusterWatchdogCard({
               <label className="text-[11px] font-medium text-foreground block">Study Lease TTL (Minutes)</label>
               <input
                 type="number" min={1} max={30} value={leaseTtlMinutes}
-                onChange={(e) => { const v = Math.max(1, parseInt(e.target.value) || 5); setLeaseTtlMinutes(v); notify(peerEnabled, v); }}
+                onChange={(e) => { const v = Math.max(1, parseInt(e.target.value) || 5); setLeaseTtlMinutes(v); notify({ leaseTtlMinutes: v }); }}
                 disabled={!peerEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-primary disabled:opacity-50"
               />
               <span className="text-[10px] text-muted-foreground">Expires dead leases if a peer disconnects</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/40">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-foreground">LAN Peer Mesh Upload Relay</span>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={peerMeshRelay}
+                    onChange={(e) => { setPeerMeshRelay(e.target.checked); notify({ peerMeshRelay: e.target.checked }); }}
+                    disabled={!peerEnabled}
+                    className="sr-only peer"
+                  />
+                  <div className="w-7 h-4 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500" />
+                </label>
+              </div>
+              <p className="text-[10px] text-muted-foreground">Secondary PC streams cases from Primary over Gigabit LAN (Port 18042) to double VPS upload speed</p>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-foreground">Automatic Primary Failover</span>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoFailover}
+                    onChange={(e) => { setAutoFailover(e.target.checked); notify({ autoFailover: e.target.checked }); }}
+                    disabled={!peerEnabled}
+                    className="sr-only peer"
+                  />
+                  <div className="w-7 h-4 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500" />
+                </label>
+              </div>
+              <p className="text-[10px] text-muted-foreground">Promotes secondary PC to Primary Harvester if primary node misses heartbeats for &gt; 2.5 minutes</p>
             </div>
           </div>
         </div>
@@ -162,7 +209,7 @@ export function ClinicClusterWatchdogCard({
               </Badge>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" checked={watchdogEnabled} onChange={(e) => { setWatchdogEnabled(e.target.checked); notify(peerEnabled, leaseTtlMinutes, e.target.checked); }} className="sr-only peer" />
+              <input type="checkbox" checked={watchdogEnabled} onChange={(e) => { setWatchdogEnabled(e.target.checked); notify({ watchdogEnabled: e.target.checked }); }} className="sr-only peer" />
               <div className="w-9 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary" />
             </label>
           </div>
@@ -171,7 +218,7 @@ export function ClinicClusterWatchdogCard({
               <label className="text-[11px] font-medium text-foreground block">Soft Restart Threshold (Minutes)</label>
               <input
                 type="number" min={5} max={60} value={softRestartMinutes}
-                onChange={(e) => { const v = Math.max(5, parseInt(e.target.value) || 20); setSoftRestartMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, v); }}
+                onChange={(e) => { const v = Math.max(5, parseInt(e.target.value) || 20); setSoftRestartMinutes(v); notify({ softRestartMinutes: v }); }}
                 disabled={!watchdogEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-primary disabled:opacity-50"
               />
@@ -201,7 +248,7 @@ export function ClinicClusterWatchdogCard({
               </Badge>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" checked={networkWatchdogEnabled} onChange={(e) => { setNetworkWatchdogEnabled(e.target.checked); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay, e.target.checked); }} className="sr-only peer" />
+              <input type="checkbox" checked={networkWatchdogEnabled} onChange={(e) => { setNetworkWatchdogEnabled(e.target.checked); notify({ networkWatchdogEnabled: e.target.checked }); }} className="sr-only peer" />
               <div className="w-9 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500" />
             </label>
           </div>
@@ -210,7 +257,7 @@ export function ClinicClusterWatchdogCard({
               <label className="text-[11px] font-medium text-foreground block">Disconnect Grace Period (Minutes)</label>
               <input
                 type="number" min={15} max={120} value={wifiGraceMinutes}
-                onChange={(e) => { const v = Math.max(15, parseInt(e.target.value) || 45); setWifiGraceMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled, v); }}
+                onChange={(e) => { const v = Math.max(15, parseInt(e.target.value) || 45); setWifiGraceMinutes(v); notify({ wifiGraceMinutes: v }); }}
                 disabled={!networkWatchdogEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-sky-500 disabled:opacity-50"
               />
@@ -220,7 +267,7 @@ export function ClinicClusterWatchdogCard({
               <label className="text-[11px] font-medium text-foreground block">Remediation Cooldown (Minutes)</label>
               <input
                 type="number" min={30} max={180} value={wifiCooldownMinutes}
-                onChange={(e) => { const v = Math.max(30, parseInt(e.target.value) || 60); setWifiCooldownMinutes(v); notify(peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes, autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled, wifiGraceMinutes, v); }}
+                onChange={(e) => { const v = Math.max(30, parseInt(e.target.value) || 60); setWifiCooldownMinutes(v); notify({ wifiCooldownMinutes: v }); }}
                 disabled={!networkWatchdogEnabled}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border bg-background focus:ring-1 focus:ring-sky-500 disabled:opacity-50"
               />
@@ -236,12 +283,7 @@ export function ClinicClusterWatchdogCard({
             networks={knownNetworks}
             onChange={(nets) => {
               setKnownNetworks(nets);
-              notify(
-                peerEnabled, leaseTtlMinutes, watchdogEnabled, softRestartMinutes,
-                autoRebootMinutes, maxRebootsPerDay, networkWatchdogEnabled,
-                wifiGraceMinutes, wifiCooldownMinutes, offlineRebootMinutes,
-                nets
-              );
+              notify({ knownNetworks: nets });
             }}
             disabled={!networkWatchdogEnabled || loading}
           />

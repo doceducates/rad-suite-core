@@ -66,7 +66,10 @@ export function initSqliteTables(sqlite: any): void {
         phone TEXT, cnic TEXT DEFAULT '', guardian_name TEXT DEFAULT '',
         clinical_notes TEXT DEFAULT '', email TEXT, address TEXT,
         emergency_contact TEXT, blood_group TEXT, allergies TEXT,
-        created_at TEXT NOT NULL, updated_at TEXT
+        created_at TEXT NOT NULL, updated_at TEXT,
+        hmis_age INTEGER,
+        dicom_age INTEGER,
+        age_source TEXT DEFAULT 'dicom'
       );
 
       CREATE TABLE IF NOT EXISTS studies (
@@ -186,6 +189,7 @@ export function initSqliteTables(sqlite: any): void {
 
       CREATE TABLE IF NOT EXISTS pacs_servers (
         id TEXT PRIMARY KEY,
+        user_id TEXT,
         name TEXT NOT NULL,
         ae_title TEXT NOT NULL,
         host TEXT NOT NULL,

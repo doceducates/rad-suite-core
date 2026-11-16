@@ -117,7 +117,7 @@ export function ClinicPacsPullCard({
       <form onSubmit={handleFetch} className="p-3 rounded-xl bg-card border border-border/60 space-y-2">
         <label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
           <Search className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-          <span>Fetch Specific Case from Hospital PACS to S3 Cloud</span>
+          <span>Fetch Specific Case from Hospital PACS to Cloud</span>
         </label>
         <div className="flex items-center gap-2">
           <input
@@ -134,7 +134,7 @@ export function ClinicPacsPullCard({
             className="gap-1.5 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shrink-0 cursor-pointer"
           >
             <DownloadCloud className={`w-3.5 h-3.5 ${fetching ? 'animate-spin' : ''}`} />
-            <span>{fetching ? 'Queuing Fetch...' : 'Pull to S3 Cloud'}</span>
+            <span>{fetching ? 'Queuing Fetch...' : 'Pull to Cloud'}</span>
           </Button>
         </div>
       </form>

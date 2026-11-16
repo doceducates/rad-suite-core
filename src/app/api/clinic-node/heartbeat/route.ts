@@ -189,6 +189,7 @@ export async function POST(req: NextRequest) {
       pendingAction: result.pendingAction,
       scriptVersion,
       inFlightStudies: result.inFlightStudies || [],
+      peerNodes: (result as any).peerNodes || [],
       settings: {
         maxStorageSizeGb: currentTelemetry.disk?.maxStorageSizeGb,
         autoRetention: currentTelemetry.autoRetention,

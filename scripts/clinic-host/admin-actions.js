@@ -38,7 +38,7 @@ const respond = async (setLastCommandOutput, sendHeartbeat, cmd, stdout, stderr 
 };
 
 async function handleAdminAction(actionPayload, context) {
-  const { config, saveConfig, setLastCommandOutput, setLastDiagnostics, sendHeartbeat, handleInstanceUpload } = context;
+  const { config, saveConfig, setLastCommandOutput, setLastDiagnostics, sendHeartbeat, uploaderWorker, pacsWorker, callWorker } = context;
   const orthancPort = config.orthancHttpPort || 18042;
 
   // Defensively strip duplicated action prefixes if present
@@ -122,28 +122,23 @@ async function handleAdminAction(actionPayload, context) {
         else if (Array.isArray(p.accessions)) accessions = p.accessions;
       } catch {}
     }
+    if (uploaderWorker?.connected && typeof callWorker === 'function') {
+      try {
+        const result = await callWorker(uploaderWorker, { cmd: 'batch-upload-s3', accessions });
+        return respond(setLastCommandOutput, sendHeartbeat, 'batch-upload-s3', result?.message || `Dispatched ${accessions.length} studies to uploader worker.`);
+      } catch {}
+    }
     try {
       const harvester = getHarvester();
-      const queue = getQueue();
-      const isAlreadySynced = queue.isAlreadySynced || (() => false);
       let totalSynced = 0, totalSlices = 0;
-      if (accessions.length > 0) {
-        for (const acc of accessions) {
-          try {
-            if (harvester.fetchSingleAccession) await harvester.fetchSingleAccession(acc, orthancPort, false).catch(() => null);
-            if (handleInstanceUpload && harvester.syncLocalOrthancStudies) {
-              const res = await harvester.syncLocalOrthancStudies(handleInstanceUpload, () => false, orthancPort, acc);
-              totalSynced += res.syncedStudies || 0;
-              totalSlices += res.uploadedSlices || 0;
-            }
-          } catch {}
+      if (harvester.syncLocalOrthancStudies) {
+        for (const acc of (accessions.length > 0 ? accessions : [null])) {
+          const res = await harvester.syncLocalOrthancStudies(null, () => false, orthancPort, acc);
+          totalSynced += res.syncedStudies || 0;
+          totalSlices += res.uploadedSlices || 0;
         }
-      } else if (handleInstanceUpload && harvester.syncLocalOrthancStudies) {
-        const res = await harvester.syncLocalOrthancStudies(handleInstanceUpload, isAlreadySynced, orthancPort);
-        totalSynced = res.syncedStudies || 0;
-        totalSlices = res.uploadedSlices || 0;
       }
-      return respond(setLastCommandOutput, sendHeartbeat, 'batch-upload-s3', `Batch upload: ${totalSynced} studies (${totalSlices} slices) uploaded to S3.`);
+      return respond(setLastCommandOutput, sendHeartbeat, 'batch-upload-s3', `Batch upload: ${totalSynced} studies (${totalSlices} slices) uploaded to VPS/S3.`);
     } catch (e) {
       return respond(setLastCommandOutput, sendHeartbeat, 'batch-upload-s3', '', e.message, 1);
     }

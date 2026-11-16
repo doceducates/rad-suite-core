@@ -2,6 +2,7 @@
  * System and Process Diagnostics for Clinic Host
  */
 
+const os = require('os');
 const { exec } = require('child_process');
 
 function runCmd(cmd) {
@@ -128,10 +129,25 @@ async function autoRecoverWifi(targetSsid = 'Radiology Reporting Rooms') {
   }
 }
 
+function getLanIp() {
+  try {
+    const interfaces = os.networkInterfaces();
+    for (const name of Object.keys(interfaces)) {
+      for (const iface of interfaces[name]) {
+        if (iface.family === 'IPv4' && !iface.internal && iface.address !== '127.0.0.1') {
+          return iface.address;
+        }
+      }
+    }
+  } catch {}
+  return '127.0.0.1';
+}
+
 module.exports = {
   runCmd,
   getOrthancStatus,
   getDiskUsage,
+  getLanIp,
   ensureAlwaysOnPowerPolicy,
   parseWlanOutput,
   getWifiDiagnostics,

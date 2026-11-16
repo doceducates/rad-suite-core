@@ -3,7 +3,8 @@ import type { PacsQueryFilter, PacsStudyResult } from '@/types/pacs';
 import { parseStudyTimestamp } from './study-sorting';
 import { extractDiagnosisHighlight } from '@/lib/clinical-summary';
 
-export function matchesModality(studyMod: string, filterMod?: string): boolean {
+export function matchesModality(studyMod: string, filterMod?: string, isIdentifierSearch?: boolean): boolean {
+  if (isIdentifierSearch) return true;
   if (!filterMod || filterMod.toLowerCase() === 'all') return true;
   const sm = studyMod.toUpperCase();
   const fm = filterMod.toUpperCase();
@@ -76,7 +77,11 @@ export function matchesText(study: PacsStudyResult, q?: string): boolean {
     (study.patientMrn && study.patientMrn.toLowerCase().includes(clean)) ||
     (study.patientId && study.patientId.toLowerCase().includes(clean)) ||
     (study.examId && study.examId.toLowerCase().includes(clean)) ||
-    (study.studyDescription && study.studyDescription.toLowerCase().includes(clean))
+    (study.studyDescription && study.studyDescription.toLowerCase().includes(clean)) ||
+    (study.studies && study.studies.some((s) =>
+      (s.accessionNumber && s.accessionNumber.toLowerCase().includes(clean)) ||
+      (s.studyDescription && s.studyDescription.toLowerCase().includes(clean))
+    ))
   );
   if (directMatch) return true;
 
@@ -200,8 +205,13 @@ export function isFilmChargesStudy(studyDescription?: string, cpt?: string): boo
 
 export function matchesFilmCharges(
   study: PacsStudyResult,
-  hideFilmCharges?: boolean
+  hideFilmCharges?: boolean,
+  hasExplicitSearch?: boolean
 ): boolean {
+  // If user searched explicitly for an accession, MRN, or text, do not hide matching film charges
+  if (hasExplicitSearch) {
+    return true;
+  }
   // Only show film charges when user explicitly unchecks / sets hideFilmCharges === false
   if (hideFilmCharges === false) {
     return true;

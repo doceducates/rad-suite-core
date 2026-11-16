@@ -134,7 +134,7 @@ export function ClinicPatientFilters({
         >
           <option value="all">All Storage Stages</option>
           <option value="sandbox">In Sandbox (Disk)</option>
-          <option value="s3">Synced to S3 Cloud</option>
+          <option value="s3">Synced to Cloud</option>
           <option value="pacs">On PACS Scanner Only</option>
         </select>
 
@@ -145,10 +145,10 @@ export function ClinicPatientFilters({
             onClick={onSyncAll}
             disabled={syncingAll || loading}
             className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 cursor-pointer shrink-0 ml-auto"
-            title="Upload all resident sandbox studies to Cloud S3"
+            title="Upload all resident sandbox studies to Rad Suite Cloud VPS"
           >
             <UploadCloud className={`w-3.5 h-3.5 ${syncingAll ? 'animate-bounce' : ''}`} />
-            <span>{syncingAll ? 'Syncing...' : `Upload All to S3 (${unsyncedCount})`}</span>
+            <span>{syncingAll ? 'Syncing...' : `Upload All to Cloud (${unsyncedCount})`}</span>
           </Button>
         )}
       </div>

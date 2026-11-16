@@ -16,7 +16,12 @@
     "desktop:build": "tauri build",
     "hmis:start": "npm --prefix plugins/hmis-gateway start",
     "hmis:dev": "npm --prefix plugins/hmis-gateway dev",
-    "mcp": "tsx src/mcp/cli.ts"
+    "mcp": "tsx src/mcp/cli.ts",
+    "build:windows": "node ./scripts/build-dispatcher.js windows",
+    "build:android": "node ./scripts/build-dispatcher.js android",
+    "build:macos": "node ./scripts/build-dispatcher.js macos",
+    "build:linux": "node ./scripts/build-dispatcher.js linux",
+    "build:all": "node ./scripts/build-dispatcher.js all"
   },
   "dependencies": {
     "@blocknote/core": "^0.54.2",

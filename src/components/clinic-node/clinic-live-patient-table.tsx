@@ -60,7 +60,7 @@ export function ClinicLivePatientTable({
       return (
         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
           <Cloud className="w-3 h-3" />
-          <span>Tier 2 (S3)</span>
+          <span>Tier 2 (Cloud)</span>
         </span>
       );
     }
@@ -169,10 +169,10 @@ export function ClinicLivePatientTable({
                           disabled={isUploading}
                           onClick={() => onUpload(st)}
                           className="h-6 px-2 text-[11px] gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 cursor-pointer"
-                          title="Upload slices from Clinic PC to Cloud S3"
+                          title="Upload series from Clinic PC to Rad Suite Cloud VPS"
                         >
                           <UploadCloud className={`w-3 h-3 ${isUploading ? 'animate-bounce' : ''}`} />
-                          <span>{isUploading ? 'Syncing...' : 'Upload S3'}</span>
+                          <span>{isUploading ? 'Syncing...' : 'Upload to Cloud'}</span>
                         </Button>
                       )}
 

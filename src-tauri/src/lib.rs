@@ -305,8 +305,16 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                spawn_backend_server(&handle);
-                wait_for_backend_and_navigate(handle);
+                #[cfg(not(mobile))]
+                {
+                    spawn_backend_server(&handle);
+                    wait_for_backend_and_navigate(handle);
+                }
+                #[cfg(mobile)]
+                {
+                    let _ = &handle;
+                    log::info!("Rad Suite Mobile initializing. Remote cloud gateway active.");
+                }
             });
             Ok(())
         })

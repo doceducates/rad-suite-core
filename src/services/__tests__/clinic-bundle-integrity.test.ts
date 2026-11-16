@@ -35,6 +35,10 @@ describe('Clinic Node Bundle Integrity & Zero-Config Auto-Registration', () => {
         'storage-actions.js',
         'install-sandbox.ps1',
         'install.bat',
+        'uninstall.bat',
+        'setup-network-isolation.ps1',
+        'update-node.ps1',
+        'known-networks.json',
         'agent-config.json',
         'orthanc.json',
         'orthanc_sync.lua',
@@ -70,6 +74,19 @@ describe('Clinic Node Bundle Integrity & Zero-Config Auto-Registration', () => {
       expect(manifest.files['clinic-agent.js']).toBeDefined();
       expect(manifest.files['clinic-logger.js']).toBeDefined();
       expect(manifest.files['wifi-hopper.js']).toBeDefined();
+    });
+
+    it('verifies installer cleans up previous processes, services, and tasks before reinstalling', () => {
+      const baseDir = path.join(process.cwd(), 'scripts', 'clinic-host');
+      const installerCode = fs.readFileSync(path.join(baseDir, 'install-sandbox.ps1'), 'utf8');
+
+      expect(installerCode).toContain('MedicalHealthRecovery');
+      expect(installerCode).toContain('MedicalEdgeAgent');
+      expect(installerCode).toContain('MedicalWatchdog');
+      expect(installerCode).toContain('Win32_Process');
+      expect(installerCode).toContain('clinic-agent');
+      expect(installerCode).toContain('Stop-Process');
+      expect(installerCode).toContain('--handshake');
     });
   });
 

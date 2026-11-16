@@ -131,6 +131,12 @@ export const PacsServerSchema = z.object({
   description: z.string().optional(),
 });
 
+const safeBooleanParam = z.preprocess((v) => {
+  if (v === 'true' || v === true) return true;
+  if (v === 'false' || v === false) return false;
+  return undefined;
+}, z.boolean().optional());
+
 export const PacsQuerySchema = z.object({
   accessionNumber: z.string().optional(),
   patientMrn: z.string().optional(),
@@ -146,14 +152,14 @@ export const PacsQuerySchema = z.object({
   priority: z.string().optional(),
   bodyPart: z.string().optional(),
   gender: z.string().optional(),
-  criticalOnly: z.coerce.boolean().optional(),
+  criticalOnly: safeBooleanParam,
   assignedTo: z.string().optional(),
   currentUserId: z.string().optional(),
-  discrepancyOnly: z.coerce.boolean().optional(),
+  discrepancyOnly: safeBooleanParam,
   department: z.string().optional(),
-  hmisOnly: z.coerce.boolean().optional(),
-  hideFilmCharges: z.coerce.boolean().optional(),
-  imagesReadyOnly: z.coerce.boolean().optional(),
+  hmisOnly: safeBooleanParam,
+  hideFilmCharges: safeBooleanParam,
+  imagesReadyOnly: safeBooleanParam,
   groupBy: z.enum(['patient', 'study']).optional(),
   sortBy: z.enum([
     'date_desc',

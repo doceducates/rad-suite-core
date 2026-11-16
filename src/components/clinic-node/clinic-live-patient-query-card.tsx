@@ -94,14 +94,14 @@ export function ClinicLivePatientQueryCard({
       });
       const data = await res.json();
       if (data.success) {
-        notify.success(`Study ${study.accessionNumber} queued for S3 upload.`);
+        notify.success(`Study ${study.accessionNumber} queued for Cloud upload.`);
         if (onRefreshNode) onRefreshNode();
         await fetchLivePatients();
       } else {
-        throw new Error(data.error || 'Failed queueing S3 upload');
+        throw new Error(data.error || 'Failed queueing Cloud upload');
       }
     } catch (err: any) {
-      notify.error(err.message || 'Error queueing S3 upload');
+      notify.error(err.message || 'Error queueing Cloud upload');
     } finally {
       setUploadingAcc(null);
     }
@@ -128,7 +128,7 @@ export function ClinicLivePatientQueryCard({
       .map((s) => s.accession);
 
     if (unsynced.length === 0) {
-      notify.info('All resident sandbox studies are already synced to S3.');
+      notify.info('All resident sandbox studies are already synced to Cloud.');
       return;
     }
 
@@ -141,7 +141,7 @@ export function ClinicLivePatientQueryCard({
       });
       const data = await res.json();
       if (data.success) {
-        notify.success(`Queued ${unsynced.length} studies for S3 upload.`);
+        notify.success(`Queued ${unsynced.length} studies for Cloud upload.`);
         if (onRefreshNode) onRefreshNode();
         await fetchLivePatients();
       } else {
@@ -176,10 +176,10 @@ export function ClinicLivePatientQueryCard({
                 onClick={handleSyncAllSandbox}
                 disabled={syncingAll || loading}
                 className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 cursor-pointer"
-                title="Upload all resident sandbox studies to S3 cloud storage"
+                title="Upload all resident sandbox studies to Rad Suite Cloud VPS"
               >
                 <UploadCloud className={`w-3.5 h-3.5 ${syncingAll ? 'animate-bounce' : ''}`} />
-                <span>{syncingAll ? 'Syncing...' : `Upload All to S3 (${localStudies.length})`}</span>
+                <span>{syncingAll ? 'Syncing...' : `Upload All to Cloud (${localStudies.length})`}</span>
               </Button>
             )}
 
@@ -249,7 +249,7 @@ export function ClinicLivePatientQueryCard({
           >
             <option value="all">All Storage Stages</option>
             <option value="sandbox">In Clinic Sandbox (Disk)</option>
-            <option value="s3">Synced to S3 Cloud</option>
+            <option value="s3">Synced to Cloud</option>
             <option value="pacs">Hospital PACS Only</option>
           </select>
         </div>

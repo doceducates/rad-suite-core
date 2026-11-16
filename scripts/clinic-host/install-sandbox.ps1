@@ -22,14 +22,27 @@ if (-not $isAdmin) {
 # 1b. Clean Up & Terminate Previous Stalling Services / Processes
 Write-Host "[*] Checking for previous installations and stopping existing services..." -ForegroundColor Yellow
 schtasks /End /TN "MedicalHealthRecovery" 2>$null | Out-Null
+schtasks /Delete /TN "MedicalHealthRecovery" /F 2>$null | Out-Null
 schtasks /End /TN "RadSuite_Immortal_Lifeline" 2>$null | Out-Null
+schtasks /Delete /TN "RadSuite_Immortal_Lifeline" /F 2>$null | Out-Null
+
+$existingNssm = if (Test-Path "$BaseDir\bin\nssm.exe") { "$BaseDir\bin\nssm.exe" } elseif (Test-Path "$sourceDir\nssm.exe") { "$sourceDir\nssm.exe" } else { $null }
 @("MedicalEdgeAgent", "MedicalWatchdog", "RadSuiteEdgeAgent", "RadSuiteWatchdog", "Orthanc") | ForEach-Object {
+  if ($existingNssm) { & $existingNssm stop $_ 2>$null | Out-Null }
   sc.exe stop $_ 2>$null | Out-Null
 }
-Get-Process -Name "node", "Orthanc" -ErrorAction SilentlyContinue | Where-Object {
-  $_.Path -and $_.Path.StartsWith($BaseDir, [System.StringComparison]::OrdinalIgnoreCase)
-} | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Seconds 1
+
+Get-CimInstance Win32_Process -Filter "name = 'node.exe'" -ErrorAction SilentlyContinue | Where-Object {
+  $_.CommandLine -match "clinic-agent|clinic-watchdog|pacs-worker|uploader-worker|wifi-hopper" -or
+  ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($BaseDir, [System.StringComparison]::OrdinalIgnoreCase))
+} | ForEach-Object {
+  Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+}
+
+Get-CimInstance Win32_Process -Filter "name = 'Orthanc.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
+  Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+}
+Start-Sleep -Seconds 2
 
 # 2. Directory Layout
 Write-Host "[+] Initializing folder structure at $BaseDir..." -ForegroundColor Green
@@ -205,6 +218,17 @@ try {
       -Description "Allows incoming DICOM C-STORE scans from MRI Console to Medical Edge" | Out-Null
     Write-Host "[+] Firewall port 11115 opened successfully." -ForegroundColor Green
   }
+  $existingMeshRule = Get-NetFirewallRule -DisplayName "DICOM Edge Mesh (18042)" -ErrorAction SilentlyContinue
+  if (-not $existingMeshRule) {
+    New-NetFirewallRule -DisplayName "DICOM Edge Mesh (18042)" `
+      -Direction Inbound `
+      -LocalPort 18042 `
+      -Protocol TCP `
+      -Action Allow `
+      -Profile Domain,Private `
+      -Description "Allows peer Clinic Edge nodes to exchange DICOM archives over local LAN" | Out-Null
+    Write-Host "[+] Firewall port 18042 (LAN Peer Mesh) opened successfully." -ForegroundColor Green
+  }
 } catch {
   Write-Warning "Firewall rule skipped: $_"
 }
@@ -268,13 +292,8 @@ if (-not (Test-Path $orthancExe)) {
 if (Test-Path $orthancExe) {
   Write-Host "[+] Registering Orthanc DICOM Engine as Windows Service..." -ForegroundColor Green
   sc.exe stop Orthanc 2>$null | Out-Null
-  if (Test-Path $nssmExe) {
-    & $nssmExe stop Orthanc 2>$null | Out-Null
-  }
+  if (Test-Path $nssmExe) { & $nssmExe stop Orthanc 2>$null | Out-Null; & $nssmExe remove Orthanc confirm 2>$null | Out-Null }
   sc.exe delete Orthanc 2>$null | Out-Null
-  if (Test-Path $nssmExe) {
-    & $nssmExe remove Orthanc confirm 2>$null | Out-Null
-  }
   Start-Sleep -Seconds 1
 
   if (Test-Path $nssmExe) {
@@ -304,11 +323,9 @@ Write-Host "[+] Configuring 24/7 Always-On Server Power Policy..." -ForegroundCo
 try {
   powercfg /change standby-timeout-ac 0 2>$null | Out-Null
   powercfg /change hibernate-timeout-ac 0 2>$null | Out-Null
-  powercfg -h off 2>$null | Out-Null
   powercfg /change monitor-timeout-ac 15 2>$null | Out-Null
-  Get-NetAdapter -ErrorAction SilentlyContinue | ForEach-Object {
-    Disable-NetAdapterPowerManagement -Name $_.Name -ErrorAction SilentlyContinue
-  }
+  powercfg -h off 2>$null | Out-Null
+  Get-NetAdapter -ErrorAction SilentlyContinue | ForEach-Object { Disable-NetAdapterPowerManagement -Name $_.Name -ErrorAction SilentlyContinue }
   Write-Host "[+] 24/7 Always-On power profile applied (Sleep/Hibernate permanently disabled)." -ForegroundColor Green
 } catch {
   Write-Warning "Power profile optimization skipped: $_"
@@ -324,12 +341,8 @@ if ($agentSvc -and $agentSvc.Status -eq 'Running') {
 }
 
 Write-Host "==========================================================" -ForegroundColor Green
-Write-Host " DEPLOYMENT SUCCESSFUL!                                   " -ForegroundColor Green
-Write-Host " Status: Services running silently in Windows Session 0.   " -ForegroundColor White
-Write-Host " Survives reboots: YES (Automatic Service Startup)        " -ForegroundColor White
-Write-Host " Zero Popups: YES (Runs isolated in Session 0)             " -ForegroundColor White
-Write-Host " Logs: $BaseDir\Logs\agent.log                            " -ForegroundColor White
+Write-Host " DEPLOYMENT SUCCESSFUL! Services running in Session 0." -ForegroundColor Green
+Write-Host " Logs: $BaseDir\Logs\agent.log (Zero-Popup & Reboot Surviving)" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green
-Write-Host ""
 Write-Host "Press Enter to finish setup..." -ForegroundColor Gray
 Read-Host

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import path from 'path';
 import fs from 'fs';
+import { getClinicHostFiles } from '../clinic-node-manifest.service';
 
 /**
  * Test Suite: PACS Harvester Edge Module Contracts & Logic
@@ -29,11 +30,11 @@ describe('PACS Harvester Module & Edge Contracts', () => {
   });
 
   it('verifies zip bundle includes s3-uploader.js, pacs-harvester.js, and storage-actions.js', () => {
-    const bundleContent = fs.readFileSync(bundleRoutePath, 'utf8');
-    expect(bundleContent).toContain("'s3-uploader.js'");
-    expect(bundleContent).toContain("'pacs-harvester.js'");
-    expect(bundleContent).toContain("'pacs-query-helpers.js'");
-    expect(bundleContent).toContain("'storage-actions.js'");
+    const files = getClinicHostFiles();
+    expect(files).toContain('s3-uploader.js');
+    expect(files).toContain('pacs-harvester.js');
+    expect(files).toContain('pacs-query-helpers.js');
+    expect(files).toContain('storage-actions.js');
   });
 
   it('validates keyword and modality filtering logic', () => {

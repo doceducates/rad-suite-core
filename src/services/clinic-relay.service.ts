@@ -104,7 +104,7 @@ export async function fetchRelayedClinicStatus(nodeId?: string): Promise<RelayRe
         'x-clinic-token': secret,
         Authorization: `Bearer ${secret}`,
       },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(12000),
       cache: 'no-store',
     });
 
@@ -138,7 +138,7 @@ export async function fetchRelayedClinicStatus(nodeId?: string): Promise<RelayRe
     let res = await fetch(`${baseUrl}/api/clinic-node${query}`, {
       method: 'GET',
       headers,
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(12000),
       cache: 'no-store',
     });
 
@@ -149,7 +149,7 @@ export async function fetchRelayedClinicStatus(nodeId?: string): Promise<RelayRe
         res = await fetch(`${baseUrl}/api/clinic-node${query}`, {
           method: 'GET',
           headers,
-          signal: AbortSignal.timeout(4000),
+          signal: AbortSignal.timeout(12000),
           cache: 'no-store',
         });
       }

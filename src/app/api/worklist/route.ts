@@ -6,9 +6,11 @@ import { withAuth } from '@/lib/api-handler';
 export const GET = withAuth(
   async (req: NextRequest, { user }: { user?: any } = {}) => {
     const { searchParams } = new URL(req.url);
-    const queryObj: Record<string, string> = {};
+    const queryObj: Record<string, any> = {};
     searchParams.forEach((val, key) => {
-      queryObj[key] = val;
+      if (val === 'true') queryObj[key] = true;
+      else if (val === 'false') queryObj[key] = false;
+      else queryObj[key] = val;
     });
 
     const parsed = PacsQuerySchema.safeParse(queryObj);
