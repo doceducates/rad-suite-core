@@ -18,7 +18,8 @@ echo "📂 [Deploy] Project root: $PROJECT_ROOT"
 # 1. Fetch & pull latest commit from remote Git repository
 echo "📥 [Deploy] Pulling latest code from Git..."
 git fetch --all
-git reset --hard origin/main || git pull origin main || git pull
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "core-release")
+git reset --hard "origin/$CURRENT_BRANCH" || git reset --hard origin/core-release || git pull origin "$CURRENT_BRANCH" || git pull
 
 # 2. Install npm dependencies
 echo "📦 [Deploy] Installing dependencies..."
