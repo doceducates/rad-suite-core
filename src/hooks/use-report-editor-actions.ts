@@ -82,17 +82,17 @@ export function useReportEditorActions({
 
     return {
       ...report,
+      criticalFinding: Boolean(report.criticalFinding),
       status: extraStatus || report.status,
       reportId: activeReportIdRef.current,
       studyId,
       accessionNumber: study?.accessionNumber,
       patientMrn: patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.patientId,
       patientName: patient?.fullName || study?.patientName,
-      age,
-      gender,
+      age, gender,
       modality: modality || study?.modality,
       studyDescription: study?.studyDescription || study?.scanType,
-      isAutoSave,
+      isAutoSave: Boolean(isAutoSave),
       milestoneTag,
     };
   };

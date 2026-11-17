@@ -208,6 +208,7 @@ export async function resolveWorkspaceCase(
     impression: '',
     status: 'draft',
     ...(report || {}),
+    criticalFinding: Boolean(report?.criticalFinding),
     currentVersion: reportCurrentVersion,
   };
 

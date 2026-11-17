@@ -55,6 +55,13 @@ export const OptionalReportStatusSchema = z.preprocess((val) => {
   return val;
 }, ReportStatusEnum.optional());
 
+export const OptionalBooleanSchema = z.preprocess((val) => {
+  if (val === undefined || val === null || val === '') return undefined;
+  if (val === true || val === 1 || val === 'true' || val === '1') return true;
+  if (val === false || val === 0 || val === 'false' || val === '0') return false;
+  return Boolean(val);
+}, z.boolean().optional());
+
 export const ReportUpdateSchema = z.object({
   reportId: z.string().optional(),
   studyId: z.string().optional(),
@@ -74,12 +81,12 @@ export const ReportUpdateSchema = z.object({
   recommendation: z.string().optional(),
   contentJson: z.any().optional(),
   status: OptionalReportStatusSchema,
-  criticalFinding: z.preprocess((v) => (typeof v === 'string' ? v === 'true' : v), z.boolean().optional()),
+  criticalFinding: OptionalBooleanSchema,
   pendingReason: z.string().optional(),
   pendingNotes: z.string().optional(),
   pgrDraftFindings: z.string().optional(),
   pgrDraftImpression: z.string().optional(),
-  isAutoSave: z.boolean().optional(),
+  isAutoSave: OptionalBooleanSchema,
   milestoneTag: z.string().optional(),
 });
 
@@ -131,11 +138,7 @@ export const PacsServerSchema = z.object({
   description: z.string().optional(),
 });
 
-const safeBooleanParam = z.preprocess((v) => {
-  if (v === 'true' || v === true) return true;
-  if (v === 'false' || v === false) return false;
-  return undefined;
-}, z.boolean().optional());
+const safeBooleanParam = OptionalBooleanSchema;
 
 export const PacsQuerySchema = z.object({
   accessionNumber: z.string().optional(),

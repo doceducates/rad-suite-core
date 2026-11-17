@@ -29,6 +29,7 @@ export async function getReportByStudyOrAccession(studyIdOrAccession: string): P
       .orderBy(desc(reportRevisions.version))
       .limit(1);
     (report as any).currentVersion = latestRev?.version ?? 1;
+    (report as any).criticalFinding = Boolean(report.criticalFinding);
   }
 
   return { study, patient, report };

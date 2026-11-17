@@ -102,5 +102,41 @@ describe('Validation Schemas (Security Layer)', () => {
       expect(parsedFemale.data.age).toBeUndefined();
     }
   });
+
+  it('should accept boolean, number (0/1), and string representations for criticalFinding and isAutoSave', () => {
+    // Number representations from SQLite integer boolean columns
+    const numPayload1 = { criticalFinding: 1, isAutoSave: 1 };
+    const res1 = ReportUpdateSchema.safeParse(numPayload1);
+    expect(res1.success).toBe(true);
+    if (res1.success) {
+      expect(res1.data.criticalFinding).toBe(true);
+      expect(res1.data.isAutoSave).toBe(true);
+    }
+
+    const numPayload0 = { criticalFinding: 0, isAutoSave: 0 };
+    const res0 = ReportUpdateSchema.safeParse(numPayload0);
+    expect(res0.success).toBe(true);
+    if (res0.success) {
+      expect(res0.data.criticalFinding).toBe(false);
+      expect(res0.data.isAutoSave).toBe(false);
+    }
+
+    // String representations
+    const strPayload = { criticalFinding: 'true', isAutoSave: 'false' };
+    const resStr = ReportUpdateSchema.safeParse(strPayload);
+    expect(resStr.success).toBe(true);
+    if (resStr.success) {
+      expect(resStr.data.criticalFinding).toBe(true);
+      expect(resStr.data.isAutoSave).toBe(false);
+    }
+
+    const strNumPayload = { criticalFinding: '1', isAutoSave: '0' };
+    const resStrNum = ReportUpdateSchema.safeParse(strNumPayload);
+    expect(resStrNum.success).toBe(true);
+    if (resStrNum.success) {
+      expect(resStrNum.data.criticalFinding).toBe(true);
+      expect(resStrNum.data.isAutoSave).toBe(false);
+    }
+  });
 });
 

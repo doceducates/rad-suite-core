@@ -218,7 +218,7 @@ export function ZenWorkstation({
     findings: init?.findings || '',
     impression: init?.impression || '',
     status: init?.status || 'draft',
-    criticalFinding: init?.criticalFinding || false,
+    criticalFinding: Boolean(init?.criticalFinding),
     contentJson: init?.contentJson || null,
     discussionJson: init?.discussionJson || null,
   });

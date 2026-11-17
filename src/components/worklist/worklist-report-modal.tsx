@@ -95,7 +95,7 @@ export function WorklistReportModal({
         setImpression(rep.impression);
         setImpressionHtml(rep.impressionHtml);
         setStatus(rep.status as ReportStatus);
-        setCriticalFinding(rep.criticalFinding);
+        setCriticalFinding(Boolean(rep.criticalFinding));
         if (rep.googleDocUrl) setGoogleDocUrl(rep.googleDocUrl);
       }
     } catch (err: any) {
