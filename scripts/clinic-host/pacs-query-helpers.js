@@ -210,11 +210,11 @@ async function queryPacsStudies(filters = {}, port = 18042) {
   const queryPayload = {
     Level: 'Study',
     Query: {
-      StudyDate: dateStr, StudyTime: '', ModalitiesInStudy: isAccQuery ? '' : modFilter, Modality: '',
+      StudyDate: dateStr, StudyTime: '', ModalitiesInStudy: isAccQuery ? '' : modFilter,
       AccessionNumber: isAccQuery ? String(filters.accession).trim() : '',
       PatientID: patIdFilter, PatientName: '', StudyDescription: '', StudyInstanceUID: '',
       NumberOfStudyRelatedInstances: '', NumberOfStudyRelatedSeries: '',
-      PatientAge: '', PatientBirthDate: '', PatientSex: '',
+      PatientBirthDate: '', PatientSex: '',
     },
   };
 
