@@ -27,8 +27,8 @@ export interface DropdownMenuProps {
   triggerIcon?: React.ReactNode;
   items: DropdownMenuItem[];
   onSelect?: (id: string) => void;
-  direction?: 'up' | 'down';
-  align?: 'left' | 'right' | 'center';
+  direction?: 'auto' | 'up' | 'down';
+  align?: 'auto' | 'left' | 'right' | 'center';
   header?: string;
   className?: string;
   menuClassName?: string;
@@ -44,8 +44,8 @@ export function DropdownMenu({
   triggerIcon,
   items,
   onSelect,
-  direction = 'down',
-  align = 'left',
+  direction = 'auto',
+  align = 'auto',
   header,
   className,
   menuClassName,
@@ -59,6 +59,12 @@ export function DropdownMenu({
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const [effectiveDirection, setEffectiveDirection] = useState<'up' | 'down'>(
+    direction === 'up' ? 'up' : 'down'
+  );
+  const [effectiveAlign, setEffectiveAlign] = useState<'left' | 'right' | 'center'>(
+    align === 'right' || align === 'center' ? align : 'left'
+  );
 
   const setIsOpen = (open: boolean) => {
     if (!isControlled) {
@@ -66,6 +72,38 @@ export function DropdownMenu({
     }
     onOpenChange?.(open);
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (menuRef.current && typeof window !== 'undefined') {
+      const rect = menuRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const estimatedHeight = 250;
+
+      if (direction === 'auto') {
+        if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
+          setEffectiveDirection('up');
+        } else {
+          setEffectiveDirection('down');
+        }
+      } else {
+        setEffectiveDirection(direction);
+      }
+
+      if (align === 'auto' || align === 'left') {
+        const estimatedWidth = 224; // w-56 is 14rem = 224px
+        if (rect.left + estimatedWidth > window.innerWidth - 16 && rect.right >= estimatedWidth) {
+          setEffectiveAlign('right');
+        } else {
+          setEffectiveAlign('left');
+        }
+      } else {
+        setEffectiveAlign(align);
+      }
+    }
+  }, [isOpen, direction, align]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -94,9 +132,9 @@ export function DropdownMenu({
     left: 'left-0',
     right: 'right-0',
     center: 'left-1/2 -translate-x-1/2',
-  }[align];
+  }[effectiveAlign];
 
-  const directionClasses = direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-2';
+  const directionClasses = effectiveDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2';
 
   return (
     <div className={cn('relative inline-flex items-center', className)} ref={menuRef}>
@@ -138,7 +176,7 @@ export function DropdownMenu({
         <div
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            'absolute w-56 p-1.5 bg-surface-container-highest/98 backdrop-blur-xl border border-outline-variant/80 rounded-xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100 text-on-surface',
+            'absolute w-56 p-1.5 bg-surface-container-highest/98 backdrop-blur-xl border border-outline-variant/80 rounded-xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100 text-on-surface max-h-[min(380px,calc(100vh-32px))] overflow-y-auto scrollbar-thin',
             directionClasses,
             alignClasses,
             menuClassName

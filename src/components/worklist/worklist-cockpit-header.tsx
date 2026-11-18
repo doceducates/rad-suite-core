@@ -5,6 +5,7 @@ import React from 'react';
 import {
   MoreHorizontal,
   Plus,
+  UploadCloud,
   Settings,
   Download,
   Printer,
@@ -37,6 +38,7 @@ interface WorklistCockpitHeaderProps {
   onSyncHmis?: () => void;
   onOpenSettingsModal?: () => void;
   onOpenManualCaseModal?: () => void;
+  onOpenUploadModal?: () => void;
   onResetFilters?: () => void;
 }
 
@@ -54,6 +56,7 @@ export function WorklistCockpitHeader({
   onSyncHmis,
   onOpenSettingsModal,
   onOpenManualCaseModal,
+  onOpenUploadModal,
   onResetFilters,
 }: WorklistCockpitHeaderProps) {
   const { hasActiveSession, logoutPortal } = useHmisStatus();
@@ -208,6 +211,20 @@ export function WorklistCockpitHeader({
           onSyncHmis={onSyncHmis}
           syncingHmis={syncingHmis}
         />
+
+        {/* Upload DICOM / ZIP Case Button */}
+        {onOpenUploadModal && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onOpenUploadModal}
+            title="Upload DICOM ZIP archive or series folder directly"
+            className="h-8 px-2.5 gap-1.5 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10 shadow-xs cursor-pointer"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Upload Case</span>
+          </Button>
+        )}
 
         {/* Create Manual Case Button */}
         {onOpenManualCaseModal && (

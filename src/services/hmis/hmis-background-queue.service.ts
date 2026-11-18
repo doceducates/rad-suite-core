@@ -2,47 +2,14 @@
 // Strict File Size Invariant: Target < 250 lines, max 350 lines
 
 import { notify, ProgressItemDetail } from '@/services/notification.service';
+import { backgroundTasks } from '@/services/background-tasks.service';
+import type {
+  HmisDraftItem,
+  HmisBatchItemRecord,
+  QueueOptions,
+} from './hmis-background-queue.types';
 
-export interface HmisDraftItem {
-  studyId?: string;
-  accessionNumber: string;
-  patientMrn?: string;
-  patientName?: string;
-  patientId?: string;
-  scanType?: string;
-  modality?: string;
-  bodyPart?: string;
-  studyDescription?: string;
-  clinicalHistory?: string;
-  hmisCpt?: string;
-  hmisInvestigationId?: string;
-  findings?: string;
-  impression?: string;
-  technique?: string;
-}
-
-export interface HmisBatchItemRecord {
-  accessionNumber: string;
-  patientName: string;
-  patientMrn?: string;
-  scanType?: string;
-  modality?: string;
-  status: 'pending' | 'saving' | 'success' | 'failed' | 'skipped';
-  verified?: boolean;
-  auditScreenshot?: string;
-  elapsedSeconds?: string;
-  error?: string;
-  savedAt?: string;
-}
-
-export interface QueueOptions {
-  doctorName?: string;
-  deepVerify?: boolean;
-  action?: 'draft' | 'submit';
-  originPath?: string;
-  onProgress?: (current: number, total: number) => void;
-  onComplete?: (summary: { succeeded: number; failed: number; skipped: number; results: HmisBatchItemRecord[] }) => void;
-}
+export type { HmisDraftItem, HmisBatchItemRecord, QueueOptions };
 
 class HmisBackgroundQueueService {
   private queue: HmisDraftItem[] = [];
@@ -54,7 +21,19 @@ class HmisBackgroundQueueService {
   private originPath = '';
   private results: HmisBatchItemRecord[] = [];
   private isModalOpen = false;
+  private isCancelled = false;
   private listeners: Set<() => void> = new Set();
+
+  constructor() {
+    backgroundTasks.registerResumeHandler('hmis_batch_draft', async (task) => {
+      const pendingItems = (task.items || [])
+        .filter((i) => i.status === 'stopped' || i.status === 'failed' || i.status === 'pending')
+        .map((i) => ({ accessionNumber: i.id, patientName: i.label }));
+      if (pendingItems.length === 0) return false;
+      this.enqueue(pendingItems as HmisDraftItem[]);
+      return true;
+    });
+  }
 
   public subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -92,9 +71,25 @@ class HmisBackgroundQueueService {
     } catch {}
   }
 
+  public stop(): void {
+    if (!this.isProcessing) return;
+    this.isCancelled = true;
+    for (const q of this.queue) {
+      const idx = this.results.findIndex((r) => r.accessionNumber === q.accessionNumber);
+      if (idx >= 0 && this.results[idx].status === 'pending') {
+        this.results[idx].status = 'stopped';
+        this.results[idx].error = 'Stopped by user';
+      }
+    }
+    this.queue = [];
+    this.emit();
+  }
+
   public enqueue(items: HmisDraftItem[], options?: QueueOptions): string {
     if (!items || items.length === 0) return this.currentJobId;
 
+    this.isCancelled = false;
+    backgroundTasks.registerCancelHandler(this.currentJobId, () => this.stop());
     this.queue.push(...items);
     this.currentDoctorName = options?.doctorName || this.currentDoctorName;
     this.currentAction = options?.action || 'draft';
@@ -185,6 +180,7 @@ class HmisBackgroundQueueService {
     });
 
     while (this.queue.length > 0) {
+      if (this.isCancelled) break;
       const item = this.queue.shift()!;
       completedCount++;
       const resIdx = this.results.findIndex((r) => r.accessionNumber === item.accessionNumber);
@@ -301,6 +297,16 @@ class HmisBackgroundQueueService {
       if (this.queue.length > 0) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
+    }
+
+    if (this.isCancelled) {
+      this.isProcessing = false;
+      notify.updateProgress(this.currentJobId, {
+        statusText: `Stopped: ${succeeded} saved, ${failed} failed.`,
+        completed: true,
+        items: [...notifItems],
+      });
+      return;
     }
 
     this.isProcessing = false;

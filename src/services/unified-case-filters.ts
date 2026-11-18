@@ -161,36 +161,26 @@ export function matchesCritical(study: PacsStudyResult, criticalOnly?: boolean):
   return Boolean(study.criticalFinding);
 }
 
+export function isSameRadiologistUser(assignedId?: string | null, currentUserId?: string | null): boolean {
+  if (!assignedId || !currentUserId) return false;
+  const sId = assignedId.toLowerCase();
+  const uId = currentUserId.toLowerCase();
+  if (sId === uId) return true;
+  // Dual ID alias support for Dr. Mudassir (local usr_admin_mudassir vs VPS UUID)
+  return (
+    (sId === 'usr_admin_mudassir' || sId === '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a' || sId === 'usr-admin-mudassir') &&
+    (uId === 'usr_admin_mudassir' || uId === '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a' || uId === 'usr-admin-mudassir')
+  );
+}
+
 export function matchesAssigned(study: PacsStudyResult, filterAssigned?: string, currentUserId?: string): boolean {
   if (!filterAssigned || filterAssigned === 'all') return true;
   if (filterAssigned === 'unassigned') return !study.assignedRadiologistId;
   if (filterAssigned === 'me') {
-    if (currentUserId && study.assignedRadiologistId) {
-      const sId = study.assignedRadiologistId.toLowerCase();
-      const uId = currentUserId.toLowerCase();
-      if (sId === uId) return true;
-      // Dual ID alias support for Dr. Mudassir (local usr_admin_mudassir vs VPS UUID)
-      if (
-        (sId === 'usr_admin_mudassir' || sId === '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a' || sId === 'usr-admin-mudassir') &&
-        (uId === 'usr_admin_mudassir' || uId === '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a' || uId === 'usr-admin-mudassir')
-      ) {
-        return true;
-      }
-      return false;
-    }
-    return false;
+    return isSameRadiologistUser(study.assignedRadiologistId, currentUserId);
   }
   if (study.assignedRadiologistId && filterAssigned) {
-    const sId = study.assignedRadiologistId.toLowerCase();
-    const fId = filterAssigned.toLowerCase();
-    if (sId === fId) return true;
-    if (
-      (sId === 'usr_admin_mudassir' || sId === '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a' || sId === 'usr-admin-mudassir') &&
-      (fId === 'usr_admin_mudassir' || fId === '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a' || fId === 'usr-admin-mudassir')
-    ) {
-      return true;
-    }
-    return false;
+    return isSameRadiologistUser(study.assignedRadiologistId, filterAssigned);
   }
   return false;
 }

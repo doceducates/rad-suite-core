@@ -11,6 +11,7 @@ import {
   UserPlus,
   Trash2,
   RefreshCw,
+  Share2,
 } from 'lucide-react';
 import type { PacsStudyResult } from '@/types/pacs';
 
@@ -24,6 +25,7 @@ interface HmisPatientActionsCellProps {
   onTrackCase: (acc: string) => Promise<void>;
   trackingCase?: boolean;
   onDeleteCase?: (st: PacsStudyResult) => void;
+  onShareCase?: (st: PacsStudyResult) => void;
 }
 
 export function HmisPatientActionsCell({
@@ -36,6 +38,7 @@ export function HmisPatientActionsCell({
   onTrackCase,
   trackingCase,
   onDeleteCase,
+  onShareCase,
 }: HmisPatientActionsCellProps) {
   return (
     <td className="py-3 px-3.5 text-right w-[150px]" onClick={(e) => e.stopPropagation()}>
@@ -64,6 +67,17 @@ export function HmisPatientActionsCell({
             </>
           )}
         </Button>
+
+        {onShareCase && (
+          <button
+            type="button"
+            onClick={() => onShareCase(study)}
+            title="Share case with supervising consultant (Password-protected review link)"
+            className="p-1.5 h-7 w-7 rounded-lg border border-outline-variant/60 text-secondary hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/40 hover:bg-emerald-500/10 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+          </button>
+        )}
 
         {!study.assignedRadiologistId && (
           <Button

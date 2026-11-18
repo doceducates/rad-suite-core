@@ -148,3 +148,9 @@ When working on specific features, refer to the authoritative documentation file
 - **Nginx Static Serving**: Nginx directly serves `/_next/static/` via kernel `sendfile` from each project's respective root (`/www/wwwroot/radiology.sehatai.org/.next/static/` and `/www/wwwroot/atlas.doceducates.com/.next/static/`). Slices are served via protected internal Nginx aliases without duplicating the 732MB `.radatlas` binaries.
 - Reference: [`docs/architecture/dual-instance-vps-deployment.md`](docs/architecture/dual-instance-vps-deployment.md).
 
+## 20. Universal Background Task & Cancellability Invariant
+- **Single Source of Truth**: All multi-step background operations (HMIS batch dispatches, PACS C-GET retrievals, cloud S3 uploads, DICOM folder imports, batch reverts, and export routines) MUST register with `backgroundTasksService` (or emit via `notify.progress` with an explicit `taskId` and `canStop: true`).
+- **Mandatory Cancellation Hook**: Every multi-step background loop MUST check for an abort signal or cancellation token (`isCancelled`) before dispatching subsequent items. When `backgroundTasks.stopTask(id)` is triggered, the operation must cleanly halt, mark pending items as `'stopped'`, and persist partial progress.
+- **Durable Rehydration & Resumption**: All background tasks must serialize state to `radsuite:background_tasks:v1`. Operations interrupted by page reloads must rehydrate as `'interrupted'` and expose a clean resumption mechanism for unprocessed sub-items.
+
+

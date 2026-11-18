@@ -1,5 +1,7 @@
 // Layer 2 (Domain/Services): Centralized Reactive Notification & Background Progress Store
-// Strict File Size Invariant: Target < 250 lines
+// Strict File Size Invariant: Target < 250 lines, max 300 lines
+
+import { backgroundTasks } from './background-tasks.service';
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info' | 'progress';
 
@@ -186,6 +188,18 @@ class NotificationService {
     }
 
     this.notifyListeners();
+    try {
+      backgroundTasks.syncFromProgress({
+        id,
+        title: options.title,
+        current: safeCurrent,
+        total: safeTotal,
+        statusText: options.statusText,
+        unit: options.unit,
+        items: options.items,
+        completed: options.completed,
+      });
+    } catch {}
     return id;
   }
 
@@ -224,6 +238,18 @@ class NotificationService {
     ];
 
     this.notifyListeners();
+    try {
+      backgroundTasks.syncFromProgress({
+        id,
+        title: updatedItem.title,
+        current: updatedItem.current,
+        total: updatedItem.total,
+        statusText: updatedItem.statusText,
+        unit: updatedItem.unit,
+        items: updatedItem.items,
+        completed: updatedItem.completed,
+      });
+    } catch {}
   }
 
   public dismiss = (id: string): void => {

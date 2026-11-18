@@ -4,7 +4,7 @@ import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
 import { db } from '@/db';
-import { users, studies } from '@/db/schema';
+import { users, studies, reports } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import {
   ingestDicomBundle,
@@ -66,6 +66,7 @@ describe('DICOM Bundle Ingestion Service', () => {
     expect(res.success).toBe(true);
     expect(res.sliceCount).toBe(2);
     expect(res.accessionNumber).toBeDefined();
+    expect(res.studyId).toBeDefined();
 
     // Verify study was registered in the database
     const dbStudy = await db
@@ -75,6 +76,56 @@ describe('DICOM Bundle Ingestion Service', () => {
       .limit(1);
 
     expect(dbStudy.length).toBe(1);
+    expect(dbStudy[0].id).toBe(res.studyId);
     expect(dbStudy[0].assignedRadiologistId).toBe(testUserId);
+
+    // Verify initial draft report was generated
+    const dbReports = await db
+      .select()
+      .from(reports)
+      .where(eq(reports.studyId, res.studyId as any))
+      .limit(1);
+
+    expect(dbReports.length).toBe(1);
+    expect(dbReports[0].status).toBe('draft');
+    expect(dbReports[0].pgrAuthorId).toBe(testUserId);
+  });
+
+  it('ingests a ZIP archive containing DICOM files', async () => {
+    const dcmHeader = Buffer.alloc(132);
+    dcmHeader.write('DICM', 128);
+
+    // Stage temporary folder and zip
+    const tempStage = path.join(os.tmpdir(), `zip_stage_${Date.now()}`);
+    fs.mkdirSync(tempStage, { recursive: true });
+    fs.writeFileSync(path.join(tempStage, 'slice_01.dcm'), dcmHeader);
+    const tempZip = path.join(os.tmpdir(), `test_bundle_${Date.now()}.zip`);
+
+    try {
+      const { execSync } = await import('child_process');
+      if (process.platform === 'win32') {
+        execSync(`powershell.exe -NoProfile -Command "Compress-Archive -Path '${tempStage}/*' -DestinationPath '${tempZip}' -Force"`);
+      } else {
+        execSync(`zip -r "${tempZip}" .`, { cwd: tempStage });
+      }
+
+      const zipBuf = fs.readFileSync(tempZip);
+      const res = await ingestDicomBundle(testUserId, { zipBuffer: zipBuf });
+
+      expect(res.success).toBe(true);
+      expect(res.sliceCount).toBeGreaterThanOrEqual(1);
+      expect(res.studyId).toBeDefined();
+
+      const dbStudy = await db
+        .select()
+        .from(studies)
+        .where(eq(studies.id, res.studyId as any))
+        .limit(1);
+
+      expect(dbStudy.length).toBe(1);
+    } finally {
+      if (fs.existsSync(tempStage)) fs.rmSync(tempStage, { recursive: true, force: true });
+      if (fs.existsSync(tempZip)) fs.unlinkSync(tempZip);
+    }
   });
 });

@@ -6,6 +6,7 @@ import { Eye, MonitorPlay, Trash2, Printer, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WorklistQuickHmisButton } from './worklist-quick-hmis-button';
 import { WorklistSyncDemographicsButton } from './worklist-sync-demographics-button';
+import { isSameRadiologistUser } from '@/services/unified-case-filters';
 import type { PacsStudyResult } from '@/types/pacs';
 
 interface WorklistRowActionsProps {
@@ -18,6 +19,7 @@ interface WorklistRowActionsProps {
   onOpenReportModal?: (study: PacsStudyResult) => void;
   onOpenOfficialReport?: (study: PacsStudyResult) => void;
   onDeleteCase?: (study: PacsStudyResult) => void;
+  onShareCase?: (study: PacsStudyResult) => void;
 }
 
 export function WorklistRowActions({
@@ -29,16 +31,15 @@ export function WorklistRowActions({
   onOpenReportModal,
   onOpenOfficialReport,
   onDeleteCase,
+  onShareCase,
 }: WorklistRowActionsProps) {
   const isTakenUpByMe = Boolean(
-    currentUserId &&
-    study.assignedRadiologistId &&
-    study.assignedRadiologistId === currentUserId
+    isMyCases || isSameRadiologistUser(study.assignedRadiologistId, currentUserId)
   );
 
   return (
     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-      {(isTakenUpByMe || isMyCases) && (
+      {isTakenUpByMe && (
         <WorklistSyncDemographicsButton
           study={study}
           onRefresh={onRefresh}
@@ -51,6 +52,17 @@ export function WorklistRowActions({
           onSuccess={onRefresh}
           currentUserName={currentUserName}
         />
+      )}
+
+      {onShareCase && (
+        <button
+          type="button"
+          onClick={() => onShareCase(study)}
+          title={`Share study ${study.accessionNumber} with consultant`}
+          className="p-1.5 rounded-lg border border-outline-variant/60 text-secondary hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/40 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+        </button>
       )}
 
       {onDeleteCase && (

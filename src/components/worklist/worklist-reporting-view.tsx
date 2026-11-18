@@ -40,6 +40,7 @@ interface WorklistReportingViewProps {
   onOpenPendingModal: (st: PacsStudyResult) => void;
   onEditPatient: (st: PacsStudyResult) => void;
   onDeleteCase: (st: PacsStudyResult) => void;
+  onShareCase?: (st: PacsStudyResult) => void;
   onFilterPatientMrn: (mrn: string) => void;
   onClaimCase: (acc: string) => Promise<boolean>;
   onReleaseCase: (acc: string) => Promise<boolean>;
@@ -79,6 +80,7 @@ export function WorklistReportingView({
   onOpenPendingModal,
   onEditPatient,
   onDeleteCase,
+  onShareCase,
   onFilterPatientMrn,
   onClaimCase,
   onReleaseCase,
@@ -197,6 +199,7 @@ export function WorklistReportingView({
                   trackingCase={Boolean(trackingId && trackingId.toLowerCase() === study.accessionNumber.toLowerCase())}
                   currentUserId={currentUserId}
                   onDeleteCase={onDeleteCase}
+                  onShareCase={onShareCase}
                 />
               ))}
             </tbody>

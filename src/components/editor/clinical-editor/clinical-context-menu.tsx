@@ -63,11 +63,35 @@ export function ClinicalContextMenu({
 
   useEffect(() => {
     if (!isOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
+    const handleWindowScroll = (e: Event) => {
+      // Gracefully dismiss context menu on scroll without blocking wheel/touch scroll
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    window.addEventListener('scroll', handleWindowScroll, { passive: true, capture: true });
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('scroll', handleWindowScroll, { capture: true });
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen || !coords || !editor) return null;
@@ -108,17 +132,11 @@ export function ClinicalContextMenu({
   };
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-50 bg-transparent"
-        onClick={onClose}
-        onContextMenu={(e) => { e.preventDefault(); onClose(); }}
-      />
-      <div
-        ref={menuRef}
-        style={menuStyle}
-        className="fixed z-50 w-60 rounded-xl border border-border bg-card/95 backdrop-blur-md text-card-foreground shadow-2xl p-1 text-xs select-none animate-in fade-in zoom-in-95 duration-75 flex flex-col overflow-y-auto overscroll-contain"
-      >
+    <div
+      ref={menuRef}
+      style={menuStyle}
+      className="fixed z-50 w-60 rounded-xl border border-border bg-card/95 backdrop-blur-md text-card-foreground shadow-2xl p-1 text-xs select-none animate-in fade-in zoom-in-95 duration-75 flex flex-col overflow-y-auto overscroll-contain"
+    >
         {/* Context Header */}
         <div className="px-2.5 py-1.5 text-[10px] font-semibold text-muted-foreground border-b border-border/50 truncate flex items-center justify-between shrink-0">
           <span>{selectedText ? 'Selected Text' : blockInfo?.node?.type?.name || 'Block'}</span>
@@ -287,6 +305,5 @@ export function ClinicalContextMenu({
           </button>
         </div>
       </div>
-    </>
   );
 }

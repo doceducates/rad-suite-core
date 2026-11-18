@@ -8,6 +8,7 @@ import { WorklistStatusActionMenu } from './worklist-status-action-menu';
 import { WorklistStatusConflictModal } from './worklist-status-conflict-modal';
 import { WorklistPendingBadge } from './worklist-badges';
 import { UserMinus, FileText, ExternalLink } from 'lucide-react';
+import { isSameRadiologistUser } from '@/services/unified-case-filters';
 import type { PacsStudyResult } from '@/types/pacs';
 
 export interface WorklistLifecycleCellProps {
@@ -169,12 +170,12 @@ export function WorklistLifecycleCell({
           </div>
         ) : study.assignedRadiologistId ? (
           <div className="flex items-center gap-1">
-            {study.assignedRadiologistId === currentUserId ? (
+            {isSameRadiologistUser(study.assignedRadiologistId, currentUserId) ? (
               <span className="font-semibold text-amber-600 dark:text-amber-400">⭐ Claimed by You</span>
             ) : (
               <span className="text-secondary/80">🔒 {study.assignedRadiologistName || 'Assigned'}</span>
             )}
-            {(!currentUserId || study.assignedRadiologistId === currentUserId) && onReleaseCase && (
+            {(!currentUserId || isSameRadiologistUser(study.assignedRadiologistId, currentUserId)) && onReleaseCase && (
               <>
                 <span className="text-secondary/40">·</span>
                 <button

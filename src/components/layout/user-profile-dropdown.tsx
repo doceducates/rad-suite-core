@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ProfileThemeControls } from './profile-theme-controls';
 import { ProfileHmisControls } from './profile-hmis-controls';
+import { ProfileTasksSubmenu } from './profile-tasks-submenu';
 import { WorkstationGuideModal } from '@/components/workstation/WorkstationGuideModal';
 import { cn } from '@/lib/utils';
 
@@ -163,6 +164,13 @@ export function UserProfileDropdown({
 
           {/* 4. Dashboard Settings & System Navigation */}
           <div className="pt-2 space-y-0.5">
+            <ProfileTasksSubmenu
+              onNavigate={(path) => {
+                setIsOpen(false);
+                router.push(path);
+              }}
+            />
+
             {userRole === 'admin' && (
               <button
                 type="button"

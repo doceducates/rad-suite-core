@@ -16,6 +16,7 @@ import { saveWorklistReportPayload, loadInitialWorklistReport, copyFullReportTex
 import { notify } from '@/services/notification.service';
 import { useWorklistReportIntegrations } from '@/hooks/use-worklist-report-integrations';
 import { config } from '@/lib/config';
+import { isSameRadiologistUser } from '@/services/unified-case-filters';
 import type { PacsStudyResult } from '@/types/pacs';
 import type { ReportStatus } from '@/types';
 
@@ -141,8 +142,8 @@ export function WorklistReportModal({
   if (!isOpen || !study) return null;
 
   const targetStudy = activeStudy || study;
-  const isTakenUpByMe = Boolean(currentUserId && targetStudy.assignedRadiologistId === currentUserId);
-  const isClaimedByOther = Boolean(targetStudy.assignedRadiologistId && (!currentUserId || targetStudy.assignedRadiologistId !== currentUserId));
+  const isTakenUpByMe = isSameRadiologistUser(targetStudy.assignedRadiologistId, currentUserId);
+  const isClaimedByOther = Boolean(targetStudy.assignedRadiologistId && !isTakenUpByMe);
 
   const handleSelectCompanion = (acc: string) => {
     if (!study || acc === targetStudy.accessionNumber) return;

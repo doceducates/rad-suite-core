@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Type,
   Heading2,
@@ -45,17 +45,50 @@ export function ClinicalBlockMenu({
   onAiAction,
   onAddComment,
 }: ClinicalBlockMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
+    const handleWindowScroll = (e: Event) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    window.addEventListener('scroll', handleWindowScroll, { passive: true, capture: true });
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('scroll', handleWindowScroll, { capture: true });
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-transparent" onClick={onClose} />
-      <div
-        onWheel={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        className="absolute left-12 -top-2 z-50 w-60 max-h-[min(360px,75vh)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card/98 backdrop-blur-md text-card-foreground shadow-2xl p-1 text-xs animate-in fade-in zoom-in-95 duration-100 select-none scrollbar-thin"
-      >
+    <div
+      ref={menuRef}
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="absolute left-12 -top-2 z-50 w-60 max-h-[min(360px,75vh)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card/98 backdrop-blur-md text-card-foreground shadow-2xl p-1 text-xs animate-in fade-in zoom-in-95 duration-100 select-none scrollbar-thin"
+    >
         <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/50 mb-1">
           Turn Into
         </div>

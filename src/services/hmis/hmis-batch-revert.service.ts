@@ -2,6 +2,7 @@
 // Strict File Size Invariant: Target < 250 lines, max 350 lines
 
 import { notify, ProgressItemDetail } from '@/services/notification.service';
+import { backgroundTasks } from '@/services/background-tasks.service';
 import type { PacsStudyResult } from '@/types/pacs';
 
 export interface BatchRevertOptions {
@@ -19,7 +20,14 @@ export interface BatchRevertItemRecord {
 
 class HmisBatchRevertService {
   private isProcessing = false;
+  private isCancelled = false;
   private currentJobId = 'hmis-batch-revert';
+
+  public stop(): void {
+    if (!this.isProcessing) return;
+    this.isCancelled = true;
+    this.isProcessing = false;
+  }
 
   public async enqueue(
     cases: PacsStudyResult[],
@@ -33,6 +41,8 @@ class HmisBatchRevertService {
     }
 
     this.isProcessing = true;
+    this.isCancelled = false;
+    backgroundTasks.registerCancelHandler(this.currentJobId, () => this.stop());
     const total = cases.length;
     let completedCount = 0;
     let succeeded = 0;
@@ -57,6 +67,7 @@ class HmisBatchRevertService {
 
     try {
       for (const item of cases) {
+        if (this.isCancelled) break;
         completedCount++;
         const itemIdx = notifItems.findIndex((it) => it.id === item.accessionNumber);
         if (itemIdx >= 0) {
@@ -112,6 +123,16 @@ class HmisBatchRevertService {
       }
     } finally {
       this.isProcessing = false;
+      if (this.isCancelled) {
+        notify.updateProgress(this.currentJobId, {
+          statusText: `Stopped: ${succeeded} reverted, ${failed} failed.`,
+          items: [...notifItems],
+          completed: true,
+        });
+        options?.onComplete?.();
+        return this.currentJobId;
+      }
+
       notify.updateProgress(this.currentJobId, {
         current: total,
         total,

@@ -10,6 +10,7 @@ import type { PacsStudyResult } from '@/types/pacs';
 import { HmisPatientStatusCell } from './hmis-patient-status-cell';
 import { HmisPatientActionsCell } from './hmis-patient-actions-cell';
 import { HmisStudyInvestigationCell } from './hmis-study-investigation-cell';
+import { isSameRadiologistUser } from '@/services/unified-case-filters';
 
 interface HmisPatientRowItemProps {
   study: PacsStudyResult;
@@ -23,6 +24,7 @@ interface HmisPatientRowItemProps {
   trackingCase?: boolean;
   currentUserId?: string | null;
   onDeleteCase?: (st: PacsStudyResult) => void;
+  onShareCase?: (st: PacsStudyResult) => void;
 }
 
 export function HmisPatientRowItem({
@@ -37,18 +39,12 @@ export function HmisPatientRowItem({
   trackingCase,
   currentUserId,
   onDeleteCase,
+  onShareCase,
 }: HmisPatientRowItemProps) {
   const router = useRouter();
 
-  const isClaimedByMe = Boolean(
-    currentUserId &&
-    study.assignedRadiologistId &&
-    study.assignedRadiologistId.toLowerCase() === currentUserId.toLowerCase()
-  );
-
-  const isClaimedByOther = Boolean(
-    study.assignedRadiologistId && !isClaimedByMe
-  );
+  const isClaimedByMe = isSameRadiologistUser(study.assignedRadiologistId, currentUserId);
+  const isClaimedByOther = Boolean(study.assignedRadiologistId && !isClaimedByMe);
 
   const isFinalOrPublished =
     study.status === 'final' ||
@@ -184,6 +180,7 @@ export function HmisPatientRowItem({
         onTrackCase={onTrackCase}
         trackingCase={trackingCase}
         onDeleteCase={onDeleteCase}
+        onShareCase={onShareCase}
       />
     </tr>
   );

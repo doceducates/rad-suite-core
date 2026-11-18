@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils';
 export interface WorklistStatusActionMenuProps {
   value?: string;
   onChange: (status: string) => void;
-  direction?: 'up' | 'down';
-  align?: 'left' | 'right' | 'center';
+  direction?: 'auto' | 'up' | 'down';
+  align?: 'auto' | 'left' | 'right' | 'center';
   disabled?: boolean;
   triggerMode?: 'badge' | 'button';
   placeholder?: string;
@@ -52,8 +52,8 @@ export const WORKFLOW_STATUS_CONFIG = [
 export function WorklistStatusActionMenu({
   value,
   onChange,
-  direction = 'down',
-  align = 'left',
+  direction = 'auto',
+  align = 'auto',
   disabled = false,
   triggerMode = 'badge',
   placeholder = 'Status...',

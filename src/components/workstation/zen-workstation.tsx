@@ -14,6 +14,7 @@ import { findingsListToHtml } from '@/lib/clinical-format';
 import { config } from '@/lib/config';
 import { notify } from '@/services/notification.service';
 import { isSectionFilled } from './report-section-dots';
+import { isSameRadiologistUser } from '@/services/unified-case-filters';
 import { executeReleaseCase } from '@/hooks/worklist-case-utils';
 import { useClinicianAttribution } from '@/hooks/use-clinician-attribution';
 import { useCaseLoadingProgress } from '@/hooks/use-case-loading-progress';
@@ -66,8 +67,8 @@ export function ZenWorkstation({
   useCaseLoadingProgress(hasStudy ? (activeStudy.accessionNumber || localCaseId) : undefined, activeStudy.modality);
 
   const assignedRadiologistId = currentStudy?.assignedRadiologistId || activeStudy?.assignedRadiologistId;
-  const isTakenUpByMe = Boolean(currentUser?.id && assignedRadiologistId && assignedRadiologistId === currentUser.id);
-  const isClaimedByOther = Boolean(assignedRadiologistId && currentUser?.id && assignedRadiologistId !== currentUser.id);
+  const isTakenUpByMe = isSameRadiologistUser(assignedRadiologistId, currentUser?.id);
+  const isClaimedByOther = Boolean(assignedRadiologistId && currentUser?.id && !isTakenUpByMe);
   const claimedByName = currentStudy?.assignedRadiologistName || activeStudy?.assignedRadiologistName;
 
   const handleClaimCurrentStudy = useCallback(async () => {

@@ -7,6 +7,8 @@ import { WorklistModals } from './worklist-modals';
 import { WorklistSelectionBar } from './worklist-selection-bar';
 import { WorklistReportingView } from './worklist-reporting-view';
 import { WorklistHmisSettingsModal } from './worklist-hmis-settings-modal';
+import { CaseUploadModal } from './case-upload-modal';
+import { CaseShareModal } from '@/components/workstation/case-share-modal';
 import { HmisTrackingPanel } from '@/components/hmis/hmis-tracking-panel';
 import { HmisPublishedPanel } from '@/components/hmis/hmis-published-panel';
 import { HmisTatPanel } from '@/components/hmis/hmis-tat-panel';
@@ -85,6 +87,8 @@ export function WorklistTable({
   const [mergeStudy, setMergeStudy] = useState<PacsStudyResult | null>(null);
   const [deletingStudy, setDeletingStudy] = useState<PacsStudyResult | null>(null);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [sharingStudy, setSharingStudy] = useState<PacsStudyResult | null>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [pendingModalStudy, setPendingModalStudy] = useState<PacsStudyResult | null>(null);
   const [selectedAccessions, setSelectedAccessions] = useState<Set<string>>(new Set());
@@ -137,6 +141,7 @@ export function WorklistTable({
         onSyncHmis={() => handleSyncHmis()}
         onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
         onOpenManualCaseModal={() => setIsManualModalOpen(true)}
+        onOpenUploadModal={() => setIsUploadModalOpen(true)}
         onResetFilters={() => handleReset()}
       />
 
@@ -204,6 +209,7 @@ export function WorklistTable({
           onOpenPendingModal={(st) => setPendingModalStudy(st)}
           onEditPatient={(st) => setEditingStudy(st)}
           onDeleteCase={(st) => setDeletingStudy(st)}
+          onShareCase={(st) => setSharingStudy(st)}
           onFilterPatientMrn={(mrn) => setSearchQuery(mrn)}
           onClaimCase={handleClaimCase}
           onReleaseCase={handleReleaseCase}
@@ -277,6 +283,25 @@ export function WorklistTable({
         autoSyncEnabled={Boolean(autoSyncEnabled)}
         onToggleAutoSync={setAutoSyncEnabled}
       />
+
+      {/* Direct DICOM / ZIP Upload Dropzone Modal */}
+      <CaseUploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onUploadSuccess={() => fetchCases()}
+      />
+
+      {/* Secure Consultant Share Modal */}
+      {sharingStudy && (
+        <CaseShareModal
+          isOpen={Boolean(sharingStudy)}
+          onClose={() => setSharingStudy(null)}
+          studyId={sharingStudy.studyId || ''}
+          accessionNumber={sharingStudy.accessionNumber}
+          modality={sharingStudy.modality}
+          patientName={sharingStudy.patientName}
+        />
+      )}
     </div>
   );
 }

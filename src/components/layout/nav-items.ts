@@ -14,6 +14,7 @@ import {
   HardDrive,
   Users,
   BookOpen,
+  ListTodo,
 } from 'lucide-react';
 
 import type { UserRole } from '@/types';
@@ -52,12 +53,14 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'archive', href: '/worklist?tab=archive', label: 'Archive & Logbook', icon: ClipboardList, category: 'imaging', shortcut: '8' },
 
   // Hospital System
+  { id: 'tasks', href: '/tasks', label: 'Background Tasks', icon: ListTodo, category: 'system', shortcut: 't' },
   { id: 'audit', href: '/audit', label: 'Audit Trail', icon: ShieldCheck, category: 'system', shortcut: '0', roles: ['admin'] },
   { id: 'users', href: '/users', label: 'Users & RBAC', icon: Users, category: 'system', shortcut: 'u', roles: ['admin'] },
   { id: 'settings', href: '/settings', label: 'Settings', icon: Settings, category: 'system' },
 ];
 
 export function isRouteActive(pathname: string, href: string): boolean {
+  if (href === '/tasks' && (pathname === '/tasks' || pathname.startsWith('/tasks/'))) return true;
   if (href === '/dashboard' && (pathname === '/dashboard' || pathname === '/')) return true;
   if (href === '/my-cases' && (pathname === '/my-cases' || pathname.startsWith('/my-cases/'))) return true;
   if (href === '/worklist' && pathname === '/worklist') return true;

@@ -26,6 +26,7 @@ interface WorklistRowItemProps {
   onOpenPendingModal?: (study: PacsStudyResult) => void;
   onEditPatient?: (study: PacsStudyResult) => void;
   onDeleteCase?: (study: PacsStudyResult) => void;
+  onShareCase?: (study: PacsStudyResult) => void;
   onFilterPatientMrn?: (mrn: string) => void;
   onClaimCase?: (accessionNumber: string) => void;
   onReleaseCase?: (accessionNumber: string) => void;
@@ -49,6 +50,7 @@ export function WorklistRowItem({
   onOpenPendingModal,
   onEditPatient,
   onDeleteCase,
+  onShareCase,
   onFilterPatientMrn,
   onClaimCase,
   onReleaseCase,
@@ -149,6 +151,7 @@ export function WorklistRowItem({
           onOpenReportModal={onOpenReportModal}
           onOpenOfficialReport={onOpenOfficialReport}
           onDeleteCase={onDeleteCase}
+          onShareCase={onShareCase}
         />
       </td>
     </tr>
