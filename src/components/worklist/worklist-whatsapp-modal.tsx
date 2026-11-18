@@ -1,14 +1,35 @@
 'use client';
 
+// Layer 4 (Presentation): WhatsApp Clinical Handover Modal with Class Date & Persistent Preferences
+// Strict File Size Invariant: Target < 250 lines, max 350 lines
+
 import React, { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MessageSquare, Copy, Check, ExternalLink, Send, RefreshCw } from 'lucide-react';
+import { MessageSquare, Copy, Check, ExternalLink, Send, RefreshCw, Sparkles, RotateCcw } from 'lucide-react';
 import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/modal';
 import { ConsultantPicker } from '@/components/ui/consultant-picker';
 import { notify } from '@/services/notification.service';
-import { formatWhatsappHandover, getWhatsappShareUrl } from '@/lib/whatsapp-handover';
+import {
+  formatWhatsappHandover,
+  getWhatsappShareUrl,
+  HandoverFieldsConfig,
+  DEFAULT_HANDOVER_FIELDS,
+  SIMPLE_HANDOVER_FIELDS,
+} from '@/lib/whatsapp-handover';
+import {
+  loadSavedHandoverFields,
+  saveHandoverFields,
+  loadSavedClassDate,
+  saveClassDate,
+  loadSavedPhone,
+  savePhone,
+} from '@/lib/whatsapp-handover-storage';
+import { WhatsappHandoverDropdown } from './whatsapp-handover-dropdown';
+import { WhatsappClassDatePicker } from './whatsapp-class-date-picker';
+import { useWhatsappSyncedCases } from '@/hooks/use-whatsapp-synced-cases';
 import type { PacsStudyResult } from '@/types/pacs';
+import { cn } from '@/lib/utils';
 
 interface WorklistWhatsappModalProps {
   isOpen: boolean;
@@ -24,71 +45,61 @@ export function WorklistWhatsappModal({
   currentUserName,
 }: WorklistWhatsappModalProps) {
   const [seniorName, setSeniorName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(loadSavedPhone);
+  const [classDate, setClassDate] = useState<string>(loadSavedClassDate);
   const [customNote, setCustomNote] = useState('');
-  const [includeDiagnosisHighlights, setIncludeDiagnosisHighlights] = useState(true);
+  const [fields, setFields] = useState<HandoverFieldsConfig>(loadSavedHandoverFields);
   const [copied, setCopied] = useState(false);
-  const [syncedCases, setSyncedCases] = useState<PacsStudyResult[]>(selectedCases);
-  const [isSyncing, setIsSyncing] = useState(false);
 
+  const { syncedCases, isSyncing } = useWhatsappSyncedCases(isOpen, selectedCases);
+
+  // Synchronize persisted preferences on modal open
   useEffect(() => {
-    setSyncedCases(selectedCases);
-  }, [selectedCases]);
+    if (isOpen) {
+      setFields(loadSavedHandoverFields());
+      const savedPhone = loadSavedPhone();
+      if (savedPhone && !phoneNumber) setPhoneNumber(savedPhone);
+      const savedDate = loadSavedClassDate();
+      if (savedDate) setClassDate(savedDate);
+    }
+  }, [isOpen]);
 
-  // Dynamically fetch and sync latest case status and diagnosis highlight from server
-  useEffect(() => {
-    if (!isOpen || selectedCases.length === 0) return;
+  const handleFieldsChange = (newFields: HandoverFieldsConfig) => {
+    setFields(newFields);
+    saveHandoverFields(newFields);
+  };
 
-    let isMounted = true;
-    setIsSyncing(true);
+  const handleClassDateChange = (newDate: string) => {
+    setClassDate(newDate);
+    saveClassDate(newDate);
+  };
 
-    fetch('/api/worklist/sync-summary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        accessions: selectedCases.map((c) => c.accessionNumber),
-      }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (isMounted && data.success && Array.isArray(data.cases)) {
-          setSyncedCases((prev) =>
-            prev.map((c) => {
-              const match = data.cases.find(
-                (sc: any) => sc.accessionNumber?.toUpperCase() === c.accessionNumber?.toUpperCase()
-              );
-              if (!match) return c;
-              return {
-                ...c,
-                status: match.status || c.status,
-                hmisStatus: match.hmisStatus || c.hmisStatus,
-                impression: match.impression || c.impression,
-                diagnosisHighlight: match.diagnosisHighlight || c.diagnosisHighlight,
-                pendingReason: match.pendingReason !== undefined ? match.pendingReason : c.pendingReason,
-                pendingNotes: match.pendingNotes !== undefined ? match.pendingNotes : c.pendingNotes,
-              };
-            })
-          );
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setIsSyncing(false);
-      });
+  const handlePhoneChange = (newPhone: string) => {
+    setPhoneNumber(newPhone);
+    savePhone(newPhone);
+  };
 
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, selectedCases]);
+  const isSimpleActive = useMemo(() => {
+    return (Object.keys(SIMPLE_HANDOVER_FIELDS) as (keyof HandoverFieldsConfig)[]).every(
+      (k) => fields[k] === SIMPLE_HANDOVER_FIELDS[k]
+    );
+  }, [fields]);
+
+  const isFullActive = useMemo(() => {
+    return (Object.keys(DEFAULT_HANDOVER_FIELDS) as (keyof HandoverFieldsConfig)[]).every(
+      (k) => fields[k] === DEFAULT_HANDOVER_FIELDS[k]
+    );
+  }, [fields]);
 
   const formattedText = useMemo(() => {
     return formatWhatsappHandover(syncedCases, {
-      doctorName: currentUserName || 'Resident Radiologist',
+      doctorName: currentUserName || 'Dr. Muhammad Mudassir',
       seniorName: seniorName.trim() || undefined,
       customNote: customNote.trim() || undefined,
-      includeDiagnosisHighlights,
+      classDate,
+      ...fields,
     });
-  }, [syncedCases, currentUserName, seniorName, customNote, includeDiagnosisHighlights]);
+  }, [syncedCases, currentUserName, seniorName, customNote, classDate, fields]);
 
   const handleCopy = async () => {
     try {
@@ -137,9 +148,9 @@ export function WorklistWhatsappModal({
         </div>
       </ModalHeader>
 
-      <ModalBody className="space-y-4">
-        {/* Inputs */}
-        <div className="space-y-3 shrink-0">
+      <ModalBody className="space-y-3.5">
+        {/* Form Inputs: Consultant, Class Date, Phone, Note */}
+        <div className="space-y-2.5 shrink-0">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="text-[11px] font-semibold text-secondary mb-1 block">
@@ -152,57 +163,93 @@ export function WorklistWhatsappModal({
               />
             </div>
             <div>
+              <label className="text-[11px] font-semibold text-secondary mb-1 block flex items-center justify-between">
+                <span>Class / Session Date</span>
+                <span className="text-[10px] text-primary font-normal">Calendar</span>
+              </label>
+              <WhatsappClassDatePicker
+                value={classDate}
+                onChange={handleClassDateChange}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
               <label className="text-[11px] font-semibold text-secondary mb-1 block">
                 WhatsApp Number (Optional)
               </label>
               <Input
                 placeholder="e.g. 03001234567 or +92..."
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
+                onChange={(e) => handlePhoneChange(e.target.value)}
                 className="text-xs h-8 font-mono"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-secondary mb-1 block">
+                Clinical Note / Instructions (Optional)
+              </label>
+              <Input
+                placeholder="e.g. Please verify urgent stroke case"
+                value={customNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                className="text-xs h-8"
               />
             </div>
           </div>
 
-          <div>
-            <label className="text-[11px] font-semibold text-secondary mb-1 block">
-              Clinical Note / Instructions (Optional)
-            </label>
-            <Input
-              placeholder="e.g. Please verify urgent stroke case on HMIS Portal"
-              value={customNote}
-              onChange={(e) => setCustomNote(e.target.value)}
-              className="text-xs h-8"
-            />
-          </div>
+          {/* Fields Dropdown & Fast Presets */}
+          <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+            <WhatsappHandoverDropdown fields={fields} onChange={handleFieldsChange} />
 
-          <div className="flex items-center gap-2 pt-0.5">
-            <input
-              type="checkbox"
-              id="include-diagnosis-highlights"
-              checked={includeDiagnosisHighlights}
-              onChange={(e) => setIncludeDiagnosisHighlights(e.target.checked)}
-              className="rounded border-outline-variant text-primary focus:ring-primary h-4 w-4 cursor-pointer align-middle"
-            />
-            <label
-              htmlFor="include-diagnosis-highlights"
-              className="text-xs font-semibold text-on-surface cursor-pointer select-none flex items-center gap-1.5"
-            >
-              <span>🎯 Include Key Diagnosis Highlights</span>
-              <span className="text-[10px] text-secondary font-normal font-sans">
-                (adds primary takeaway for reported cases)
-              </span>
-            </label>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleFieldsChange(SIMPLE_HANDOVER_FIELDS)}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all shadow-2xs select-none',
+                  isSimpleActive
+                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold'
+                    : 'border-outline-variant/60 bg-surface-container hover:bg-surface-container-high text-secondary'
+                )}
+                title="Minimal: Consultant, Date, Resident, Patient Name, Accession, Status only"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Simple</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFieldsChange(DEFAULT_HANDOVER_FIELDS)}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all shadow-2xs select-none',
+                  isFullActive
+                    ? 'border-primary bg-primary/15 text-primary font-bold'
+                    : 'border-outline-variant/60 bg-surface-container hover:bg-surface-container-high text-secondary'
+                )}
+                title="Full handover with all metadata, highlights, and departments"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Full</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Message Preview */}
         <div className="flex flex-col space-y-1">
           <div className="flex items-center justify-between text-[11px] text-secondary font-medium">
-            <span>Message Preview</span>
+            <div className="flex items-center gap-2">
+              <span>Message Preview</span>
+              {isSimpleActive && (
+                <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
+                  Simple Mode
+                </span>
+              )}
+            </div>
             <span className="font-mono">{formattedText.length} chars</span>
           </div>
-          <div className="max-h-[180px] overflow-y-auto p-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest font-mono text-[11px] leading-relaxed whitespace-pre-wrap select-text text-on-surface-variant">
+          <div className="max-h-[170px] overflow-y-auto p-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest font-mono text-[11px] leading-relaxed whitespace-pre-wrap select-text text-on-surface-variant">
             {formattedText}
           </div>
         </div>
@@ -244,4 +291,3 @@ export function WorklistWhatsappModal({
     </Modal>
   );
 }
-

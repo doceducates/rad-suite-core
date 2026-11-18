@@ -2,19 +2,16 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
-import { MobileNavDrawer } from '@/components/layout/mobile-nav-drawer';
 import { StitchHeader } from './stitch-header';
 import { StitchViewportStage } from './stitch-viewport-stage';
-import { PacsSearchModal } from './pacs-search-modal';
 import { useReportEditorActions, ReportEditorState } from '@/hooks/use-report-editor-actions';
 import { useReportingLayout } from '@/hooks/use-reporting-layout';
 import { CrossSectionalTemplate, HmisNormalTemplate } from '@/types/templates';
 import { DicomTool } from '@/components/dicom/dicom-toolbar';
 import { useWorkstationShortcuts } from '@/hooks/use-workstation-shortcuts';
-import { buildSeriesList } from './workstation-constants';
+import { buildSeriesList, buildReportState } from './workstation-constants';
 import { findingsListToHtml } from '@/lib/clinical-format';
 import { config } from '@/lib/config';
-import { WorklistEditPatientModal } from '@/components/worklist/worklist-edit-patient-modal';
 import { notify } from '@/services/notification.service';
 import { isSectionFilled } from './report-section-dots';
 import { executeReleaseCase } from '@/hooks/worklist-case-utils';
@@ -22,7 +19,7 @@ import { useClinicianAttribution } from '@/hooks/use-clinician-attribution';
 import { useCaseLoadingProgress } from '@/hooks/use-case-loading-progress';
 import { usePacsStudyRetrieval } from '@/hooks/use-pacs-study-retrieval';
 import { DicomDragDropZone } from './dicom-drag-drop-zone';
-import { LocalFolderImportModal } from '@/components/pacs/local-folder-import-modal';
+import { ZenWorkstationModals } from './zen-workstation-modals';
 import { WorkstationFooter } from '@/components/layout/workstation-footer';
 
 interface ZenWorkstationProps {
@@ -46,6 +43,7 @@ export function ZenWorkstation({
 
   const [currentStudy, setCurrentStudy] = useState(activeStudy); const [currentPatient, setCurrentPatient] = useState(activePatient);
   const [isEditingPatient, setIsEditingPatient] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isFolderImportOpen, setIsFolderImportOpen] = useState(false);
   const [claimingCase, setClaimingCase] = useState(false); const [releasingCase, setReleasingCase] = useState(false);
   const [currentLocalSeries, setCurrentLocalSeries] = useState<any[]>(localSeries);
@@ -162,7 +160,7 @@ export function ZenWorkstation({
 
   const handleUploadStudyToGoogleDrive = useCallback(async () => {
     const acc = currentStudy?.accessionNumber || activeStudy?.accessionNumber;
-    if (!acc) { notify.warning('No active case loaded to upload'); return; }
+    if (!acc) return notify.warning('No active case loaded to upload');
     setUploadingToDrive(true);
     const progressId = notify.progress({ title: 'Uploading DICOM study to Google Drive...', current: 1, total: 2, statusText: 'Packaging instances' });
     try {
@@ -173,7 +171,7 @@ export function ZenWorkstation({
       });
       const data = await res.json();
       notify.dismiss(progressId);
-      if (!res.ok) { notify.error(data.error || 'Upload to Google Drive failed'); return; }
+      if (!res.ok) return notify.error(data.error || 'Upload to Google Drive failed');
       notify.success(`Uploaded ${data.fileName || acc} to Google Drive!`);
       if (data.webViewLink) {
         notify.info('Study saved to Google Drive', {
@@ -211,18 +209,6 @@ export function ZenWorkstation({
     setIsCinePlaying,
   });
 
-  const buildReportState = (init: any, st: any): ReportEditorState => ({
-    clinicalHistory: init?.clinicalHistory || st?.clinicalHistory || '',
-    technique: init?.technique || '',
-    comparison: init?.comparison || '',
-    findings: init?.findings || '',
-    impression: init?.impression || '',
-    status: init?.status || 'draft',
-    criticalFinding: Boolean(init?.criticalFinding),
-    contentJson: init?.contentJson || null,
-    discussionJson: init?.discussionJson || null,
-  });
-
   const [report, setReport] = useState<ReportEditorState>(() => buildReportState(initialReport, activeStudy));
 
   // Re-sync patient and report state smoothly in-place on case switch
@@ -241,9 +227,9 @@ export function ZenWorkstation({
     handleSave, handleSendToHmis, handleSubmitToHmis, handleRevertHmis, handleSyncGoogleDoc,
     currentVersion, setCurrentVersion,
   } = useReportEditorActions({
-    report, setReport, studyId: activeStudy.id, modality: activeStudy.modality,
-    initialReportId: initialReport?.id, initialGoogleDocUrl: initialReport?.googleDocUrl, study: activeStudy,
-    pgrName, consultantName, initialVersion: initialReport?.currentVersion,
+    report, setReport, studyId: currentStudy.id, modality: currentStudy.modality,
+    initialReportId: initialReport?.id, initialGoogleDocUrl: initialReport?.googleDocUrl, study: currentStudy,
+    patient: currentPatient, pgrName, consultantName, initialVersion: initialReport?.currentVersion,
     isTakenUpByMe, userRole: currentUser?.role,
   });
 
@@ -269,12 +255,7 @@ export function ZenWorkstation({
 
   return (
     <div className="fixed inset-0 w-screen h-screen bg-surface text-on-surface flex overflow-hidden select-none">
-      <Sidebar
-        userRole={currentUser?.role}
-        userName={currentUser?.name}
-        userTitle={currentUser?.title}
-        allowedScreens={currentUser?.allowedScreens}
-      />
+      <Sidebar userRole={currentUser?.role} userName={currentUser?.name} userTitle={currentUser?.title} allowedScreens={currentUser?.allowedScreens} />
 
       <DicomDragDropZone>
         <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
@@ -296,6 +277,7 @@ export function ZenWorkstation({
             onEditPatient={hasStudy ? () => setIsEditingPatient(true) : undefined}
             onReleaseCase={isTakenUpByMe ? handleReleaseCurrentStudy : undefined} isReleasingCase={releasingCase}
             companionStudies={activeStudy?.companionStudies}
+            onShareCase={hasStudy ? () => setIsShareModalOpen(true) : undefined}
             reportSections={{ history: isSectionFilled(report.clinicalHistory), findings: isSectionFilled(report.findings), impression: isSectionFilled(report.impression) }}
             currentUserId={currentUser?.id}
             isReviewMode={isReviewMode}
@@ -330,19 +312,32 @@ export function ZenWorkstation({
         </div>
       </DicomDragDropZone>
 
-      <PacsSearchModal isOpen={isPacsSearchOpen} onOpenChange={setIsPacsSearchOpen} initialAssignedFilter={pacsSearchInitialFilter} />
-      <LocalFolderImportModal isOpen={isFolderImportOpen} onClose={() => setIsFolderImportOpen(false)} />
-      <MobileNavDrawer isOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} userRole={currentUser?.role} userName={currentUser?.name} userTitle={currentUser?.title} allowedScreens={currentUser?.allowedScreens} />
-
-      {hasStudy && (
-        <WorklistEditPatientModal
-          isOpen={isEditingPatient} study={currentStudy} onClose={() => setIsEditingPatient(false)}
-          onPatientUpdated={(u) => {
-            setCurrentStudy(u);
-            setCurrentPatient({ id: u.studyId || currentPatient.id, fullName: u.patientName, mrNumber: u.patientMrn, mrn: u.patientMrn, age: String(u.age), gender: u.gender });
-          }}
-        />
-      )}
+      <ZenWorkstationModals
+        isPacsSearchOpen={isPacsSearchOpen}
+        onPacsSearchChange={setIsPacsSearchOpen}
+        pacsSearchInitialFilter={pacsSearchInitialFilter}
+        isFolderImportOpen={isFolderImportOpen}
+        onFolderImportClose={() => setIsFolderImportOpen(false)}
+        mobileNavOpen={mobileNavOpen}
+        onMobileNavClose={() => setMobileNavOpen(false)}
+        currentUser={currentUser}
+        hasStudy={hasStudy}
+        isShareModalOpen={isShareModalOpen}
+        onShareModalClose={() => setIsShareModalOpen(false)}
+        currentStudy={currentStudy}
+        activeStudy={activeStudy}
+        currentPatient={currentPatient}
+        consultantName={consultantName}
+        isEditingPatient={isEditingPatient}
+        onEditingPatientClose={() => setIsEditingPatient(false)}
+        onPatientUpdated={(u) => {
+          setCurrentStudy(u);
+          setCurrentPatient({ id: u.patientId || currentPatient.id, fullName: u.patientName, mrNumber: u.patientMrn, mrn: u.patientMrn, age: String(u.age), gender: u.gender });
+          if (u.accessionNumber && typeof window !== 'undefined' && window.location.pathname.startsWith('/workspace/')) {
+            window.history.replaceState(null, '', `/workspace/${encodeURIComponent(u.accessionNumber)}`);
+          }
+        }}
+      />
     </div>
   );
 }

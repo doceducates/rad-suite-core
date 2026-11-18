@@ -1,6 +1,7 @@
 import { runSqliteMigrations } from './sqlite-migrations';
 import { seedInitialSqliteData } from './sqlite-seed';
 import { initHotCasesTable } from './sqlite-hot-cases';
+import { initCaseSharesTable } from './sqlite-case-shares';
 import { initTelemetryTables } from './sqlite-telemetry';
 import { initSqliteSyncTables } from './sqlite-sync-init';
 
@@ -297,8 +298,9 @@ export function initSqliteTables(sqlite: any): void {
     // 3. Run column migrations for existing databases
     runSqliteMigrations(sqlite);
 
-    // 4. Initialize VPS hot staging tables & telemetry
+    // 4. Initialize VPS hot staging tables, case shares & telemetry
     initHotCasesTable(sqlite);
+    initCaseSharesTable(sqlite);
     initTelemetryTables(sqlite);
 
     // 5. Seed initial hospitals, default tenant & admin user

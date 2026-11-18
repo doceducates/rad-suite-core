@@ -79,7 +79,9 @@ export async function buildCaseBundle(accessionNumber: string): Promise<CaseSync
     contrastAgent: st.contrastAgent || undefined,
     contrastVolumeMl: st.contrastVolumeMl || undefined,
     machineId: st.machineId || undefined,
-    assignedRadiologistId: st.assignedRadiologistId || undefined,
+    assignedRadiologistId: (st.assignedRadiologistId === 'usr_admin_mudassir' || st.assignedRadiologistId === 'usr-admin-mudassir')
+      ? '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a'
+      : (st.assignedRadiologistId || undefined),
     claimedAt: st.claimedAt ? String(st.claimedAt) : undefined,
     department: st.department || undefined,
     room: st.room || undefined,
@@ -103,7 +105,9 @@ export async function buildCaseBundle(accessionNumber: string): Promise<CaseSync
     reportData = {
       id: rep.id,
       accessionNumber: normAcc,
-      authorId: rep.authorId || undefined,
+      authorId: (rep.authorId === 'usr_admin_mudassir' || rep.authorId === 'usr-admin-mudassir')
+        ? '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a'
+        : (rep.authorId || undefined),
       status: rep.status,
       clinicalHistory: rep.clinicalHistory || undefined,
       technique: rep.technique || undefined,

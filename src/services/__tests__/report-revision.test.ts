@@ -32,6 +32,25 @@ describe('Report Pending & Revision Workflow', () => {
     };
     const res = ReportPendingSchema.safeParse(valid);
     expect(res.success).toBe(true);
+
+    // Verify study_case reason is valid
+    const studyCaseRes = ReportPendingSchema.safeParse({
+      reportId: '123-abc',
+      pendingReason: 'study_case',
+      pendingNotes: 'Fascinating brain tumor case held for morning reporting class.',
+    });
+    expect(studyCaseRes.success).toBe(true);
+  });
+
+  it('should accept null pendingReason when clearing hold to resume case', () => {
+    const clearHold = {
+      reportId: '123-abc',
+      pendingReason: null,
+      pendingNotes: '',
+    };
+    const res = ReportPendingSchema.safeParse(clearHold);
+    expect(res.success).toBe(true);
+    expect(res.data?.pendingReason).toBeNull();
   });
 
   it('should reject invalid pending reason codes', () => {

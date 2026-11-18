@@ -39,10 +39,10 @@ export function useReportExternalSync({
   const [googleDocUrl, setGoogleDocUrl] = useState<string | null>(initialGoogleDocUrl || null);
 
   const handleSendToHmis = async (options?: { deepVerify?: boolean; dispatchCompanions?: boolean }) => {
-    const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.patientId;
+    const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.mrNumber || study?.mrn || (study?.patientId && !study.patientId.includes('-') ? study.patientId : '');
     const accession = study?.accessionNumber;
     if (!mrn) {
-      const err = 'HMIS Error: Patient MRN is missing';
+      const err = 'HMIS Error: Valid Patient MRN is missing';
       setStructuredNotice(err);
       notify.error(err);
       return;
@@ -110,10 +110,10 @@ export function useReportExternalSync({
   };
 
   const handleRevertHmis = async () => {
-    const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.patientId;
+    const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.mrNumber || study?.mrn || (study?.patientId && !study.patientId.includes('-') ? study.patientId : '');
     const accession = study?.accessionNumber;
     if (!mrn) {
-      setStructuredNotice('HMIS Error: Patient MRN is missing');
+      setStructuredNotice('HMIS Error: Valid Patient MRN is missing');
       return;
     }
 
@@ -192,10 +192,10 @@ export function useReportExternalSync({
   const [submittingHmis, setSubmittingHmis] = useState(false);
 
   const handleSubmitToHmis = async (options?: { deepVerify?: boolean }) => {
-    const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.patientId;
+    const mrn = patient?.mrNumber || patient?.mrn || study?.patientMrn || study?.mrNumber || study?.mrn || (study?.patientId && !study.patientId.includes('-') ? study.patientId : '');
     const accession = study?.accessionNumber;
     if (!mrn) {
-      notify.error('HMIS Error: Patient MRN is missing');
+      notify.error('HMIS Error: Valid Patient MRN is missing');
       return;
     }
     if (!report.findings || report.findings.trim().length === 0) {
@@ -210,6 +210,7 @@ export function useReportExternalSync({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           patientMrn: mrn,
+          patientName: patient?.fullName || patient?.name || study?.patientName,
           accessionNumber: accession,
           scanType: study?.scanType || study?.studyDescription,
           modality: study?.modality || modality,

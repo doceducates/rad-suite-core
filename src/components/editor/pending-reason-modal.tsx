@@ -59,6 +59,11 @@ export const CLINICAL_REASONS: { id: PendingReason; label: string; desc: string 
     desc: 'Case referred for multidisciplinary team conference or senior subspecialty review.',
   },
   {
+    id: 'study_case',
+    label: 'Study Case / Academic Interest',
+    desc: 'Interesting teaching pathology, rare entity, or follow-up case held for consultant class review.',
+  },
+  {
     id: 'other',
     label: 'Other Clinical Reason',
     desc: 'Custom clinical or operational circumstance described in notes.',

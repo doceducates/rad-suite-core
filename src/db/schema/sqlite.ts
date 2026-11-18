@@ -350,4 +350,6 @@ export const clientWorkstations = sqliteTable('client_workstations', {
   lastSeenAt: text('last_seen_at').notNull(),
 });
 
+export * from './sqlite-case-shares';
+
 

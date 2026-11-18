@@ -33,6 +33,7 @@ export * from './sync-changelog';
 export * from './hot-cases';
 export * from './telemetry';
 export * from './agent-api-keys';
+export * from './case-shares';
 
 // 2. Column-level driver safeguard for all schema timestamp columns
 import * as tenantModels from './tenants';
@@ -54,6 +55,7 @@ import * as syncChangelogModels from './sync-changelog';
 import * as hotCasesModels from './hot-cases';
 import * as telemetryModels from './telemetry';
 import * as agentApiKeyModels from './agent-api-keys';
+import * as caseShareModels from './case-shares';
 
 const allModelGroups = [
   tenantModels,
@@ -75,6 +77,7 @@ const allModelGroups = [
   hotCasesModels,
   telemetryModels,
   agentApiKeyModels,
+  caseShareModels,
 ];
 
 for (const group of allModelGroups) {

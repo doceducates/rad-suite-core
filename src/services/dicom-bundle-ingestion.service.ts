@@ -4,7 +4,7 @@ import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
 import { db } from '@/db';
-import { studies, patients } from '@/db/schema';
+import { studies, patients, reports } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { extractZip } from './hot-case-series-zip.service';
 import { parseStudyHeader } from './dicom-header-reader';
@@ -42,6 +42,7 @@ export interface IngestResult {
   studyDescription: string;
   sliceCount: number;
   caseId: string;
+  studyId?: string;
   error?: string;
 }
 
@@ -137,9 +138,11 @@ export async function ingestDicomBundle(
         .where(eq(studies.accessionNumber, accessionNumber))
         .limit(1);
 
+      let resolvedStudyId: string = '';
       if (existing.length === 0) {
+        resolvedStudyId = crypto.randomUUID();
         await db.insert(studies).values({
-          id: crypto.randomUUID(),
+          id: resolvedStudyId,
           patientId: patient.id,
           accessionNumber,
           modality,
@@ -147,23 +150,60 @@ export async function ingestDicomBundle(
           bodyPart: 'General',
           priority: 'routine',
           status: 'scheduled',
-          clinicalHistory: 'Ingested via Rad Suite Drag & Drop',
+          clinicalHistory: 'Ingested via Rad Suite DICOM Uploader',
           scheduledAt: new Date().toISOString(),
           assignedRadiologistId: userId || null,
         } as any);
+      } else {
+        resolvedStudyId = existing[0].id;
       }
+
+      // Ensure an initial blank draft report is linked to the study
+      const existingReports = await db
+        .select()
+        .from(reports)
+        .where(eq(reports.studyId, resolvedStudyId as any))
+        .limit(1);
+
+      if (existingReports.length === 0) {
+        const now = new Date().toISOString();
+        await db.insert(reports).values({
+          id: crypto.randomUUID(),
+          studyId: resolvedStudyId,
+          patientId: patient.id,
+          status: 'draft',
+          technique: `<h3><strong>Technique</strong></h3><p>Diagnostic ${modality} examination performed.</p>`,
+          findings: `<h3><strong>Findings</strong></h3><ul><li><p>No acute abnormality identified.</p></li></ul>`,
+          impression: `<p>1. Unremarkable ${modality} examination.</p>`,
+          pgrAuthorId: userId || null,
+          createdAt: now,
+          updatedAt: now,
+        } as any);
+      }
+
+      // 7. Audit Log
+      await logAudit({
+        userId,
+        action: 'INGEST_DICOM_BUNDLE',
+        entityType: 'Study',
+        entityId: accessionNumber,
+        details: `Ingested ${allDcmFiles.length} DICOM instances for ${patientName} (${modality}) into local staging`,
+      });
+
+      return {
+        success: true,
+        accessionNumber,
+        patientName,
+        patientId,
+        modality,
+        studyDescription,
+        sliceCount: allDcmFiles.length,
+        caseId: path.basename(finalCaseDir),
+        studyId: resolvedStudyId,
+      };
     } catch (dbErr) {
       console.warn('[INGEST_DB_REGISTRATION_WARN]', dbErr);
     }
-
-    // 7. Audit Log
-    await logAudit({
-      userId,
-      action: 'INGEST_DICOM_BUNDLE',
-      entityType: 'Study',
-      entityId: accessionNumber,
-      details: `Ingested ${allDcmFiles.length} DICOM instances for ${patientName} (${modality}) into local staging`,
-    });
 
     return {
       success: true,

@@ -4,6 +4,7 @@ import { hmisDraftVault, studies, patients } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 import { config } from '@/lib/config';
+import { stripClinicalCommentMarks } from '@/lib/clinical-format';
 
 const getGatewayBase = () => config.hmisGatewayUrl;
 
@@ -61,14 +62,17 @@ export async function dispatchHmisDraft(
   // Invariant: Durable Local Vault First
   const vaultId = crypto.randomUUID();
   try {
+    const cleanFindings = stripClinicalCommentMarks(payload.findings || '');
+    const cleanImpression = stripClinicalCommentMarks(payload.impression || '');
+
     await db.insert(hmisDraftVault).values({
       id: vaultId,
       accession: accession || 'UNKNOWN',
       patientMrn: mrn,
       moduleId: payload.moduleId || 'auto',
       technique: payload.technique || '',
-      findings: payload.findings || '',
-      impression: payload.impression || '',
+      findings: cleanFindings,
+      impression: cleanImpression,
       clinicalHistory: payload.clinicalHistory || '',
       pgrName: effectivePgrName,
       consultantName: payload.consultantName || '',
@@ -81,11 +85,16 @@ export async function dispatchHmisDraft(
 
   // Gateway dispatch with 75s timeout for complete save and deep read-back verification
   try {
+    const cleanFindings = stripClinicalCommentMarks(payload.findings || '');
+    const cleanImpression = stripClinicalCommentMarks(payload.impression || '');
+
     const res = await fetch(`${getGatewayBase()}/api/radiology/draft`, {
       method: 'POST',
       headers: getGatewayHeaders(credentials),
       body: JSON.stringify({
         ...payload,
+        findings: cleanFindings,
+        impression: cleanImpression,
         pgrName: effectivePgrName,
       }),
       signal: AbortSignal.timeout(120000),

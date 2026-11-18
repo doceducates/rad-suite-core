@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Search, Menu, RotateCcw, FolderOpen, Eye, FileText } from 'lucide-react';
+import { Search, Menu, RotateCcw, FolderOpen, Eye, FileText, Share2 } from 'lucide-react';
 import { ZenPatientQueueDropdown } from './zen-patient-queue-dropdown';
 import { DesktopHistoryControls } from '@/components/common/DesktopHistoryControls';
 import { HeaderUserCluster } from '@/components/layout/header-user-cluster';
@@ -37,6 +37,7 @@ interface StitchHeaderProps {
   currentUserId?: string;
   isReviewMode?: boolean;
   onToggleReviewMode?: () => void;
+  onShareCase?: () => void;
   companionStudies?: {
     accessionNumber: string;
     studyDescription: string;
@@ -72,6 +73,7 @@ export function StitchHeader({
   currentUserId,
   isReviewMode = false,
   onToggleReviewMode,
+  onShareCase,
   companionStudies,
 }: StitchHeaderProps) {
   const handleTriggerSearch = onOpenPacsSearch || onOpenCommandPalette;
@@ -194,6 +196,18 @@ export function StitchHeader({
               <span className="hidden sm:inline">Report</span>
             </button>
           </div>
+        )}
+
+        {onShareCase && (
+          <button
+            type="button"
+            onClick={onShareCase}
+            className="h-8 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            title="Share case with supervising consultant (Password-protected, time-limited review link)"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Share Case</span>
+          </button>
         )}
 
         {onReleaseCase && (

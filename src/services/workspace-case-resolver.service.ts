@@ -71,7 +71,7 @@ export async function resolveWorkspaceCase(
     };
   }
 
-  // 2. Query database for standard accession (casing & short-accession support)
+  // 2. Query database for standard accession or study UUID (casing & short-accession support)
   let [row] = await db
     .select({
       study: studies,
@@ -83,6 +83,7 @@ export async function resolveWorkspaceCase(
     .leftJoin(reports, eq(reports.studyId, studies.id))
     .where(
       or(
+        eq(studies.id, cleanAcc),
         eq(studies.accessionNumber, cleanAcc),
         eq(studies.accessionNumber, cleanAcc.toUpperCase()),
         eq(studies.accessionNumber, cleanAcc.toLowerCase())

@@ -10,11 +10,15 @@ import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/dropdown-me
 interface HmisSplitActionButtonProps {
   onSaveDrafts: () => void;
   onRevertToBlank: () => void;
+  onSubmitFinal?: () => void;
+  isFinalSubmitAllowed?: boolean;
 }
 
 export function HmisSplitActionButton({
   onSaveDrafts,
   onRevertToBlank,
+  onSubmitFinal,
+  isFinalSubmitAllowed = false,
 }: HmisSplitActionButtonProps) {
   const items: DropdownMenuItem[] = [
     {
@@ -35,9 +39,10 @@ export function HmisSplitActionButton({
     {
       id: 'submit',
       label: 'Submit HMIS',
-      sublabel: 'Safety policy locked',
-      locked: true,
-      badge: 'Locked',
+      sublabel: isFinalSubmitAllowed ? 'Finalize & publish to HMIS' : 'Safety policy locked',
+      locked: !isFinalSubmitAllowed,
+      badge: isFinalSubmitAllowed ? undefined : 'Locked',
+      onClick: isFinalSubmitAllowed ? onSubmitFinal : undefined,
     },
   ];
 

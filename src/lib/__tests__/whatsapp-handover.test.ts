@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { formatWhatsappHandover, getWhatsappShareUrl, normalizeWhatsappPhone } from '../whatsapp-handover';
+import {
+  formatWhatsappHandover,
+  getWhatsappShareUrl,
+  normalizeWhatsappPhone,
+  SIMPLE_HANDOVER_FIELDS,
+  DEFAULT_HANDOVER_FIELDS,
+} from '../whatsapp-handover';
 import type { PacsStudyResult } from '@/types/pacs';
 
 describe('WhatsApp Clinical Handover Helper', () => {
@@ -57,7 +63,7 @@ describe('WhatsApp Clinical Handover Helper', () => {
       customNote: 'Please verify case #1 on priority due to acute stroke symptoms.',
     });
 
-    expect(text).toContain('Rad Suite — Clinical Case Review / Handover');
+    expect(text).toContain('Rad Suite Core — Clinical Case Review / Handover');
     expect(text).toContain('Prof. Tariq');
     expect(text).toContain('Dr. Jane Doe');
     expect(text).toContain('DHQ Teaching Hospital Gujranwala');
@@ -70,6 +76,55 @@ describe('WhatsApp Clinical Handover Helper', () => {
     expect(text).toContain('MUHAMMAD AHMAD');
     expect(text).toContain('Please verify case #1 on priority');
     expect(text).toContain('Please review and verify on HMIS Portal.');
+  });
+
+  it('formats minimal simple handover layout correctly', () => {
+    const text = formatWhatsappHandover(mockCases, {
+      doctorName: 'Dr. Muhammad Mudassir',
+      seniorName: 'Dr. Saadoon',
+      ...SIMPLE_HANDOVER_FIELDS,
+    });
+
+    // Contains simple header info: Consultant, Resident, Date
+    expect(text).toContain('👨‍⚕️ *Consultant:* Dr. Saadoon');
+    expect(text).toContain('🩺 *Resident:* Dr. Muhammad Mudassir');
+    expect(text).toContain('📅 *Date:*');
+
+    // Branding and summary counts are omitted in simple mode
+    expect(text).not.toContain('Rad Suite');
+    expect(text).not.toContain('📊 *Cases:*');
+
+    // Case list includes patient name, accession, and status only
+    expect(text).toContain('*1. BALQUIS AKHTAR*');
+    expect(text).toContain('• *Accession:* `192610000850`');
+    expect(text).toContain('• *Status:* ⏳ Awaiting Report');
+
+    expect(text).toContain('*2. MUHAMMAD AHMAD*');
+    expect(text).toContain('• *Accession:* `192610000851`');
+    expect(text).toContain('• *Status:* 📝 Draft');
+
+    // Omitted in simple mode
+    expect(text).not.toContain('58y / Female');
+    expect(text).not.toContain('MRN:*');
+    expect(text).not.toContain('Modality / Exam:*');
+    expect(text).not.toContain('Dept:*');
+    expect(text).not.toContain('STAT / Urgent');
+    expect(text).not.toContain('Please review and verify on HMIS Portal.');
+  });
+
+  it('supports selectively toggling branding off', () => {
+    const textWithoutBranding = formatWhatsappHandover(mockCases, {
+      doctorName: 'Dr. Mudassir',
+      includeBranding: false,
+    });
+    expect(textWithoutBranding).not.toContain('Rad Suite');
+    expect(textWithoutBranding).toContain('Dr. Mudassir');
+
+    const textWithBranding = formatWhatsappHandover(mockCases, {
+      doctorName: 'Dr. Mudassir',
+      includeBranding: true,
+    });
+    expect(textWithBranding).toContain('Rad Suite Core — Clinical Case Review / Handover');
   });
 
   it('generates universal and direct-recipient WhatsApp URLs', () => {

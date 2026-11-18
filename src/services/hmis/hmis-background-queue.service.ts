@@ -38,6 +38,7 @@ export interface HmisBatchItemRecord {
 export interface QueueOptions {
   doctorName?: string;
   deepVerify?: boolean;
+  action?: 'draft' | 'submit';
   originPath?: string;
   onProgress?: (current: number, total: number) => void;
   onComplete?: (summary: { succeeded: number; failed: number; skipped: number; results: HmisBatchItemRecord[] }) => void;
@@ -48,6 +49,7 @@ class HmisBackgroundQueueService {
   private isProcessing = false;
   private currentJobId = 'hmis-bg-queue';
   private currentDoctorName = '';
+  private currentAction: 'draft' | 'submit' = 'draft';
   private deepVerify = false;
   private originPath = '';
   private results: HmisBatchItemRecord[] = [];
@@ -95,6 +97,7 @@ class HmisBackgroundQueueService {
 
     this.queue.push(...items);
     this.currentDoctorName = options?.doctorName || this.currentDoctorName;
+    this.currentAction = options?.action || 'draft';
     this.deepVerify = Boolean(options?.deepVerify);
     this.originPath = options?.originPath || (typeof window !== 'undefined' ? window.location.pathname : '');
 
@@ -102,17 +105,18 @@ class HmisBackgroundQueueService {
     this.results = items.map((it) => ({
       accessionNumber: it.accessionNumber,
       patientName: it.patientName || 'Unknown Patient',
-      patientMrn: it.patientMrn || it.patientId,
+      patientMrn: it.patientMrn || (it.patientId && !it.patientId.includes('-') ? it.patientId : undefined),
       scanType: it.scanType || it.studyDescription || 'Radiology Exam',
       modality: it.modality || 'MRI',
       status: 'pending',
     }));
     this.emit();
 
+    const actionText = this.currentAction === 'submit' ? 'HMIS final submission' : 'HMIS draft dispatch';
     notify.info(
       items.length === 1
-        ? `Queued HMIS draft for ${items[0].accessionNumber}`
-        : `Queued ${items.length} cases for background HMIS draft dispatch.`
+        ? `Queued ${items[0].accessionNumber} for background ${actionText}`
+        : `Queued ${items.length} cases for background ${actionText}.`
     );
 
     if (!this.isProcessing) {
@@ -172,7 +176,7 @@ class HmisBackgroundQueueService {
 
     notify.progress({
       id: this.currentJobId,
-      title: 'HMIS Draft Dispatch',
+      title: this.currentAction === 'submit' ? 'HMIS Report Final Submission' : 'HMIS Draft Dispatch',
       current: 0,
       total: initialTotal,
       statusText: `Preparing ${initialTotal} case(s)...`,
@@ -215,7 +219,7 @@ class HmisBackgroundQueueService {
           continue;
         }
 
-        const mrn = item.patientMrn || item.patientId || studyData?.patientMrn;
+        const mrn = item.patientMrn || studyData?.patientMrn || (item.patientId && !item.patientId.includes('-') ? item.patientId : '');
         const scanType = item.scanType || studyData?.scanType || item.studyDescription;
         const modality = item.modality || studyData?.modality || 'MRI';
         const bodyPart = item.bodyPart || studyData?.bodyPart;
@@ -225,11 +229,13 @@ class HmisBackgroundQueueService {
           ? fetchedHistory
           : (item.clinicalHistory || studyData?.clinicalHistory || '');
 
-        const res = await fetch('/api/hmis/draft', {
+        const targetEndpoint = this.currentAction === 'submit' ? '/api/hmis/submit' : '/api/hmis/draft';
+        const res = await fetch(targetEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             patientMrn: mrn,
+            patientName: item.patientName || studyData?.patientName,
             accessionNumber: item.accessionNumber,
             scanType,
             modality,

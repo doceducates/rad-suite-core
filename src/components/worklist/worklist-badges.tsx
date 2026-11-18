@@ -236,6 +236,7 @@ export function WorklistPendingBadge({
     awaiting_clinical_history: 'Awaiting History/Indication',
     awaiting_clinician_clarification: 'Awaiting Clinician',
     second_opinion_subspecialty: 'Subspecialty / MDT Review',
+    study_case: 'Study Case',
     contrast_reaction_query: 'Contrast Query',
     protocol_clarification: 'Protocol Issue',
     other: 'Case On Hold',

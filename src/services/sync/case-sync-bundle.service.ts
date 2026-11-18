@@ -10,6 +10,14 @@ import { recordSyncChange } from './sync-changelog.service';
 
 export { buildCaseBundle } from './case-sync-builder.service';
 
+function normalizeDoctorId(id?: string | null): string | null {
+  if (!id) return null;
+  if (id === 'usr_admin_mudassir' || id === 'usr-admin-mudassir') {
+    return '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a';
+  }
+  return id;
+}
+
 /**
  * Ingests a case bundle using topological upserts and non-destructive revision conflict resolution.
  */
@@ -114,7 +122,7 @@ export async function applyCaseBundle(
         contrastAgent: bundle.study.contrastAgent || '',
         contrastVolumeMl: bundle.study.contrastVolumeMl || 0,
         machineId: bundle.study.machineId || '',
-        assignedRadiologistId: bundle.study.assignedRadiologistId || null,
+        assignedRadiologistId: normalizeDoctorId(bundle.study.assignedRadiologistId) || null,
         claimedAt: parseDateOrNull(bundle.study.claimedAt),
         department: bundle.study.department || '',
         room: bundle.study.room || '',
@@ -148,7 +156,7 @@ export async function applyCaseBundle(
           scanType: bundle.study.scanType || st.scanType,
           bodyPart: bundle.study.bodyPart || st.bodyPart,
           clinicalHistory: bundle.study.clinicalHistory ?? st.clinicalHistory,
-          assignedRadiologistId: bundle.study.assignedRadiologistId ?? st.assignedRadiologistId,
+          assignedRadiologistId: normalizeDoctorId(bundle.study.assignedRadiologistId) ?? st.assignedRadiologistId,
           claimedAt: parseDateOrNull(bundle.study.claimedAt) ?? st.claimedAt,
           department: bundle.study.department ?? st.department,
           room: bundle.study.room ?? st.room,
@@ -172,7 +180,7 @@ export async function applyCaseBundle(
         id: newRepId,
         studyId: st.id,
         patientId: pat.id,
-        authorId: bundle.report.authorId || '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a',
+        authorId: normalizeDoctorId(bundle.report.authorId) || '9ce1c37b-22e7-4cdb-83ae-eb14e91fde8a',
         status: bundle.report.status || 'draft',
         clinicalHistory: bundle.report.clinicalHistory || '',
         technique: bundle.report.technique || '',
@@ -202,10 +210,7 @@ export async function applyCaseBundle(
               authorName: rev.authorName || '',
               authorRole: rev.authorRole || '',
               status: rev.status,
-              findings: rev.findings || '',
-              impression: rev.impression || '',
-              technique: rev.technique || '',
-              recommendation: rev.recommendation || '',
+              findings: rev.findings || "", impression: rev.impression || "", technique: rev.technique || "", recommendation: rev.recommendation || "",
               notes: rev.notes || '',
               createdAt: parseDateSafely(rev.createdAt),
             } as any)
@@ -233,15 +238,10 @@ export async function applyCaseBundle(
 
         const nextVer = (latestRev?.version ?? 0) + 1;
         await db.insert(reportRevisions).values({
-          id: crypto.randomUUID(),
-          reportId: existingRep.id,
-          version: nextVer,
+          id: crypto.randomUUID(), reportId: existingRep.id, version: nextVer,
           authorName: bundle.report.signedBy || requestingUser.name || 'External Clinician',
           status: 'sync_divergent_revision',
-          findings: bundle.report.findings || '',
-          impression: bundle.report.impression || '',
-          technique: bundle.report.technique || '',
-          recommendation: bundle.report.recommendation || '',
+          findings: bundle.report.findings || "", impression: bundle.report.impression || "", technique: bundle.report.technique || "", recommendation: bundle.report.recommendation || "",
           notes: `[Preserved Divergent Draft from ${requestingUser.name || requestingUser.id} - Study Claimed by Another Doctor]`,
           createdAt: new Date(),
         } as any);
@@ -267,9 +267,7 @@ export async function applyCaseBundle(
 
           const nextVer = (latestRev?.version ?? 0) + 1;
           await db.insert(reportRevisions).values({
-            id: crypto.randomUUID(),
-            reportId: existingRep.id,
-            version: nextVer,
+            id: crypto.randomUUID(), reportId: existingRep.id, version: nextVer,
             authorName: existingRep.signedBy || 'Previous Editor',
             status: existingRep.status,
             findings: existingRep.findings || '',
@@ -307,15 +305,10 @@ export async function applyCaseBundle(
 
         const nextVer = (latestRev?.version ?? 0) + 1;
         await db.insert(reportRevisions).values({
-          id: crypto.randomUUID(),
-          reportId: existingRep.id,
-          version: nextVer,
+          id: crypto.randomUUID(), reportId: existingRep.id, version: nextVer,
           authorName: bundle.report.signedBy || 'Sync Peer',
           status: 'sync_divergent_revision',
-          findings: bundle.report.findings || '',
-          impression: bundle.report.impression || '',
-          technique: bundle.report.technique || '',
-          recommendation: bundle.report.recommendation || '',
+          findings: bundle.report.findings || "", impression: bundle.report.impression || "", technique: bundle.report.technique || "", recommendation: bundle.report.recommendation || "",
           notes: `[Preserved Incoming Sync Draft from ${bundle.report.updatedAt}]`,
           createdAt: new Date(),
         } as any);

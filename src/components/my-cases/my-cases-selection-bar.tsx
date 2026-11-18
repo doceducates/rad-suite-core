@@ -21,6 +21,7 @@ import { formatWhatsappHandover } from '@/lib/whatsapp-handover';
 import { enqueueHmisDrafts } from '@/services/hmis/hmis-background-queue.service';
 import { enqueueHmisBatchRevert } from '@/services/hmis/hmis-batch-revert.service';
 import { notify } from '@/services/notification.service';
+import { config } from '@/lib/config';
 import type { PacsStudyResult } from '@/types/pacs';
 
 function WhatsAppIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -50,10 +51,13 @@ export function MyCasesSelectionBar({
 }: MyCasesSelectionBarProps) {
   const [isWhatsappOpen, setIsWhatsappOpen] = useState(false);
   const [isDispatchOptionsOpen, setIsDispatchOptionsOpen] = useState(false);
+  const [isSubmitOptionsOpen, setIsSubmitOptionsOpen] = useState(false);
   const [isRevertModalOpen, setIsRevertModalOpen] = useState(false);
   const [copiedQuick, setCopiedQuick] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const isFinalSubmitAllowed = Boolean(config.hmisAllowFinalSubmit);
 
   if (selectedCases.length === 0) return null;
 
@@ -66,7 +70,7 @@ export function MyCasesSelectionBar({
     onClearSelection();
   };
 
-  const handleConfirmBatchDispatch = ({ deepVerify }: { deepVerify: boolean }) => {
+  const handleConfirmBatchDispatch = ({ deepVerify, action = 'draft' }: { deepVerify: boolean; action?: 'draft' | 'submit' }) => {
     enqueueHmisDrafts(
       selectedCases.map((c) => ({
         studyId: c.studyId,
@@ -85,6 +89,7 @@ export function MyCasesSelectionBar({
       {
         doctorName: currentUserName,
         deepVerify,
+        action,
         originPath: typeof window !== 'undefined' ? window.location.pathname : '',
         onComplete: () => {
           onRefresh?.();
@@ -191,6 +196,8 @@ export function MyCasesSelectionBar({
             <HmisSplitActionButton
               onSaveDrafts={() => setIsDispatchOptionsOpen(true)}
               onRevertToBlank={() => setIsRevertModalOpen(true)}
+              onSubmitFinal={() => setIsSubmitOptionsOpen(true)}
+              isFinalSubmitAllowed={isFinalSubmitAllowed}
             />
 
             {/* WhatsApp Share (Icon only, emerald theme) */}
@@ -275,6 +282,15 @@ export function MyCasesSelectionBar({
         caseCount={selectedCases.length}
         caseLabels={selectedCases.map((c) => `${c.patientName} (${c.accessionNumber})`)}
         onConfirm={handleConfirmBatchDispatch}
+      />
+
+      <HmisDispatchOptionsModal
+        isOpen={isSubmitOptionsOpen}
+        onClose={() => setIsSubmitOptionsOpen(false)}
+        caseCount={selectedCases.length}
+        caseLabels={selectedCases.map((c) => `${c.patientName} (${c.accessionNumber})`)}
+        mode="submit"
+        onConfirm={(opts) => handleConfirmBatchDispatch({ ...opts, action: 'submit' })}
       />
 
       <HmisBatchRevertModal

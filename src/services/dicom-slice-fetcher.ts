@@ -23,10 +23,11 @@ export async function fetchSliceBuffer(
     }
   }
 
-  const res = await fetch(
-    `/api/cases/slice?caseId=${encodeURIComponent(caseId)}&series=${series}&index=${index}`,
-    { signal }
-  );
+  const endpoint = caseId.startsWith('share:')
+    ? `/api/shares/${encodeURIComponent(caseId.slice(6))}/slice?series=${series}&index=${index}`
+    : `/api/cases/slice?caseId=${encodeURIComponent(caseId)}&series=${series}&index=${index}`;
+
+  const res = await fetch(endpoint, { signal });
   if (!res.ok) return null;
   return res.arrayBuffer();
 }

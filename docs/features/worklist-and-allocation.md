@@ -25,17 +25,29 @@ This document specifies the Departmental Worklist architecture, resident case al
   - Live synchronization endpoint joining `studies` and `reports` for requested accessions.
   - Automatically resolves real-time workflow statuses (`✅ Verified & Published`, `📤 Submitted to HMIS`, `📄 Reported (Needs Verification)`, `🎙️ PGR Preliminary`, `📝 Draft`, `⚠️ Pending`, `⏳ Awaiting Report`, `🔄 Amended`) both in `WorklistWhatsappModal` on open and before writing `handleQuickCopy` summaries to the clipboard.
 - **Clinical WhatsApp Markdown Formatter (`whatsapp-handover.ts`)**: Formats cases into standard clinical handover summaries:
-  - Header with hospital name, resident name, date/time, and total case count.
-  - Per-case breakdown: Patient Name, Age/Sex, MRN, Accession Number, Modality/Exam description, Department (ER/OPD/Ward), Status (Awaiting Report / Draft / Preliminary), Priority (STAT), and Critical Finding alerts.
-  - Optional senior consultant name, custom clinical note/instructions, and verification sign-off reminder.
+  - Header with optional Rad Suite Core branding banner (`🏥 Rad Suite Core — Clinical Case Review / Handover`), hospital name, resident name (defaults to current radiologist Dr. Muhammad Mudassir), date/time, and summary case counts with pending holds breakdown.
+  - Per-case breakdown: Patient Name, Age/Sex, Accession Number, Clinical Status (Awaiting Report / Draft / Preliminary / Verified / Pending hold notes), Modality/Exam description, MRN, Key Diagnosis Highlights, Department (ER/OPD/Ward), Priority (STAT), and Critical Finding alerts.
+  - Optional senior consultant name, custom clinical note/instructions, and HMIS Portal verification sign-off reminder.
+- **Smart Responsive Fields Dropdown & Fast Presets (`WhatsappHandoverDropdown`)**:
+  - **Zero-Clutter Popover Design**: Replaces monolithic checkbox clutter with a compact `Fields & Format ({active}/{total})` trigger button with responsive backdrop popover.
+  - **Simple Mode Preset (`SIMPLE_HANDOVER_FIELDS`)**: 1-click preset that outputs ultra-concise handovers tailored for daily clinic shifts or evening classes (Senior Consultant, Date, Resident Radiologist, Patient Name, Accession Number, and Clinical Status only—omitting branding, MRN, department, and redundant fields).
+  - **Full Mode Preset (`DEFAULT_HANDOVER_FIELDS`)**: 1-click preset restoring complete diagnostic metadata, highlights, alerts, and HMIS reminder.
+  - **Fast Bulk Toggles**: "Select All" and "Clear All" buttons allow instant full-checklist selection or clearing.
+  - **Categorized Granular Checklist**: Divided cleanly into *Header & Overview* (Branding, Consultant, Resident, Date/Time, Case Counts), *Per-Case Information* (Patient Name, Accession, Status & Notes, Age/Gender, Modality/Exam, MRN, Diagnosis Highlights, Department, Priority/Alerts), and *Footer & Notes* (Portal Reminder).
+  - **Responsive & Touch-Friendly**: Constrained responsive width (`max-w-[calc(100vw-3rem)] sm:w-84`) and scrollable container with escape key / outside click dismissal, ensuring seamless operation across mobile screens, tablets, and 4K diagnostic monitors.
+  - **Persistent Local Preferences**: Automatically persists selected field preferences to `localStorage` (`radsuite_whatsapp_handover_fields`) across sessions so your choices remain active for every reporting class.
+- **Reporting Class Calendar Date Picker (`WhatsappClassDatePicker`)**:
+  - Radiologists frequently conduct case reviews and reporting classes with supervising consultants on previous days (e.g. yesterday `17 Nov 2026`) but send the WhatsApp handover at a later time.
+  - Features an interactive calendar picker popover powered by canonical `CalendarPicker`, complete with fast 1-click **"Today"** and **"Yesterday"** presets and month navigation.
+  - Dynamically updates the message header to `📅 *Class Date:* 17 Nov 2026` when customized, eliminating misleading real-time dispatch timestamps.
+  - Class dates and recent phone numbers are automatically remembered in `localStorage` (`radsuite_whatsapp_last_class_date`, `radsuite_whatsapp_last_phone`).
 - **AI-First Clinical Highlights with Ultra-Concise Fallback**:
   - **AI Provider Synthesis (`generateAiDiagnosisHighlight`)**: Uses active provider (OpenRouter or local Ollama) to synthesize an ultra-concise primary finding takeaway (< 50 chars, 5–7 words) focusing strictly on `[Site] + [Pathology]`. Runs asynchronously in the background on report save without blocking workstation latency, and persists to `reports.diagnosisHighlight`.
   - **Deterministic Ultra-Concise Fallback (`extractDiagnosisHighlight`)**: When AI is unavailable or offline, deterministically extracts the primary numbered/bulleted impression clause, strips parentheticals and subordinate clauses (`with...`, `causing...`, `resulting in...`), and cleanly caps at word boundaries under ~58 chars.
-  - **WhatsApp Handover Integration**: `HandoverOptions.includeDiagnosisHighlights` appends `• 🎯 *Key Diagnosis:* <highlight>` to formatted WhatsApp messages.
-  - **Interactive Modal Toggle (`WorklistWhatsappModal`)**: Clinicians can toggle `[x] Include Key Diagnosis Highlights` with live dynamic status sync and real-time preview updates.
+  - **WhatsApp Handover Integration**: `HandoverFieldsConfig.includeDiagnosisHighlights` appends `• 🎯 *Key Diagnosis:* <highlight>` to formatted WhatsApp messages.
   - **Constrained Worklist Diagnostic Badges (`WorklistDiagnosisBadge`)**: Non-intrusive `🎯` diagnosis pill in `WorklistMultiStudyList` under study descriptions. Width strictly constrained (`max-w-[160px] sm:max-w-[185px]`) so table layout never clutters. Expands on click with `e.stopPropagation()` and shows full diagnosis tooltip on hover.
 - **Universal WhatsApp App & Web URL Dispatcher**: Handles Pakistani local phone number formats (`0300xxxxxxx` -> `92300xxxxxxx` international E.164 normalization). Dispatches universal direct chat URLs (`https://api.whatsapp.com/send?phone=...&text=...`) or generic share links for instant group and senior consultant communication without copying and pasting manually.
-- **Interactive Handover Modal (`WorklistWhatsappModal`)**: Provides live preview of generated handover markdown, character counter, direct clipboard copy feedback, and optional inputs for senior consultant name and WhatsApp number.
+- **Interactive Handover Modal (`WorklistWhatsappModal`)**: Provides live preview of generated handover markdown, live character counter, active preset badge ("Simple Mode"), direct clipboard copy feedback, and optional inputs for senior consultant name and WhatsApp number.
 
 ---
 

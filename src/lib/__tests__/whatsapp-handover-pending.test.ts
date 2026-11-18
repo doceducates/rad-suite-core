@@ -17,6 +17,7 @@ describe('WhatsApp Handover Pending Cases & Reasons Formatting', () => {
     expect(formatPendingReason('motion_artifact_repeat')).toBe('Poor Image Quality / Motion Artifact');
     expect(formatPendingReason('awaiting_clinical_history')).toBe('Awaiting Referring Clinical Indication');
     expect(formatPendingReason('second_opinion_subspecialty')).toBe('Subspecialty / MDT Review');
+    expect(formatPendingReason('study_case')).toBe('Study Case / Academic Interest');
     expect(formatPendingReason('other')).toBe('Other Clinical Reason');
     // Custom reason fallback
     expect(formatPendingReason('Specialist biopsy requested')).toBe('Specialist biopsy requested');

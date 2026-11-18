@@ -69,3 +69,17 @@ export function buildSeriesList(
 
   return DEFAULT_CT_SERIES;
 }
+
+export function buildReportState(init: any, st: any) {
+  return {
+    clinicalHistory: init?.clinicalHistory || st?.clinicalHistory || '',
+    technique: init?.technique || '',
+    comparison: init?.comparison || '',
+    findings: init?.findings || '',
+    impression: init?.impression || '',
+    status: init?.status || 'draft',
+    criticalFinding: Boolean(init?.criticalFinding),
+    contentJson: init?.contentJson || null,
+    discussionJson: init?.discussionJson || null,
+  };
+}

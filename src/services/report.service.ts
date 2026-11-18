@@ -37,6 +37,7 @@ export interface SaveReportInput {
   pgrDraftImpression?: string;
   isAutoSave?: boolean;
   milestoneTag?: string;
+  discussionJson?: any;
 }
 
 export interface ManualCaseInput {
@@ -194,6 +195,10 @@ export async function saveReport(
   }
 
   if (input.contentJson) updateData.contentJson = input.contentJson;
+  if (input.discussionJson !== undefined) {
+    updateData.discussionJson =
+      typeof input.discussionJson === 'object' ? JSON.stringify(input.discussionJson) : input.discussionJson;
+  }
   if (input.pendingReason !== undefined) {
     updateData.pendingReason = input.pendingReason;
     updateData.pendingNotes = input.pendingNotes ?? '';
@@ -328,7 +333,7 @@ export async function saveReport(
 export { createManualCaseAndReport, getReportByStudyOrAccession } from './report-queries.service';
 
 export async function setReportPending(
-  input: { reportId?: string; studyId?: string; accessionNumber?: string; pendingReason: string; pendingNotes?: string },
+  input: { reportId?: string; studyId?: string; accessionNumber?: string; pendingReason?: string | null; pendingNotes?: string | null },
   user: UserContext
 ) {
   return saveReport(

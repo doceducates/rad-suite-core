@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Eye, MonitorPlay, Trash2, Printer } from 'lucide-react';
+import { Eye, MonitorPlay, Trash2, Printer, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WorklistQuickHmisButton } from './worklist-quick-hmis-button';
 import { WorklistSyncDemographicsButton } from './worklist-sync-demographics-button';

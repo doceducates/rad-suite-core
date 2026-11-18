@@ -5,18 +5,22 @@ export const ReportPendingSchema = z.object({
   reportId: z.string().optional(),
   studyId: z.string().optional(),
   accessionNumber: z.string().optional(),
-  pendingReason: z.enum([
-    'awaiting_prior_images',
-    'awaiting_lab_creatinine',
-    'missing_history_form',
-    'technologist_ack_pending',
-    'pacs_transfer_pending',
-    'motion_artifact_repeat',
-    'awaiting_clinical_history',
-    'second_opinion_subspecialty',
-    'other',
-  ]),
-  pendingNotes: z.string().optional(),
+  pendingReason: z
+    .enum([
+      'awaiting_prior_images',
+      'awaiting_lab_creatinine',
+      'missing_history_form',
+      'technologist_ack_pending',
+      'pacs_transfer_pending',
+      'motion_artifact_repeat',
+      'awaiting_clinical_history',
+      'second_opinion_subspecialty',
+      'study_case',
+      'other',
+    ])
+    .nullable()
+    .optional(),
+  pendingNotes: z.string().nullable().optional(),
 });
 
 export const GenderEnum = z.enum(['Male', 'Female', 'Other']);

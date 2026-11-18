@@ -1,95 +1,36 @@
 import type { PacsStudyResult } from '@/types/pacs';
 import { extractDiagnosisHighlight } from '@/lib/clinical-summary';
+import {
+  HandoverFieldsConfig,
+  DEFAULT_HANDOVER_FIELDS,
+  SIMPLE_HANDOVER_FIELDS,
+} from './whatsapp-handover-fields';
+import {
+  formatClinicalStatus,
+  formatPendingReason,
+  normalizeWhatsappPhone,
+  checkCasePending,
+  PENDING_REASON_LABELS,
+} from './whatsapp-handover-status';
 
-export interface HandoverOptions {
+export type { HandoverFieldsConfig };
+export {
+  DEFAULT_HANDOVER_FIELDS,
+  SIMPLE_HANDOVER_FIELDS,
+  formatClinicalStatus,
+  formatPendingReason,
+  normalizeWhatsappPhone,
+  checkCasePending,
+  PENDING_REASON_LABELS,
+};
+
+export interface HandoverOptions extends Partial<HandoverFieldsConfig> {
   doctorName?: string;
   seniorName?: string;
   customNote?: string;
   hospitalName?: string;
-  includeDiagnosisHighlights?: boolean;
-}
-
-/**
- * Predefined clinical labels for structured pending / hold reasons
- */
-export const PENDING_REASON_LABELS: Record<string, string> = {
-  awaiting_prior_images: 'Awaiting Prior Comparison Films',
-  missing_history_form: 'Missing Paper History Form / Record',
-  technologist_ack_pending: 'Technologist Ack Pending / HMIS Issue',
-  pacs_transfer_pending: 'PACS Imaging Missing / Incomplete',
-  awaiting_lab_creatinine: 'Awaiting Renal Profile / Creatinine',
-  motion_artifact_repeat: 'Poor Image Quality / Motion Artifact',
-  awaiting_clinical_history: 'Awaiting Referring Clinical Indication',
-  second_opinion_subspecialty: 'Subspecialty / MDT Review',
-  other: 'Other Clinical Reason',
-};
-
-export function formatPendingReason(reason?: string | null): string {
-  if (!reason) return '';
-  return PENDING_REASON_LABELS[reason] || reason;
-}
-
-/**
- * Normalizes phone numbers, specifically handling Pakistani formats (0300xxxxxxx -> 92300xxxxxxx)
- */
-export function normalizeWhatsappPhone(phone: string): string {
-  const cleaned = phone.replace(/[^\d+]/g, '');
-  if (cleaned.startsWith('+')) {
-    return cleaned.slice(1);
-  }
-  if (cleaned.startsWith('03') && cleaned.length === 11) {
-    return '92' + cleaned.slice(1);
-  }
-  return cleaned;
-}
-
-/**
- * Formats raw workstation or HMIS status into standardized clinical badge text
- */
-export function formatClinicalStatus(
-  status?: string,
-  hmisStatus?: string | null,
-  pendingReason?: string | null
-): string {
-  const st = (status || hmisStatus || 'scheduled').toLowerCase();
-  if (st === 'final' || st === 'finalized' || st === 'verified') return '✅ Verified & Published';
-  if (st === 'submitted') return '📤 Submitted to HMIS';
-  if (st === 'reported') return '📄 Reported (Needs Verification)';
-  if (st === 'preliminary') return '🎙️ PGR Preliminary';
-  if (st === 'draft' || st === 'in-progress' || st === 'typing') return '📝 Draft';
-  if (st === 'pending') {
-    const reasonText = formatPendingReason(pendingReason);
-    return reasonText ? `⚠️ Pending — ${reasonText}` : '⚠️ Pending';
-  }
-  if (st === 'amended') return '🔄 Amended';
-  if (st === 'scheduled' || st === 'awaiting_report') return '⏳ Awaiting Report';
-  return st.charAt(0).toUpperCase() + st.slice(1);
-}
-
-function checkCasePending(c: PacsStudyResult): { isPending: boolean; reason: string; notes?: string } {
-  const isPending =
-    (c.status || '').toLowerCase() === 'pending' ||
-    Boolean(c.pendingReason) ||
-    Boolean(c.studies?.some((s) => (s.status || '').toLowerCase() === 'pending' || Boolean(s.pendingReason)));
-
-  let reason = formatPendingReason(c.pendingReason);
-  let notes = c.pendingNotes?.trim();
-
-  if (!reason && c.studies) {
-    const childPending = c.studies.find(
-      (s) => (s.status || '').toLowerCase() === 'pending' || Boolean(s.pendingReason)
-    );
-    if (childPending) {
-      reason = formatPendingReason(childPending.pendingReason);
-      notes = childPending.pendingNotes?.trim();
-    }
-  }
-
-  return {
-    isPending,
-    reason: reason || 'Clinical / Technical Hold',
-    notes,
-  };
+  brandingTitle?: string;
+  classDate?: string;
 }
 
 /**
@@ -104,11 +45,51 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
     seniorName,
     customNote,
     hospitalName,
+    brandingTitle = 'Rad Suite Core — Clinical Case Review / Handover',
+    classDate,
   } = options;
+
+  const includeBranding = options.includeBranding !== false;
+  const includeConsultant = options.includeConsultant !== false;
+  const includeResident = options.includeResident !== false;
+  const includeDate = options.includeDate !== false;
+  const includeSummaryCount = options.includeSummaryCount !== false;
+
+  const includePatientName = options.includePatientName !== false;
+  const includeAccession = options.includeAccession !== false;
+  const includeStatus = options.includeStatus !== false;
+  const includeAgeGender = options.includeAgeGender !== false;
+  const includeModalityExam = options.includeModalityExam !== false;
+  const includeMrn = options.includeMrn !== false;
+  const includeDiagnosisHighlights = Boolean(options.includeDiagnosisHighlights);
+  const includeDepartment = options.includeDepartment !== false;
+  const includePriorityAlerts = options.includePriorityAlerts !== false;
+  const includePortalReminder = options.includePortalReminder !== false;
 
   const now = new Date();
   const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+  let displayDateStr = `${dateStr}, ${timeStr}`;
+  let datePrefix = 'Date';
+
+  if (classDate && classDate.trim()) {
+    try {
+      const parts = classDate.trim().split(/[-/]/);
+      let dObj: Date | null = null;
+      if (parts.length === 3 && parts[0].length === 4) {
+        dObj = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      } else if (parts.length === 3 && parts[2].length === 4) {
+        dObj = new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
+      } else {
+        dObj = new Date(classDate);
+      }
+      if (dObj && !isNaN(dObj.getTime())) {
+        displayDateStr = dObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        datePrefix = 'Class Date';
+      }
+    } catch {}
+  }
 
   const lines: string[] = [];
 
@@ -118,39 +99,66 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
     .filter((ci) => ci.isPending);
 
   // Header
-  lines.push('🏥 *Rad Suite — Clinical Case Review / Handover*');
-  if (hospitalName) lines.push(`🏢 *Hospital:* ${hospitalName}`);
-  if (seniorName) lines.push(`👨‍⚕️ *Consultant:* ${seniorName}`);
-  if (doctorName) lines.push(`🩺 *Resident:* ${doctorName}`);
-  lines.push(`📅 *Date:* ${dateStr}, ${timeStr}`);
+  let hasHeaderContent = false;
+  if (includeBranding) {
+    lines.push(`🏥 *${brandingTitle}*`);
+    hasHeaderContent = true;
+  }
+  if (hospitalName) {
+    lines.push(`🏢 *Hospital:* ${hospitalName}`);
+    hasHeaderContent = true;
+  }
+  if (includeConsultant && seniorName) {
+    lines.push(`👨‍⚕️ *Consultant:* ${seniorName}`);
+    hasHeaderContent = true;
+  }
+  if (includeResident && doctorName) {
+    lines.push(`🩺 *Resident:* ${doctorName}`);
+    hasHeaderContent = true;
+  }
+  if (includeDate) {
+    lines.push(`📅 *${datePrefix}:* ${displayDateStr}`);
+    hasHeaderContent = true;
+  }
 
   // Summary Case Count & Pending Breakdown
-  if (pendingCasesInfo.length > 0) {
-    const activeCount = cases.length - pendingCasesInfo.length;
-    lines.push(`📊 *Cases:* ${cases.length} (${activeCount > 0 ? `${activeCount} Active, ` : ''}${pendingCasesInfo.length} Pending)`);
-    lines.push(`⚠️ *Pending Cases Breakdown (${pendingCasesInfo.length}):*`);
-    pendingCasesInfo.forEach((pi) => {
-      const name = pi.study.patientName || 'Unknown Patient';
-      const acc = pi.study.accessionNumber ? `\`${pi.study.accessionNumber}\`` : (pi.study.patientMrn ? `\`${pi.study.patientMrn}\`` : '');
-      const noteStr = pi.notes ? ` — "${pi.notes}"` : '';
-      lines.push(`   • ${name}${acc ? ` (${acc})` : ''}: ${pi.reason}${noteStr}`);
-    });
-  } else {
-    lines.push(`📊 *Cases:* ${cases.length}`);
+  if (includeSummaryCount) {
+    if (pendingCasesInfo.length > 0) {
+      const activeCount = cases.length - pendingCasesInfo.length;
+      lines.push(`📊 *Cases:* ${cases.length} (${activeCount > 0 ? `${activeCount} Active, ` : ''}${pendingCasesInfo.length} Pending)`);
+      lines.push(`⚠️ *Pending Cases Breakdown (${pendingCasesInfo.length}):*`);
+      pendingCasesInfo.forEach((pi) => {
+        const name = pi.study.patientName || 'Unknown Patient';
+        const acc = pi.study.accessionNumber ? `\`${pi.study.accessionNumber}\`` : (pi.study.patientMrn ? `\`${pi.study.patientMrn}\`` : '');
+        const noteStr = pi.notes ? ` — "${pi.notes}"` : '';
+        lines.push(`   • ${name}${acc ? ` (${acc})` : ''}: ${pi.reason}${noteStr}`);
+      });
+    } else {
+      lines.push(`📊 *Cases:* ${cases.length}`);
+    }
+    hasHeaderContent = true;
   }
-  lines.push('');
+
+  if (hasHeaderContent) {
+    lines.push('');
+  }
 
   // Cases List
   cases.forEach((c, idx) => {
     const num = idx + 1;
     const name = c.patientName || 'Unknown Patient';
     const ageStr = c.age && c.age > 0 ? `${c.age}y` : undefined;
-    const ageSex = [ageStr, c.gender].filter(Boolean).join(' / ');
-    const headerTitle = ageSex ? `${name} (${ageSex})` : name;
+    const ageSex = includeAgeGender ? [ageStr, c.gender].filter(Boolean).join(' / ') : undefined;
+    
+    let headerTitle = includePatientName ? name : `Case ${num}`;
+    if (ageSex) {
+      headerTitle = `${headerTitle} (${ageSex})`;
+    }
     const pendingInfo = checkCasePending(c);
 
     lines.push(`*${num}. ${headerTitle}*`);
-    if (c.patientMrn || c.patientId) {
+
+    if (includeMrn && (c.patientMrn || c.patientId)) {
       lines.push(`   • *MRN:* \`${c.patientMrn || c.patientId}\``);
     }
 
@@ -162,11 +170,30 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
         const sStatus = sPendingInfo.isPending
           ? formatClinicalStatus('pending', s.hmisStatus, sPendingInfo.reason)
           : formatClinicalStatus(s.status, s.hmisStatus);
-        lines.push(`     ${sIdx + 1}. \`${s.accessionNumber}\` — [${s.modality}] ${sDesc} • ${sStatus}`);
-        if (sPendingInfo.isPending && sPendingInfo.notes) {
+
+        const sAcc = includeAccession && s.accessionNumber ? `\`${s.accessionNumber}\`` : '';
+        const sExam = includeModalityExam ? `[${s.modality}] ${sDesc}` : '';
+        const sSt = includeStatus ? sStatus : '';
+
+        let studyLine = `${sIdx + 1}. `;
+        if (sAcc && sExam) {
+          studyLine += `${sAcc} — ${sExam}`;
+        } else if (sAcc) {
+          studyLine += sAcc;
+        } else if (sExam) {
+          studyLine += sExam;
+        }
+
+        if (sSt) {
+          studyLine += (sAcc || sExam) ? ` • ${sSt}` : sSt;
+        }
+
+        lines.push(`     ${studyLine}`);
+
+        if (includeStatus && sPendingInfo.isPending && sPendingInfo.notes) {
           lines.push(`        📝 *Pending Notes:* ${sPendingInfo.notes}`);
         }
-        if (options.includeDiagnosisHighlights) {
+        if (includeDiagnosisHighlights) {
           const sHighlight = s.diagnosisHighlight || (s.impression ? extractDiagnosisHighlight(s.impression) : undefined);
           if (sHighlight) {
             lines.push(`        🎯 *Key Diagnosis:* ${sHighlight}`);
@@ -174,33 +201,41 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
         }
       });
     } else {
-      lines.push(`   • *Accession:* \`${c.accessionNumber}\``);
-      const examDesc = c.studyDescription || c.modality || 'Diagnostic Study';
-      lines.push(`   • *Modality / Exam:* ${c.modality ? `[${c.modality}] ` : ''}${examDesc}`);
+      if (includeAccession && c.accessionNumber) {
+        lines.push(`   • *Accession:* \`${c.accessionNumber}\``);
+      }
+      if (includeModalityExam) {
+        const examDesc = c.studyDescription || c.modality || 'Diagnostic Study';
+        lines.push(`   • *Modality / Exam:* ${c.modality ? `[${c.modality}] ` : ''}${examDesc}`);
+      }
     }
 
-    if (c.department) {
+    if (includeDepartment && c.department) {
       lines.push(`   • *Dept:* ${c.department}`);
     }
 
-    const statusLabel = pendingInfo.isPending
-      ? formatClinicalStatus('pending', c.hmisStatus, pendingInfo.reason)
-      : formatClinicalStatus(c.status, c.hmisStatus);
-    lines.push(`   • *Status:* ${statusLabel}`);
+    if (includeStatus) {
+      const statusLabel = pendingInfo.isPending
+        ? formatClinicalStatus('pending', c.hmisStatus, pendingInfo.reason)
+        : formatClinicalStatus(c.status, c.hmisStatus);
+      lines.push(`   • *Status:* ${statusLabel}`);
 
-    if (pendingInfo.isPending && pendingInfo.notes) {
-      lines.push(`   • 📝 *Pending Notes:* ${pendingInfo.notes}`);
+      if (pendingInfo.isPending && pendingInfo.notes) {
+        lines.push(`   • 📝 *Pending Notes:* ${pendingInfo.notes}`);
+      }
     }
 
-    if (c.priority === 'stat') {
-      lines.push('   • 🚨 *Priority:* STAT / Urgent');
+    if (includePriorityAlerts) {
+      if (c.priority === 'stat') {
+        lines.push('   • 🚨 *Priority:* STAT / Urgent');
+      }
+
+      if (c.criticalFinding) {
+        lines.push('   • ⚠️ *Alert:* Critical Finding Present');
+      }
     }
 
-    if (c.criticalFinding) {
-      lines.push('   • ⚠️ *Alert:* Critical Finding Present');
-    }
-
-    if (options.includeDiagnosisHighlights) {
+    if (includeDiagnosisHighlights) {
       const highlight =
         c.diagnosisHighlight || (c.impression ? extractDiagnosisHighlight(c.impression) : undefined);
       if (highlight) {
@@ -216,9 +251,11 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
     lines.push('');
   }
 
-  lines.push('_Please review and verify on HMIS Portal._');
+  if (includePortalReminder) {
+    lines.push('_Please review and verify on HMIS Portal._');
+  }
 
-  return lines.join('\n');
+  return lines.join('\n').trim();
 }
 
 /**

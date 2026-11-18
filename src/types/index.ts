@@ -19,6 +19,7 @@ export type PendingReason =
   | 'motion_artifact_repeat'
   | 'awaiting_clinical_history'
   | 'second_opinion_subspecialty'
+  | 'study_case'
   | 'other';
 
 export interface User {
