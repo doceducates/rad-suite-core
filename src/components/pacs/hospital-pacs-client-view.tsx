@@ -15,6 +15,7 @@ import {
 import { notify } from '@/services/notification.service';
 import { LocalFolderImportModal } from './local-folder-import-modal';
 import { PacsServersModal } from './pacs-servers-modal';
+import { CaseShareModal } from '@/components/workstation/case-share-modal';
 import type { HospitalPacsStudy } from '@/db/schema';
 
 interface HospitalPacsClientViewProps {
@@ -80,6 +81,7 @@ export function HospitalPacsClientView({
   const [selectedAccessions, setSelectedAccessions] = useState<Set<string>>(new Set());
   const [isFolderImportOpen, setIsFolderImportOpen] = useState(false);
   const [isPacsServersOpen, setIsPacsServersOpen] = useState(false);
+  const [shareStudy, setShareStudy] = useState<HospitalPacsStudy | null>(null);
   const isHydratedRef = useRef(false);
 
   useEffect(() => {
@@ -237,6 +239,7 @@ export function HospitalPacsClientView({
         onSinglePull={handleSinglePull}
         onStreamAndView={handleStreamAndView}
         onClaimCase={handleClaimCase}
+        onShareCase={(study) => setShareStudy(study)}
         currentPage={currentPage}
         pageSize={pageSize}
         totalStudies={totalStudies}
@@ -280,6 +283,17 @@ export function HospitalPacsClientView({
         onClose={() => setIsPacsServersOpen(false)}
         isAdmin={isAdmin}
       />
+
+      {shareStudy && (
+        <CaseShareModal
+          isOpen={Boolean(shareStudy)}
+          onClose={() => setShareStudy(null)}
+          studyId={shareStudy.id || shareStudy.accessionNumber}
+          accessionNumber={shareStudy.accessionNumber}
+          modality={shareStudy.modality || 'MR'}
+          patientName={shareStudy.patientName || undefined}
+        />
+      )}
     </div>
   );
 }

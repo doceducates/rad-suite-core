@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Play, CloudUpload, Download, FolderOpen, Eye, FileText, UserCheck } from 'lucide-react';
+import { Play, CloudUpload, Download, FolderOpen, Eye, FileText, UserCheck, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { EnrichedHospitalPacsStudy } from '@/services/pacs-study-enrichment.service';
 
@@ -12,6 +12,7 @@ interface PacsRowActionsProps {
   onSinglePull?: (accession: string) => void;
   onStreamAndView: (study: EnrichedHospitalPacsStudy, mode?: 'review' | 'report') => void;
   onClaimCase?: (accession: string) => void;
+  onShareCase?: (study: EnrichedHospitalPacsStudy) => void;
   canPull?: boolean;
   canUpload?: boolean;
   canDownloadZip?: boolean;
@@ -24,6 +25,7 @@ export function PacsRowActions({
   onSinglePull,
   onStreamAndView,
   onClaimCase,
+  onShareCase,
   canPull = true,
   canUpload = true,
   canDownloadZip = true,
@@ -106,6 +108,20 @@ export function PacsRowActions({
             <span>Report</span>
           </Button>
         </>
+      )}
+
+      {/* 3. Share with Consultant: Generate password-protected link */}
+      {onShareCase && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onShareCase(st)}
+          className="gap-1 h-7 px-2 text-xs border-border hover:border-emerald-500/40 hover:bg-emerald-500/10 text-muted-foreground hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
+          title={`Share study ${st.accessionNumber} with consultant for review`}
+        >
+          <Share2 className="w-3 h-3 text-emerald-500 shrink-0" />
+          <span className="hidden xl:inline text-[11px] font-medium">Share</span>
+        </Button>
       )}
 
       {/* 3. RadiAnt DICOM ZIP Download: Available when archived in S3 or Hot Staged */}

@@ -1,70 +1,50 @@
-// Layer 2 (Domain/Services): Secure Consultant Case Sharing Service (<250 lines)
+// Layer 2 (Domain/Services): Secure Consultant Case Sharing Service (<280 lines)
 import crypto from 'crypto';
 import { db, sqlite, IS_SQLITE } from '@/db';
 import { caseShares, studies, patients, reports, users } from '@/db/schema';
-import { eq, desc, and } from 'drizzle-orm';
+import { eq, desc, and, or } from 'drizzle-orm';
 import { hashPassword, verifyPassword } from '@/services/auth-crypto';
 import { logAudit } from '@/services/audit.service';
 import { getStudyManifest } from '@/services/study-manifest.service';
 import { config } from '@/lib/config';
+import {
+  SHARE_SECRET,
+  generateMemorablePin,
+  generateShareToken,
+  createShareSessionProof,
+  verifyShareSessionProof,
+  type CreateShareInput,
+  type ShareResult,
+  type ShareRecord,
+} from './case-share-crypto';
 
-const SHARE_SECRET = process.env.SHARE_SIGNING_SECRET || config.apiSecretKey || 'rad_suite_secure_consultant_share_2026';
-
-export interface CreateShareInput {
-  studyId: string;
-  password?: string;
-  passwordHint?: string;
-  durationHours?: number;
-  expiresAt?: string;
-  maxViews?: number;
-}
-
-export interface ShareResult {
-  id: string;
-  studyId: string;
-  token: string;
-  passwordPin: string;
-  passwordHint?: string;
-  expiresAt: string;
-  durationHours: number;
-  shareUrl: string;
-}
-
-export function generateMemorablePin(): string {
-  const num = crypto.randomInt(100, 999);
-  return `RAD-${num}`;
-}
-
-export function generateShareToken(): string {
-  return crypto.randomBytes(18).toString('base64url');
-}
-
-export function createShareSessionProof(token: string, shareId: string, expiresAt: string): string {
-  const payload = `${token}:${shareId}:${expiresAt}`;
-  const hmac = crypto.createHmac('sha256', SHARE_SECRET).update(payload).digest('hex');
-  return Buffer.from(JSON.stringify({ payload, hmac })).toString('base64url');
-}
-
-export function verifyShareSessionProof(token: string, proof?: string): boolean {
-  if (!proof) return false;
-  try {
-    const raw = Buffer.from(proof, 'base64url').toString('utf8');
-    const { payload, hmac } = JSON.parse(raw);
-    const expected = crypto.createHmac('sha256', SHARE_SECRET).update(payload).digest('hex');
-    if (!crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(expected))) {
-      return false;
-    }
-    const [payloadToken, , expiresAtStr] = payload.split(':');
-    if (payloadToken !== token) return false;
-    if (new Date(expiresAtStr).getTime() <= Date.now()) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
+export {
+  generateMemorablePin,
+  generateShareToken,
+  createShareSessionProof,
+  verifyShareSessionProof,
+  type CreateShareInput,
+  type ShareResult,
+  type ShareRecord,
+};
 
 export async function createCaseShare(userId: string, input: CreateShareInput): Promise<ShareResult> {
-  const [study] = await db.select().from(studies).where(eq(studies.id, input.studyId as any)).limit(1);
+  let [study] = await db
+    .select()
+    .from(studies)
+    .where(or(eq(studies.id, input.studyId as any), eq(studies.accessionNumber, input.studyId)))
+    .limit(1);
+
+  if (!study) {
+    try {
+      const { resolveWorkspaceCase } = await import('@/services/workspace-case-resolver.service');
+      const resolved = await resolveWorkspaceCase(input.studyId, { id: userId });
+      if (resolved?.study?.id) {
+        [study] = await db.select().from(studies).where(eq(studies.id, resolved.study.id)).limit(1);
+      }
+    } catch {}
+  }
+
   if (!study) {
     throw new Error('Study not found');
   }
@@ -81,6 +61,14 @@ export async function createCaseShare(userId: string, input: CreateShareInput): 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
+  let validCreatorId: string | null = null;
+  if (userId) {
+    try {
+      const [u] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId as any)).limit(1);
+      if (u) validCreatorId = u.id;
+    } catch {}
+  }
+
   if (IS_SQLITE && sqlite) {
     sqlite
       .prepare(
@@ -96,7 +84,7 @@ export async function createCaseShare(userId: string, input: CreateShareInput): 
         expiresAt,
         durationHours,
         input.maxViews || null,
-        userId || null,
+        validCreatorId,
         now,
         now
       );
@@ -112,7 +100,7 @@ export async function createCaseShare(userId: string, input: CreateShareInput): 
       maxViews: input.maxViews || null,
       viewCount: 0,
       isActive: true,
-      createdBy: userId as any,
+      createdBy: validCreatorId as any,
       createdAt: now as any,
       updatedAt: now as any,
     });
@@ -141,18 +129,17 @@ export async function createCaseShare(userId: string, input: CreateShareInput): 
   };
 }
 
-export async function getPublicShareMeta(token: string) {
-  let share: any = null;
+async function getShareByToken(token: string) {
   if (IS_SQLITE && sqlite) {
-    share = sqlite.prepare('SELECT * FROM case_shares WHERE token = ?').get(token);
-  } else {
-    const rows = await db.select().from(caseShares).where(eq(caseShares.token, token)).limit(1);
-    share = rows[0];
+    return sqlite.prepare('SELECT * FROM case_shares WHERE token = ?').get(token) as any;
   }
+  const [row] = await db.select().from(caseShares).where(eq(caseShares.token, token)).limit(1);
+  return row as any;
+}
 
-  if (!share) {
-    return { status: 'not_found' as const };
-  }
+export async function getPublicShareMeta(token: string) {
+  const share = await getShareByToken(token);
+  if (!share) return { status: 'not_found' as const };
 
   const isExpired = new Date(share.expires_at || share.expiresAt).getTime() <= Date.now();
   const isRevoked = !share.is_active && share.isActive !== 1 && share.isActive !== true;
@@ -165,14 +152,11 @@ export async function getPublicShareMeta(token: string) {
     };
   }
 
-  // Study preview without leaking PHI
   let preview: any = null;
   try {
     const studyId = share.study_id || share.studyId;
     const [st] = await db.select().from(studies).where(eq(studies.id, studyId as any)).limit(1);
-    if (st) {
-      preview = { modality: st.modality, scanType: st.scanType, bodyPart: st.bodyPart };
-    }
+    if (st) preview = { modality: st.modality, scanType: st.scanType, bodyPart: st.bodyPart };
   } catch {}
 
   return {
@@ -185,14 +169,7 @@ export async function getPublicShareMeta(token: string) {
 }
 
 export async function verifyConsultantShare(token: string, passwordAttempt: string, ip?: string) {
-  let share: any = null;
-  if (IS_SQLITE && sqlite) {
-    share = sqlite.prepare('SELECT * FROM case_shares WHERE token = ?').get(token);
-  } else {
-    const rows = await db.select().from(caseShares).where(eq(caseShares.token, token)).limit(1);
-    share = rows[0];
-  }
-
+  const share = await getShareByToken(token);
   if (!share) return { success: false, error: 'Share link not found' };
 
   const expiresAt = share.expires_at || share.expiresAt;
@@ -208,7 +185,6 @@ export async function verifyConsultantShare(token: string, passwordAttempt: stri
     return { success: false, error: 'Invalid PIN / Password. Please check with your colleague.' };
   }
 
-  // Increment view count
   const newViews = (share.view_count ?? share.viewCount ?? 0) + 1;
   const now = new Date().toISOString();
   if (IS_SQLITE && sqlite) {
@@ -233,13 +209,7 @@ export async function getSharedStudyDetails(token: string, sessionProof?: string
     throw new Error('Unauthorized or expired consultant session proof');
   }
 
-  let share: any = null;
-  if (IS_SQLITE && sqlite) {
-    share = sqlite.prepare('SELECT * FROM case_shares WHERE token = ?').get(token);
-  } else {
-    const rows = await db.select().from(caseShares).where(eq(caseShares.token, token)).limit(1);
-    share = rows[0];
-  }
+  const share = await getShareByToken(token);
 
   if (!share || (!share.is_active && share.isActive !== 1 && share.isActive !== true)) {
     throw new Error('Share link is no longer active');
@@ -300,10 +270,20 @@ export async function getSharedStudyDetails(token: string, sessionProof?: string
 }
 
 export async function listSharesForStudy(studyId: string) {
+  let resolvedId = studyId;
+  try {
+    const [st] = await db
+      .select({ id: studies.id })
+      .from(studies)
+      .where(or(eq(studies.id, studyId as any), eq(studies.accessionNumber, studyId)))
+      .limit(1);
+    if (st) resolvedId = st.id;
+  } catch {}
+
   if (IS_SQLITE && sqlite) {
     return sqlite
       .prepare('SELECT id, token, password_hint, expires_at, duration_hours, view_count, is_active, created_at FROM case_shares WHERE study_id = ? ORDER BY created_at DESC')
-      .all(studyId);
+      .all(resolvedId);
   }
   return db
     .select({
@@ -317,7 +297,7 @@ export async function listSharesForStudy(studyId: string) {
       createdAt: caseShares.createdAt,
     })
     .from(caseShares)
-    .where(eq(caseShares.studyId, studyId as any))
+    .where(eq(caseShares.studyId, resolvedId as any))
     .orderBy(desc(caseShares.createdAt));
 }
 

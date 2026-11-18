@@ -4,8 +4,10 @@
 // Strict File Size Invariant: Target < 250 lines
 
 import React from 'react';
+import Link from 'next/link';
 import { useNotifications } from '@/hooks/use-notifications';
 import { notify, ToastNotification, ProgressNotification } from '@/services/notification.service';
+import { backgroundTasks } from '@/services/background-tasks.service';
 import {
   CheckCircle2,
   AlertCircle,
@@ -13,6 +15,8 @@ import {
   Info,
   X,
   Loader2,
+  Square,
+  ExternalLink,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -135,6 +139,17 @@ function ProgressCard({ notification }: { notification: ProgressNotification }) 
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          {!notification.completed && (
+            <button
+              type="button"
+              onClick={() => backgroundTasks.stopTask(notification.id)}
+              title="Stop this background task"
+              className="px-1.5 py-0.5 rounded text-[10px] font-bold text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Square className="w-2.5 h-2.5 fill-current" />
+              <span>Stop</span>
+            </button>
+          )}
           <span className="text-[10px] font-mono font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
             {notification.current}/{notification.total} {notification.unit}
           </span>
@@ -142,6 +157,7 @@ function ProgressCard({ notification }: { notification: ProgressNotification }) 
             type="button"
             onClick={() => notify.dismiss(notification.id)}
             aria-label="Hide progress card"
+            title="Hide toast (task continues running in background)"
             className="text-secondary/70 hover:text-on-surface p-0.5 rounded transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -163,15 +179,26 @@ function ProgressCard({ notification }: { notification: ProgressNotification }) 
       {/* Status Detail Subtitle & Accordion Toggle */}
       <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-secondary">
         <span className="truncate">{notification.statusText || 'Processing...'}</span>
-        {hasItems && (
-          <button
-            type="button"
-            onClick={() => setExpanded(!expanded)}
-            className="text-[10px] font-semibold text-primary hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/tasks"
+            onClick={() => notify.dismiss(notification.id)}
+            className="text-[10px] text-primary/80 hover:text-primary hover:underline flex items-center gap-0.5"
+            title="Open background tasks cockpit"
           >
-            <span>{expanded ? 'Hide' : 'Details'}</span>
-          </button>
-        )}
+            <span>Tasks</span>
+            <ExternalLink className="w-2.5 h-2.5" />
+          </Link>
+          {hasItems && (
+            <button
+              type="button"
+              onClick={() => setExpanded(!expanded)}
+              className="text-[10px] font-semibold text-primary hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
+            >
+              <span>{expanded ? 'Hide' : 'Details'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Collapsible Cases Accordion List */}

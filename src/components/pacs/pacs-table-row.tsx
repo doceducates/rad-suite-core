@@ -43,6 +43,7 @@ interface PacsTableRowProps {
   onSinglePull?: (accession: string) => void;
   onStreamAndView: (study: EnrichedHospitalPacsStudy, mode?: 'review' | 'report') => void;
   onClaimCase?: (accession: string) => void;
+  onShareCase?: (study: EnrichedHospitalPacsStudy) => void;
   renderS3StatusBadge?: (status?: string | null) => React.ReactNode;
   canPull?: boolean;
   canUpload?: boolean;
@@ -57,6 +58,7 @@ export function PacsTableRow({
   onSinglePull,
   onStreamAndView,
   onClaimCase,
+  onShareCase,
   renderS3StatusBadge,
   canPull = false,
   canUpload = false,
@@ -202,6 +204,7 @@ export function PacsTableRow({
           onSinglePull={onSinglePull}
           onStreamAndView={onStreamAndView}
           onClaimCase={onClaimCase}
+          onShareCase={onShareCase}
           canPull={canPull}
           canUpload={canUpload}
           canDownloadZip={canDownloadZip}

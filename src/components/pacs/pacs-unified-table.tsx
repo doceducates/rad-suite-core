@@ -16,6 +16,7 @@ interface PacsUnifiedTableProps {
   onSinglePull?: (accession: string) => void;
   onStreamAndView: (study: HospitalPacsStudy, mode?: 'review' | 'report') => void;
   onClaimCase?: (accession: string) => void;
+  onShareCase?: (study: HospitalPacsStudy) => void;
   currentPage: number;
   pageSize: number;
   totalStudies: number;
@@ -39,6 +40,7 @@ export function PacsUnifiedTable({
   onSinglePull,
   onStreamAndView,
   onClaimCase,
+  onShareCase,
   currentPage,
   pageSize,
   totalStudies,
@@ -205,6 +207,7 @@ export function PacsUnifiedTable({
                   onSinglePull={onSinglePull}
                   onStreamAndView={onStreamAndView}
                   onClaimCase={onClaimCase}
+                  onShareCase={onShareCase}
                   renderS3StatusBadge={renderS3StatusBadge}
                   canPull={canPull}
                   canUpload={canUpload}
