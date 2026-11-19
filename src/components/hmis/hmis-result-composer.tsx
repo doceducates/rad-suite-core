@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Save, Loader2, CheckCircle2, AlertTriangle, Eye, X, FileText, Sparkles } from 'lucide-react';
 import { CopyButton } from '@/components/ui/copy-button';
 import { formatPatientSummary } from '@/lib/clipboard';
-import { formatFullClinicalReport } from '@/lib/clinical-format';
+import { formatFullClinicalReport, buildFindingsWithTechnique } from '@/lib/clinical-format';
 import { HMIS_CT_MODULE_OPTIONS, HMIS_MRI_MODULE_OPTIONS, matchHmisModule } from '@/services/hmis/hmis-models';
 import { HMIS_REPORT_TEMPLATES, getDefaultTemplateForModule } from './hmis-templates';
 
@@ -59,11 +59,7 @@ export function HmisResultComposer({ stagedStudy, onClearStudy, disabled = false
   }, [stagedStudy]);
 
   const findingsWithTechnique = React.useMemo(() => {
-    if (!findings) return '';
-    if (technique && !/<h3>\s*Technique\s*<\/h3>|<strong[^>]*>\s*Technique\s*[:<]/i.test(findings)) {
-      return `<h3>Technique</h3><p>${technique}</p><h3>Findings</h3>${findings}`;
-    }
-    return findings;
+    return buildFindingsWithTechnique(findings, technique);
   }, [findings, technique]);
 
   const handleSaveDraft = async () => {

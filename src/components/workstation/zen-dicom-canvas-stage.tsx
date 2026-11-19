@@ -4,6 +4,8 @@ import React from 'react';
 import { DicomGlViewport } from '@/components/dicom/gl/dicom-gl-viewport';
 import { ZenCaliperOverlay, DicomMeasurement } from './zen-caliper-overlay';
 import { ZenAngleOverlay, DicomAngleMeasurement } from './zen-angle-overlay';
+import { ZenCobbAngleOverlay, DicomCobbAngleMeasurement } from './zen-cobb-angle-overlay';
+import { ZenRoiOverlay, DicomRoiMeasurement } from './zen-roi-overlay';
 import { ZenScoutLines } from './zen-scout-lines';
 import { Zen3DCrosshair } from './zen-3d-crosshair';
 import { ZenAnatomyPinOverlay } from './zen-anatomy-pin-overlay';
@@ -19,6 +21,7 @@ interface ZenDicomCanvasStageProps {
   ww: number;
   wc: number;
   invert: boolean;
+  colormapId?: string;
   pan: { x: number; y: number };
   zoom: number;
   glEnabled: boolean;
@@ -32,6 +35,14 @@ interface ZenDicomCanvasStageProps {
   onAddAngleMeasurement?: (m: DicomAngleMeasurement) => void;
   onDeleteAngleMeasurement?: (id: string) => void;
   onClearAngleMeasurements?: () => void;
+  cobbMeasurements?: DicomCobbAngleMeasurement[];
+  onAddCobbMeasurement?: (m: DicomCobbAngleMeasurement) => void;
+  onDeleteCobbMeasurement?: (id: string) => void;
+  onClearCobbMeasurements?: () => void;
+  roiMeasurements?: DicomRoiMeasurement[];
+  onAddRoiMeasurement?: (m: DicomRoiMeasurement) => void;
+  onDeleteRoiMeasurement?: (id: string) => void;
+  onClearRoiMeasurements?: () => void;
   scoutLines: ProjectedScoutLine[];
   onSelectScoutSlice?: (seriesNumber: string | number, sliceIndex: number) => void;
   active3DPoint?: [number, number, number] | null;
@@ -51,6 +62,7 @@ export function ZenDicomCanvasStage({
   ww,
   wc,
   invert,
+  colormapId = 'grayscale',
   pan,
   zoom,
   glEnabled,
@@ -64,6 +76,14 @@ export function ZenDicomCanvasStage({
   onAddAngleMeasurement,
   onDeleteAngleMeasurement,
   onClearAngleMeasurements,
+  cobbMeasurements = [],
+  onAddCobbMeasurement,
+  onDeleteCobbMeasurement,
+  onClearCobbMeasurements,
+  roiMeasurements = [],
+  onAddRoiMeasurement,
+  onDeleteRoiMeasurement,
+  onClearRoiMeasurements,
   scoutLines,
   onSelectScoutSlice,
   active3DPoint,
@@ -91,6 +111,7 @@ export function ZenDicomCanvasStage({
           windowWidth={ww}
           windowCenter={wc}
           invert={invert}
+          colormapId={colormapId}
           className="max-w-full max-h-full object-contain filter contrast-125 block"
           onFallback={onGlFallback}
         />
@@ -117,6 +138,24 @@ export function ZenDicomCanvasStage({
         onAddMeasurement={onAddAngleMeasurement || (() => {})}
         onDeleteMeasurement={onDeleteAngleMeasurement}
         onClearMeasurements={onClearAngleMeasurements || (() => {})}
+      />
+
+      <ZenCobbAngleOverlay
+        isActive={tool === 'cobb'}
+        measurements={cobbMeasurements}
+        onAddMeasurement={onAddCobbMeasurement || (() => {})}
+        onDeleteMeasurement={onDeleteCobbMeasurement}
+        onClearMeasurements={onClearCobbMeasurements}
+      />
+
+      <ZenRoiOverlay
+        isActive={tool === 'roi' || tool === 'rect_roi'}
+        roiType={tool === 'rect_roi' ? 'rectangle' : 'ellipse'}
+        pixelSpacing={parsedSlice?.meta.pixelSpacing || [0.7, 0.7]}
+        measurements={roiMeasurements}
+        onAddMeasurement={onAddRoiMeasurement || (() => {})}
+        onDeleteMeasurement={onDeleteRoiMeasurement}
+        onClearMeasurements={onClearRoiMeasurements}
       />
 
       <ZenScoutLines lines={scoutLines} onSelectScoutSlice={onSelectScoutSlice} />

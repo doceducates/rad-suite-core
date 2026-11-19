@@ -31,7 +31,32 @@ export function ClinicalSlashMenu({
   onClose,
 }: ClinicalSlashMenuProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const itemRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        onClose?.();
+      }
+    };
+
+    const handleScroll = (e: Event) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        onClose?.();
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+    };
+  }, [onClose]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -120,6 +145,7 @@ export function ClinicalSlashMenu({
 
   return (
     <div
+      ref={rootRef}
       className={`bg-card text-card-foreground border border-border shadow-xl rounded-lg overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100 ${
         isMobile ? 'w-full max-h-[60vh] overflow-y-auto p-1' : 'w-72 max-h-80 overflow-y-auto p-1'
       }`}

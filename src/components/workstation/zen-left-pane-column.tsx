@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { StitchClinicalToolbar } from './stitch-clinical-toolbar';
-import { StitchFilmstrip, StitchSeriesItem } from './stitch-filmstrip';
+import { StitchVerticalSeriesRail } from './stitch-vertical-series-rail';
+import { ZenInframeFloatingToolbar } from './zen-inframe-floating-toolbar';
+import { type StitchSeriesItem } from './stitch-filmstrip';
 import { StitchQuadGrid } from './stitch-quad-grid';
 import { ZenDicomViewer } from './zen-dicom-viewer';
 import { DicomTool } from '@/components/dicom/dicom-toolbar';
@@ -82,6 +83,7 @@ export function ZenLeftPaneColumn(props: ZenLeftPaneColumnProps) {
 
   const [internal3DActive, setInternal3DActive] = useState(false);
   const [isDragOverSingle, setIsDragOverSingle] = useState(false);
+  const [colormapId, setColormapId] = useState('grayscale');
   const is3D = is3DActive ?? internal3DActive;
   const toggle3D = onToggle3D ?? (() => setInternal3DActive((v) => !v));
 
@@ -114,42 +116,55 @@ export function ZenLeftPaneColumn(props: ZenLeftPaneColumnProps) {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-      {/* 1. Tools Row: Limited to pane view, resizes with pane */}
-      <StitchClinicalToolbar
-        activeTool={tool} onSelectTool={onSelectTool} preset={preset} onSelectPreset={onSelectPreset}
-        isCinePlaying={isCinePlaying} onToggleCine={onToggleCine} onStepSlice={() => {}}
-        syncScroll={syncScroll} onToggleSyncScroll={onToggleSyncScroll}
-        scoutLinesActive={scoutLinesActive} onToggleScoutLines={onToggleScoutLines}
-        onInvert={onInvert} onReset={onReset} cadActive={cadActive} onToggleCad={onToggleCad}
-        onExport={onExport} gridRows={gridRows} gridCols={gridCols} onSelectGrid={onSelectGrid}
-        is3DActive={is3D} onToggle3D={toggle3D}
+    <div className="flex-1 flex flex-row min-w-0 h-full overflow-hidden relative">
+      {/* 1. Vertical Series Rail (Watson Workstation Style) */}
+      <StitchVerticalSeriesRail
+        seriesList={seriesList}
+        activeSeriesIndex={activeSeriesIndex}
+        onSelectSeries={onSelectSeries}
         modality={study.modality}
-        studyDescription={study.studyDescription}
-        bodyPartExamined={study.bodyPart}
-        seriesCount={seriesList?.length || 1}
-        onUploadGoogleDrive={props.onUploadGoogleDrive} uploadingGoogleDrive={props.uploadingGoogleDrive}
-      />
-
-      {/* 2. Series Selection Row: Limited to pane view, resizes with pane */}
-      <StitchFilmstrip
-        seriesList={seriesList} activeSeriesIndex={activeSeriesIndex}
-        onSelectSeries={onSelectSeries} modality={study.modality}
-        isLocalCase={isLocalCase} localCaseId={localCaseId}
+        isLocalCase={isLocalCase}
+        localCaseId={localCaseId}
         invert={invert}
       />
 
-      {/* 3. DICOM Panes Viewport / 3D Studio */}
-      <div className="flex-1 min-h-0 relative overflow-hidden">
+      {/* 2. Diagnostic Viewport Container with In-Frame Floating HUD */}
+      <div className="flex-1 min-h-0 h-full relative overflow-hidden flex flex-col bg-black">
+        {/* In-Frame Floating HUD Toolbar */}
+        <ZenInframeFloatingToolbar
+          activeTool={tool}
+          onSelectTool={onSelectTool}
+          preset={preset}
+          onSelectPreset={onSelectPreset}
+          activeColormapId={colormapId}
+          onSelectColormap={setColormapId}
+          syncScroll={syncScroll}
+          onToggleSyncScroll={onToggleSyncScroll}
+          scoutLinesActive={scoutLinesActive}
+          onToggleScoutLines={onToggleScoutLines}
+          onInvert={onInvert}
+          onReset={onReset}
+          onExport={onExport}
+          gridRows={gridRows}
+          gridCols={gridCols}
+          onSelectGrid={onSelectGrid}
+          is3DActive={is3D}
+          onToggle3D={toggle3D}
+          modality={study.modality}
+          onUploadGoogleDrive={props.onUploadGoogleDrive}
+          uploadingGoogleDrive={props.uploadingGoogleDrive}
+        />
+
         {/* Awaiting PACS DICOM Transfer Badge */}
         {!isLocalCase && (!localSeries || localSeries.length === 0) && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+          <div className="absolute top-12 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container/90 border border-outline-variant/80 text-[10px] text-secondary shadow-md backdrop-blur-xs">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
               <span>Awaiting PACS DICOM transfer &bull; Reporting mode active</span>
             </div>
           </div>
         )}
+
         {is3D ? (
           <Zen3DVolumeStage
             localCaseId={localCaseId}
@@ -162,12 +177,24 @@ export function ZenLeftPaneColumn(props: ZenLeftPaneColumnProps) {
           />
         ) : isMultiPane ? (
           <StitchQuadGrid
-            accessionNumber={study.accessionNumber} modality={study.modality} isLocalCase={isLocalCase}
-            localCaseId={localCaseId} localSeries={localSeries} activeSeriesIndex={activeSeriesIndex}
-            seriesSelectToken={seriesSelectToken} onActiveSeriesChange={onActiveSeriesChange}
-            paneSeriesMap={paneSeriesMap} onUpdatePaneSeries={onUpdatePaneSeries} tool={tool}
-            preset={preset} syncScroll={syncScroll} scoutLinesActive={scoutLinesActive}
-            invert={invert} resetKey={resetKey} rows={gridRows} cols={gridCols}
+            accessionNumber={study.accessionNumber}
+            modality={study.modality}
+            isLocalCase={isLocalCase}
+            localCaseId={localCaseId}
+            localSeries={localSeries}
+            activeSeriesIndex={activeSeriesIndex}
+            seriesSelectToken={seriesSelectToken}
+            onActiveSeriesChange={onActiveSeriesChange}
+            paneSeriesMap={paneSeriesMap}
+            onUpdatePaneSeries={onUpdatePaneSeries}
+            tool={tool}
+            preset={preset}
+            syncScroll={syncScroll}
+            scoutLinesActive={scoutLinesActive}
+            invert={invert}
+            resetKey={resetKey}
+            rows={gridRows}
+            cols={gridCols}
           />
         ) : (
           <div
@@ -179,10 +206,19 @@ export function ZenLeftPaneColumn(props: ZenLeftPaneColumnProps) {
             }`}
           >
             <ZenDicomViewer
-              accessionNumber={study.accessionNumber} modality={study.modality} isLocalCase={isLocalCase}
-              localCaseId={localCaseId} localSeries={localSeries}
-              activeSeriesIndex={paneSeriesMap[0] ?? activeSeriesIndex} tool={tool} preset={preset}
-              isCinePlaying={isCinePlaying} onToggleCine={onToggleCine} invert={invert} resetKey={resetKey}
+              accessionNumber={study.accessionNumber}
+              modality={study.modality}
+              isLocalCase={isLocalCase}
+              localCaseId={localCaseId}
+              localSeries={localSeries}
+              activeSeriesIndex={paneSeriesMap[0] ?? activeSeriesIndex}
+              tool={tool}
+              preset={preset}
+              colormapId={colormapId}
+              isCinePlaying={isCinePlaying}
+              onToggleCine={onToggleCine}
+              invert={invert}
+              resetKey={resetKey}
             />
           </div>
         )}

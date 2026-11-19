@@ -70,29 +70,33 @@ export function formatDicomDate(dateStr?: string, timeStr?: string, fallback?: D
 
 export function getLocalCases(forceRefresh = false, customDir?: string): LocalCaseStudy[] {
   const rfs = getRuntimeFs();
-  let targetDir = customDir || process.env.CASES_DIR;
-  if (!targetDir) {
-    try {
-      const { getUnifiedStorageSettings } = eval("require('./storage-config.service')");
-      const settings = getUnifiedStorageSettings();
-      if (settings?.localPath && rfs.existsSync(settings.localPath)) {
-        targetDir = settings.localPath;
-      }
-    } catch {}
+  const targetDirs: string[] = [];
+  if (customDir) {
+    if (rfs.existsSync(customDir)) targetDirs.push(customDir);
+  } else {
+    const candidates = [
+      process.env.CASES_DIR,
+      process.env.LOCAL_CASES_DIR,
+      'C:/MedicalSandbox/Cases',
+      'C:/Users/muham/Downloads/cases',
+      DEFAULT_CASES_DIR,
+    ].filter(Boolean) as string[];
+    for (const d of candidates) {
+      if (rfs.existsSync(d) && !targetDirs.includes(d)) targetDirs.push(d);
+    }
   }
-  if (!targetDir) {
-    targetDir = process.env.LOCAL_CASES_DIR || DEFAULT_CASES_DIR;
-  }
-  if (!rfs.existsSync(targetDir)) return [];
+  if (targetDirs.length === 0) return [];
 
-  if (!forceRefresh && cachedCases && targetDir === lastScanDir && Date.now() - lastScanTime < 10000) {
+  const cacheKey = targetDirs.join(';');
+  if (!forceRefresh && cachedCases && cacheKey === lastScanDir && Date.now() - lastScanTime < 10000) {
     return cachedCases;
   }
 
   const results: LocalCaseStudy[] = [];
 
-  try {
-    const caseDirs = rfs.readdirSync(targetDir);
+  for (const targetDir of targetDirs) {
+    try {
+      const caseDirs = rfs.readdirSync(targetDir);
 
     for (const dirName of caseDirs) {
       const casePath = path.join(/*turbopackIgnore: true*/ targetDir, dirName);
@@ -270,6 +274,7 @@ export function getLocalCases(forceRefresh = false, customDir?: string): LocalCa
   } catch (err) {
     console.error(`Error scanning ${targetDir}:`, err);
   }
+}
 
   // Deduplicate identical studies residing across multiple folders
   const deduplicated: LocalCaseStudy[] = [];
@@ -293,7 +298,7 @@ export function getLocalCases(forceRefresh = false, customDir?: string): LocalCa
 
   cachedCases = deduplicated;
   lastScanTime = Date.now();
-  lastScanDir = targetDir;
+  lastScanDir = cacheKey;
   return deduplicated;
 }
 

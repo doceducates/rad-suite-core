@@ -75,7 +75,7 @@ describe('WhatsApp Handover Pending Cases & Reasons Formatting', () => {
     });
 
     // 1. Header summary counts
-    expect(text).toContain('📊 *Cases:* 3 (1 Active, 2 Pending)');
+    expect(text).toContain('📊 *Cases:* 3 | *Studies:* 3 (1 Active, 2 Pending)');
     expect(text).toContain('⚠️ *Pending Cases Breakdown (2):*');
     expect(text).toContain('Ayesha Usman (`192610008396`): Awaiting Prior Comparison Films — "Films being retrieved from Mayo Hospital"');
     expect(text).toContain('Azra BB (`192610004089`): Missing Paper History Form / Record');

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { DicomGlPipeline, type RenderUniforms } from './dicom-gl-pipeline';
 import type { ParsedDicomFile } from '@/services/dicom-loader.service';
+import { buildVtkColorLut } from '@/services/vtk-colormaps.service';
 
 interface DicomGlViewportProps {
   parsedSlice: ParsedDicomFile;
@@ -10,6 +11,7 @@ interface DicomGlViewportProps {
   windowWidth: number;
   windowCenter: number;
   invert: boolean;
+  colormapId?: string;
   zoom?: number;
   pan?: { x: number; y: number };
   rotate?: number;
@@ -25,6 +27,7 @@ export function DicomGlViewport({
   windowWidth,
   windowCenter,
   invert,
+  colormapId = 'grayscale',
   zoom = 1,
   pan = { x: 0, y: 0 },
   rotate = 0,
@@ -44,6 +47,7 @@ export function DicomGlViewport({
     windowWidth,
     windowCenter,
     invert,
+    colormapId,
     zoom,
     pan,
     rotate,
@@ -56,6 +60,7 @@ export function DicomGlViewport({
       windowWidth,
       windowCenter,
       invert,
+      colormapId,
       zoom,
       pan,
       rotate,
@@ -71,7 +76,7 @@ export function DicomGlViewport({
       rafIdRef.current = null;
       const pipeline = pipelineRef.current;
       const canvas = canvasRef.current;
-      const { parsedSlice: slice, windowWidth: ww, windowCenter: wc, invert: inv, zoom: z, pan: p, rotate: r, flip: f } =
+      const { parsedSlice: slice, windowWidth: ww, windowCenter: wc, invert: inv, colormapId: cmap, zoom: z, pan: p, rotate: r, flip: f } =
         latestPropsRef.current;
 
       if (!pipeline || !slice || !canvas) return;
@@ -84,6 +89,7 @@ export function DicomGlViewport({
         windowWidth: ww,
         windowCenter: wc,
         invert: inv,
+        colormapId: cmap,
         zoom: z,
         pan: p,
         rotate: r,
@@ -117,6 +123,10 @@ export function DicomGlViewport({
       const pipeline = new DicomGlPipeline(gl);
       pipelineRef.current = pipeline;
 
+      if (colormapId && colormapId !== 'grayscale') {
+        pipeline.uploadLutTexture(buildVtkColorLut(colormapId), colormapId);
+      }
+
       if (parsedSlice) {
         pipeline.uploadSliceTexture(parsedSlice.pixelData, parsedSlice.meta, sliceKey);
         scheduleRender();
@@ -143,10 +153,19 @@ export function DicomGlViewport({
     scheduleRender();
   }, [parsedSlice, sliceKey, scheduleRender]);
 
+  // 2b. Upload Colormap LUT ONLY when colormapId changes
+  useEffect(() => {
+    if (!pipelineRef.current) return;
+    if (colormapId && colormapId !== 'grayscale') {
+      pipelineRef.current.uploadLutTexture(buildVtkColorLut(colormapId), colormapId);
+    }
+    scheduleRender();
+  }, [colormapId, scheduleRender]);
+
   // 3. Render GPU frame when uniforms change (throttled via RAF)
   useEffect(() => {
     scheduleRender();
-  }, [windowWidth, windowCenter, invert, zoom, pan, rotate, flip, scheduleRender]);
+  }, [windowWidth, windowCenter, invert, colormapId, zoom, pan, rotate, flip, scheduleRender]);
 
   return (
     <canvas

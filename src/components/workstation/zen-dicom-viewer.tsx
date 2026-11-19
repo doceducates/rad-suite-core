@@ -12,6 +12,8 @@ import { DicomTool } from '@/components/dicom/dicom-toolbar';
 import { ZenDicomHud } from './zen-dicom-hud';
 import { type DicomMeasurement } from './zen-caliper-overlay';
 import { type DicomAngleMeasurement } from './zen-angle-overlay';
+import { type DicomCobbAngleMeasurement } from './zen-cobb-angle-overlay';
+import { type DicomRoiMeasurement } from './zen-roi-overlay';
 import { ZenDicomScrubber } from './zen-dicom-scrubber';
 import { ZenDicomCanvasStage } from './zen-dicom-canvas-stage';
 import { ZenPaneArrowControls } from './zen-pane-arrow-controls';
@@ -40,6 +42,7 @@ interface ZenDicomViewerProps {
   activeSeriesIndex?: number;
   tool?: DicomTool;
   preset?: string;
+  colormapId?: string;
   isCinePlaying?: boolean;
   onToggleCine?: () => void;
   invert?: boolean;
@@ -65,6 +68,7 @@ export function ZenDicomViewer({
   activeSeriesIndex = 0,
   tool = 'wl',
   preset = 'soft',
+  colormapId = 'grayscale',
   isCinePlaying = false,
   onToggleCine,
   invert = false,
@@ -84,6 +88,8 @@ export function ZenDicomViewer({
   const [activePresetId, setActivePresetId] = useState(preset);
   const [measurements, setMeasurements] = useState<DicomMeasurement[]>([]);
   const [angleMeasurements, setAngleMeasurements] = useState<DicomAngleMeasurement[]>([]);
+  const [cobbMeasurements, setCobbMeasurements] = useState<DicomCobbAngleMeasurement[]>([]);
+  const [roiMeasurements, setRoiMeasurements] = useState<DicomRoiMeasurement[]>([]);
   const [glEnabled, setGlEnabled] = useState(true);
   const isMobile = useIsMobile();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -182,7 +188,11 @@ export function ZenDicomViewer({
       <div
         className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden touch-none select-none cursor-crosshair"
         onWheel={(e) => { if (e.ctrlKey || e.metaKey || activeTool === 'zoom') return; handleWheel(e, activeTool); }}
-        onPointerDown={(activeTool !== 'length' && activeTool !== 'angle') || isSpacePressed ? handlePointerDownCombined : undefined}
+        onPointerDown={
+          (!['length', 'angle', 'cobb', 'roi', 'rect_roi'].includes(activeTool)) || isSpacePressed
+            ? handlePointerDownCombined
+            : undefined
+        }
         onPointerMove={handlePointerMoveCombined}
         onPointerUp={(e) => { vitreaPointerUp(e); basePointerUp(e); }}
         onPointerLeave={clearHoverHu}
@@ -193,7 +203,7 @@ export function ZenDicomViewer({
       >
         <ZenDicomCanvasStage
           canvasRef={canvasRef} isRealDcm={isRealDcm} parsedSlice={parsedSlice} sliceKey={sliceKey}
-          ww={ww} wc={wc} invert={invert} pan={pan} zoom={zoom} glEnabled={glEnabled}
+          ww={ww} wc={wc} invert={invert} colormapId={colormapId} pan={pan} zoom={zoom} glEnabled={glEnabled}
           onGlFallback={() => setGlEnabled(false)} tool={activeTool} measurements={measurements}
           onAddMeasurement={(m) => setMeasurements((prev) => [...prev, m])}
           onDeleteMeasurement={(id) => setMeasurements((prev) => prev.filter((m) => m.id !== id))}
@@ -202,6 +212,14 @@ export function ZenDicomViewer({
           onAddAngleMeasurement={(m) => setAngleMeasurements((prev) => [...prev, m])}
           onDeleteAngleMeasurement={(id) => setAngleMeasurements((prev) => prev.filter((m) => m.id !== id))}
           onClearAngleMeasurements={() => setAngleMeasurements([])}
+          cobbMeasurements={cobbMeasurements}
+          onAddCobbMeasurement={(m) => setCobbMeasurements((prev) => [...prev, m])}
+          onDeleteCobbMeasurement={(id) => setCobbMeasurements((prev) => prev.filter((m) => m.id !== id))}
+          onClearCobbMeasurements={() => setCobbMeasurements([])}
+          roiMeasurements={roiMeasurements}
+          onAddRoiMeasurement={(m) => setRoiMeasurements((prev) => [...prev, m])}
+          onDeleteRoiMeasurement={(id) => setRoiMeasurements((prev) => prev.filter((m) => m.id !== id))}
+          onClearRoiMeasurements={() => setRoiMeasurements([])}
           scoutLines={scoutLines} onSelectScoutSlice={onSelectScoutSlice}
           active3DPoint={active3DPoint} currentGeometry={currentGeometry}
           isCrosshairVisible={isCrosshairVisible} onClear3DPoint={onClear3DPoint}

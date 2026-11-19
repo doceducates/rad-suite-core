@@ -16,7 +16,22 @@ export function loadSavedHandoverFields(): HandoverFieldsConfig {
   if (typeof window === 'undefined') return DEFAULT_HANDOVER_FIELDS;
   try {
     const saved = localStorage.getItem(STORAGE_FIELDS_KEY);
-    if (saved) return { ...DEFAULT_HANDOVER_FIELDS, ...JSON.parse(saved) };
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const includeTotalCases = parsed.includeTotalCases !== undefined
+        ? Boolean(parsed.includeTotalCases)
+        : (parsed.includeSummaryCount !== undefined ? Boolean(parsed.includeSummaryCount) : DEFAULT_HANDOVER_FIELDS.includeTotalCases);
+      const includeTotalStudies = parsed.includeTotalStudies !== undefined
+        ? Boolean(parsed.includeTotalStudies)
+        : (parsed.includeSummaryCount !== undefined ? Boolean(parsed.includeSummaryCount) : DEFAULT_HANDOVER_FIELDS.includeTotalStudies);
+
+      return {
+        ...DEFAULT_HANDOVER_FIELDS,
+        ...parsed,
+        includeTotalCases,
+        includeTotalStudies,
+      };
+    }
   } catch {}
   return DEFAULT_HANDOVER_FIELDS;
 }

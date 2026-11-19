@@ -149,7 +149,12 @@ export function clinicalTextToHtml(text: string | null | undefined): string {
  * Builds a standardized, publication-grade plain text report for clipboard copying.
  */
 export function formatFullClinicalReport(params: FullClinicalReportParams): string {
-  const plainFindings = htmlToClinicalText(params.findings);
+  const { technique: splitTech, findings: splitFindings } = splitTechniqueAndFindings(
+    params.findings,
+    params.technique
+  );
+
+  const plainFindings = htmlToClinicalText(splitFindings);
   const cleanImp = params.authorName ? stripAttributionFromText(params.impression) : params.impression;
   const plainImpression = htmlToClinicalText(cleanImp);
   const dateStr = params.studyDate ? new Date(params.studyDate).toLocaleDateString() : new Date().toLocaleDateString();
@@ -175,8 +180,8 @@ export function formatFullClinicalReport(params: FullClinicalReportParams): stri
     sections.push(`CLINICAL HISTORY:\n${params.clinicalHistory.trim()}`);
   }
 
-  if (params.technique?.trim()) {
-    sections.push(`TECHNIQUE:\n${params.technique.trim()}`);
+  if (splitTech?.trim()) {
+    sections.push(`TECHNIQUE:\n${splitTech.trim()}`);
   }
 
   sections.push(`FINDINGS:\n${plainFindings}`);
@@ -256,7 +261,7 @@ export function splitTechniqueAndFindings(
 
   // 1. Dual Match HTML (Technique header ... Findings header)
   const htmlDualMatch = findings.match(
-    /^\s*(?:<h[1-6][^>]*>|<p[^>]*><strong>|<strong[^>]*>)\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*[:\s]*(?:<\/h[1-6]>|<\/strong><\/p>|<\/strong>[:\s]*)([\s\S]*?)(?:<h[1-6][^>]*>|<p[^>]*><strong>|<strong[^>]*>)\s*Findings\s*[:\s]*(?:<\/h[1-6]>|<\/strong><\/p>|<\/strong>[:\s]*)([\s\S]*)$/i
+    /^\s*(?:<h[1-6][^>]*>(?:<strong[^>]*>)?|<p[^>]*><strong[^>]*>|<strong[^>]*>)\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*[:\s]*(?:<\/strong>)?(?:<\/h[1-6]>|<\/p>|<\/strong>[:\s]*)([\s\S]*?)(?:<h[1-6][^>]*>(?:<strong[^>]*>)?|<p[^>]*><strong[^>]*>|<strong[^>]*>)\s*Findings\s*[:\s]*(?:<\/strong>)?(?:<\/h[1-6]>|<\/p>|<\/strong>[:\s]*)([\s\S]*)$/i
   );
   if (htmlDualMatch) {
     if (!technique) {
@@ -267,7 +272,7 @@ export function splitTechniqueAndFindings(
 
   // 2. Standalone Leading HTML Technique paragraph or header
   const leadingHtmlTech = findings.match(
-    /^\s*(?:<h3>\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*<\/h3>\s*<p>([\s\S]*?)<\/p>|<p[^>]*><strong>\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*[:<][^>]*>\s*([\s\S]*?)<\/p>)([\s\S]*)$/i
+    /^\s*(?:<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*(?:<\/strong>)?<\/h[1-6]>\s*<p>([\s\S]*?)<\/p>|<p[^>]*><strong[^>]*>\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*[:<][^>]*>\s*([\s\S]*?)<\/p>)([\s\S]*)$/i
   );
   if (leadingHtmlTech) {
     const extractedTech = (leadingHtmlTech[1] || leadingHtmlTech[2] || '').trim();
@@ -302,7 +307,7 @@ export function splitTechniqueAndFindings(
 
   // 5. Strip redundant leading "Findings:" or "FINDINGS:" header
   findings = findings
-    .replace(/^\s*(?:<h[1-6][^>]*>|<p[^>]*><strong>|<strong[^>]*>)?\s*Findings\s*[:\n]*(?:<\/h[1-6]>|<\/strong><\/p>|<\/strong>)?\s*/i, '')
+    .replace(/^\s*(?:<h[1-6][^>]*>(?:<strong[^>]*>)?|<p[^>]*><strong[^>]*>|<strong[^>]*>)?\s*Findings\s*[:\n]*(?:<\/strong>)?(?:<\/h[1-6]>|<\/p>|<\/strong>)?\s*/i, '')
     .trim();
 
   // 6. If technique exists, check if first paragraph of findings duplicates technique text (even without label)
@@ -341,6 +346,43 @@ export function splitTechniqueAndFindings(
 export function stripClinicalCommentMarks(html: string | null | undefined): string {
   if (!html || typeof html !== 'string') return '';
   return html.replace(/<span\s+[^>]*data-comment-id="[^"]*"[^>]*>([\s\S]*?)<\/span>/gi, '$1');
+}
+
+/**
+ * Strips HTML heading tags and normalizes technique text.
+ */
+export function cleanTechniqueText(tech?: string | null): string {
+  if (!tech) return '';
+  return tech
+    .replace(/^\s*(?:<h[1-6][^>]*>(?:<strong[^>]*>)?|<p[^>]*><strong[^>]*>)?\s*Technique(?:\s*&amp;\s*Protocol|\s*Protocol)?\s*[:\s]*(?:<\/strong>)?(?:<\/h[1-6]>|<\/p>)?\s*/i, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Combines technique and findings ensuring exactly one Technique and one Findings header (LGH bold standard).
+ */
+export function buildFindingsWithTechnique(
+  rawFindings: string | null | undefined,
+  rawTechnique?: string | null | undefined
+): string {
+  if (!rawFindings) return '';
+  const cleanTech = cleanTechniqueText(rawTechnique);
+
+  // Check if findings already contains a Technique section (with or without strong)
+  const hasTechnique = /<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Technique|<strong[^>]*>\s*Technique\s*[:<]/i.test(rawFindings);
+  if (hasTechnique || !cleanTech) {
+    return rawFindings;
+  }
+
+  // Check if findings already starts with a Findings header (with or without strong)
+  const hasLeadingFindings = /^\s*<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Findings/i.test(rawFindings);
+  if (hasLeadingFindings) {
+    return `<h3><strong>Technique</strong></h3><p>${cleanTech}</p>${rawFindings.trim()}`;
+  }
+
+  return `<h3><strong>Technique</strong></h3><p>${cleanTech}</p><h3><strong>Findings</strong></h3>${rawFindings.trim()}`;
 }
 
 

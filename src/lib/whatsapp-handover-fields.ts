@@ -6,7 +6,9 @@ export interface HandoverFieldsConfig {
   includeConsultant: boolean;
   includeResident: boolean;
   includeDate: boolean;
-  includeSummaryCount: boolean;
+  includeTotalCases: boolean;
+  includeTotalStudies: boolean;
+  includeSummaryCount?: boolean; // Legacy fallback for includeTotalCases
   includePatientName: boolean;
   includeAccession: boolean;
   includeStatus: boolean;
@@ -24,7 +26,8 @@ export const DEFAULT_HANDOVER_FIELDS: HandoverFieldsConfig = {
   includeConsultant: true,
   includeResident: true,
   includeDate: true,
-  includeSummaryCount: true,
+  includeTotalCases: true,
+  includeTotalStudies: true,
   includePatientName: true,
   includeAccession: true,
   includeStatus: true,
@@ -42,7 +45,8 @@ export const SIMPLE_HANDOVER_FIELDS: HandoverFieldsConfig = {
   includeConsultant: true,
   includeResident: true,
   includeDate: true,
-  includeSummaryCount: false,
+  includeTotalCases: false,
+  includeTotalStudies: false,
   includePatientName: true,
   includeAccession: true,
   includeStatus: true,
@@ -68,7 +72,8 @@ export const FIELD_DEFINITIONS: FieldItemDef[] = [
   { key: 'includeConsultant', label: 'Senior Consultant', description: 'Supervising consultant name line', group: 'header' },
   { key: 'includeResident', label: 'Resident Radiologist', description: 'Reporting resident line (myself)', group: 'header' },
   { key: 'includeDate', label: 'Date & Time', description: 'Handover generation timestamp', group: 'header' },
-  { key: 'includeSummaryCount', label: 'Summary & Pending Counts', description: 'Total cases count & pending hold breakdown', group: 'header' },
+  { key: 'includeTotalCases', label: 'Total Cases Count', description: 'Count total patient cases (e.g. 21 Cases)', group: 'header' },
+  { key: 'includeTotalStudies', label: 'Total Studies Count', description: 'Count total ordered studies (e.g. 26 Studies for multi-study cases)', group: 'header' },
 
   // Case Information Group
   { key: 'includePatientName', label: 'Patient Name', description: 'Full name on diagnostic order', group: 'case' },

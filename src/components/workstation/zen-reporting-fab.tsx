@@ -15,7 +15,7 @@ export function ZenReportingFab({ onSelectMode, status = 'draft' }: ZenReporting
   const isMobile = useIsMobile();
 
   return (
-    <div className="fixed bottom-6 right-6 z-40 select-none animate-in fade-in zoom-in-75 duration-200">
+    <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-4 sm:bottom-6 sm:right-6 z-40 select-none animate-in fade-in zoom-in-75 duration-200">
       <button
         type="button"
         onClick={() => onSelectMode(isMobile ? 'modal' : 'split')}

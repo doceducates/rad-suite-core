@@ -83,7 +83,7 @@ export function ZenDicomHud({
       </div>
 
       {/* Bottom-Left Corner HUD: Slice Position & Dynamic HU Value */}
-      <div className="absolute bottom-3 left-3 flex flex-col font-mono text-[10px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] pointer-events-none">
+      <div className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-3 flex flex-col font-mono text-[10px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] pointer-events-none">
         <div className="flex items-center gap-1 font-bold text-[#8ecf9e]">
           <span>IM: {slice + 1} / {maxSlices}</span>
         </div>
@@ -103,7 +103,7 @@ export function ZenDicomHud({
       </div>
 
       {/* Bottom-Right Corner HUD: Window/Level & Zoom */}
-      <div className="absolute bottom-3 right-3 flex flex-col items-end font-mono text-[10px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] pointer-events-none">
+      <div className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] right-3 flex flex-col items-end font-mono text-[10px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] pointer-events-none">
         <span className="text-tertiary-fixed font-semibold">W: {Math.round(ww)}  L: {Math.round(wc)}</span>
         <span className="text-neutral-400 text-[9px]">{Math.round(zoom * 100)}%</span>
       </div>

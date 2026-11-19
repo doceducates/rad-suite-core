@@ -54,12 +54,17 @@ export function useVitreaViewportInteractions({
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'touch') {
-      // Long press detection for mobile
+      // Disambiguation: do not open HUD if a measurement caliper or ROI tool is active
+      if (['length', 'angle', 'cobb', 'roi', 'rect_roi'].includes(activeTool)) {
+        return;
+      }
       clearTimeout(longPressTimerRef.current);
+      const startX = e.clientX;
+      const startY = e.clientY;
       longPressTimerRef.current = setTimeout(() => {
-        setHudPos({ x: e.clientX, y: e.clientY });
+        setHudPos({ x: startX, y: startY });
         setHudOpen(true);
-      }, 400);
+      }, 450);
       return;
     }
 

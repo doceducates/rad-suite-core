@@ -26,6 +26,7 @@ export function ClinicalEmptySpaceAi({
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -35,6 +36,38 @@ export function ClinicalEmptySpaceAi({
       setLoading(false);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
+    const handleWindowScroll = (e: Event) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    window.addEventListener('scroll', handleWindowScroll, { passive: true, capture: true });
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('scroll', handleWindowScroll, { capture: true });
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen || !editor) return null;
 
@@ -71,12 +104,11 @@ export function ClinicalEmptySpaceAi({
     : { top: '30%', left: '50%', transform: 'translateX(-50%)' };
 
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-transparent" onClick={onClose} />
-      <div
-        style={style}
-        className="fixed z-50 w-96 rounded-xl border border-border bg-card/95 backdrop-blur-md text-card-foreground shadow-2xl p-2.5 text-xs animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-2"
-      >
+    <div
+      ref={containerRef}
+      style={style}
+      className="fixed z-50 w-96 rounded-xl border border-border bg-card/95 backdrop-blur-md text-card-foreground shadow-2xl p-2.5 text-xs animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-2"
+    >
         <div className="flex items-center gap-1.5 border-b border-border/50 pb-2">
           <Sparkles className="w-4 h-4 text-primary shrink-0 animate-pulse" />
           <input
@@ -146,6 +178,5 @@ export function ClinicalEmptySpaceAi({
           </button>
         </div>
       </div>
-    </>
   );
 }

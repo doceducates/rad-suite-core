@@ -53,7 +53,12 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
   const includeConsultant = options.includeConsultant !== false;
   const includeResident = options.includeResident !== false;
   const includeDate = options.includeDate !== false;
-  const includeSummaryCount = options.includeSummaryCount !== false;
+  const includeTotalCases = options.includeTotalCases !== undefined
+    ? options.includeTotalCases !== false
+    : (options.includeSummaryCount !== undefined ? options.includeSummaryCount !== false : true);
+  const includeTotalStudies = options.includeTotalStudies !== undefined
+    ? options.includeTotalStudies !== false
+    : (options.includeSummaryCount !== undefined ? options.includeSummaryCount !== false : true);
 
   const includePatientName = options.includePatientName !== false;
   const includeAccession = options.includeAccession !== false;
@@ -121,20 +126,35 @@ export function formatWhatsappHandover(cases: PacsStudyResult[], options: Handov
     hasHeaderContent = true;
   }
 
-  // Summary Case Count & Pending Breakdown
-  if (includeSummaryCount) {
-    if (pendingCasesInfo.length > 0) {
-      const activeCount = cases.length - pendingCasesInfo.length;
-      lines.push(`📊 *Cases:* ${cases.length} (${activeCount > 0 ? `${activeCount} Active, ` : ''}${pendingCasesInfo.length} Pending)`);
-      lines.push(`⚠️ *Pending Cases Breakdown (${pendingCasesInfo.length}):*`);
+  // Summary Case & Study Counts & Pending Breakdown
+  const totalStudies = cases.reduce((acc, c) => {
+    return acc + (c.studies && c.studies.length > 0 ? c.studies.length : 1);
+  }, 0);
+
+  const showSummaryCounts = includeTotalCases || includeTotalStudies;
+  if (showSummaryCounts) {
+    const activeCount = cases.length - pendingCasesInfo.length;
+    const pendingCount = pendingCasesInfo.length;
+    const pendingSuffix = pendingCount > 0
+      ? ` (${activeCount > 0 ? `${activeCount} Active, ` : ''}${pendingCount} Pending)`
+      : '';
+
+    if (includeTotalCases && includeTotalStudies) {
+      lines.push(`📊 *Cases:* ${cases.length} | *Studies:* ${totalStudies}${pendingSuffix}`);
+    } else if (includeTotalCases) {
+      lines.push(`📊 *Cases:* ${cases.length}${pendingSuffix}`);
+    } else if (includeTotalStudies) {
+      lines.push(`📊 *Studies:* ${totalStudies}${pendingSuffix}`);
+    }
+
+    if (pendingCount > 0) {
+      lines.push(`⚠️ *Pending Cases Breakdown (${pendingCount}):*`);
       pendingCasesInfo.forEach((pi) => {
         const name = pi.study.patientName || 'Unknown Patient';
         const acc = pi.study.accessionNumber ? `\`${pi.study.accessionNumber}\`` : (pi.study.patientMrn ? `\`${pi.study.patientMrn}\`` : '');
         const noteStr = pi.notes ? ` — "${pi.notes}"` : '';
         lines.push(`   • ${name}${acc ? ` (${acc})` : ''}: ${pi.reason}${noteStr}`);
       });
-    } else {
-      lines.push(`📊 *Cases:* ${cases.length}`);
     }
     hasHeaderContent = true;
   }

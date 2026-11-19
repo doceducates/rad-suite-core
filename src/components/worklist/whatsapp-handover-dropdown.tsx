@@ -48,18 +48,18 @@ export function WhatsappHandoverDropdown({
     }
   }, [isOpen]);
 
-  const activeCount = Object.values(fields).filter(Boolean).length;
-  const totalCount = Object.keys(fields).length;
+  const activeCount = FIELD_DEFINITIONS.filter((f) => Boolean(fields[f.key])).length;
+  const totalCount = FIELD_DEFINITIONS.length;
 
   const handleToggle = (key: keyof HandoverFieldsConfig) => {
     onChange({ ...fields, [key]: !fields[key] });
   };
 
   const handleToggleAll = (enabled: boolean) => {
-    const updated = Object.keys(fields).reduce((acc, k) => {
-      acc[k as keyof HandoverFieldsConfig] = enabled;
-      return acc;
-    }, {} as HandoverFieldsConfig);
+    const updated = { ...fields };
+    FIELD_DEFINITIONS.forEach((f) => {
+      updated[f.key] = enabled;
+    });
     onChange(updated);
   };
 

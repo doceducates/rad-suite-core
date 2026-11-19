@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { Layers, AlertTriangle, Sparkles, ListPlus } from 'lucide-react';
 import { CopyButton } from '@/components/ui/copy-button';
 import { getTemplatesByModality } from '@/services/template-manager.service';
+import { buildFindingsWithTechnique } from '@/lib/clinical-format';
 
 interface WorklistReportModalBodyProps {
   errorMessage: string | null;
@@ -85,11 +86,7 @@ export function WorklistReportModalBody({
   }, [cleanModality]);
 
   const findingsWithTechnique = React.useMemo(() => {
-    if (!findings) return '';
-    if (technique && !/<h3>\s*Technique\s*<\/h3>|<strong[^>]*>\s*Technique\s*[:<]/i.test(findings)) {
-      return `<h3>Technique</h3><p>${technique}</p><h3>Findings</h3>${findings}`;
-    }
-    return findings;
+    return buildFindingsWithTechnique(findings, technique);
   }, [findings, technique]);
 
   const handleAddBullet = () => {

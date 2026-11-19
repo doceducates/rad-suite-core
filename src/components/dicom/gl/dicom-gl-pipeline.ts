@@ -9,14 +9,17 @@ export interface RenderUniforms {
   pan: { x: number; y: number };
   rotate: number;
   flip: boolean;
+  colormapId?: string;
 }
 
 export class DicomGlPipeline {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private texture: WebGLTexture | null = null;
+  private lutTexture: WebGLTexture | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private lastSliceId: string | null = null;
+  private currentLutKey: string | null = null;
 
   // Uniform locations
   private uTransformLoc: WebGLUniformLocation | null = null;
@@ -27,6 +30,8 @@ export class DicomGlPipeline {
   private uWwLoc: WebGLUniformLocation | null = null;
   private uWcLoc: WebGLUniformLocation | null = null;
   private uInvertLoc: WebGLUniformLocation | null = null;
+  private uColorLutLoc: WebGLUniformLocation | null = null;
+  private uUseColorLutLoc: WebGLUniformLocation | null = null;
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
@@ -97,6 +102,31 @@ export class DicomGlPipeline {
     this.uWwLoc = this.gl.getUniformLocation(this.program, 'u_windowWidth');
     this.uWcLoc = this.gl.getUniformLocation(this.program, 'u_windowCenter');
     this.uInvertLoc = this.gl.getUniformLocation(this.program, 'u_invert');
+    this.uColorLutLoc = this.gl.getUniformLocation(this.program, 'u_colorLut');
+    this.uUseColorLutLoc = this.gl.getUniformLocation(this.program, 'u_useColorLut');
+  }
+
+  public uploadLutTexture(lutData: Uint8Array, lutKey: string): void {
+    if (this.currentLutKey === lutKey && this.lutTexture) return;
+
+    const gl = this.gl;
+    if (!this.lutTexture) {
+      this.lutTexture = gl.createTexture();
+    }
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.lutTexture);
+    gl.texImage2D(
+      gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0,
+      gl.RGBA, gl.UNSIGNED_BYTE, lutData
+    );
+
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    this.currentLutKey = lutKey;
   }
 
   public uploadSliceTexture(
@@ -157,6 +187,14 @@ export class DicomGlPipeline {
     const shouldInvert = isMono1 ? !uniforms.invert : uniforms.invert;
     gl.uniform1i(this.uInvertLoc, shouldInvert ? 1 : 0);
 
+    const hasColormap = Boolean(uniforms.colormapId && uniforms.colormapId !== 'grayscale' && this.lutTexture);
+    gl.uniform1i(this.uUseColorLutLoc, hasColormap ? 1 : 0);
+    if (hasColormap && this.lutTexture) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.lutTexture);
+      gl.uniform1i(this.uColorLutLoc, 1);
+    }
+
     // Compute 2D affine transformation matrix for zoom, pan, rotation, and flip
     const mat = this.computeTransformMatrix(gl.canvas.width, gl.canvas.height, uniforms);
     gl.uniformMatrix3fv(this.uTransformLoc, false, mat);
@@ -184,6 +222,7 @@ export class DicomGlPipeline {
 
   public destroy(): void {
     if (this.texture) this.gl.deleteTexture(this.texture);
+    if (this.lutTexture) this.gl.deleteTexture(this.lutTexture);
     if (this.vao) this.gl.deleteVertexArray(this.vao);
     if (this.program) this.gl.deleteProgram(this.program);
   }

@@ -37,6 +37,21 @@ export function useClinicalContextMenu(
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
       if (readOnly || !editor) return;
+
+      // Mobile Touch Safeguard: Long-press on touch screens triggers contextmenu.
+      // Calling e.preventDefault() blocks the mobile OS's native text selection loupe & drag handles.
+      // We skip the desktop context menu for touch gestures so native mobile selection functions cleanly.
+      const nativeEvent = e.nativeEvent as any;
+      const isTouch =
+        nativeEvent?.pointerType === 'touch' ||
+        (typeof window !== 'undefined' &&
+          window.matchMedia?.('(pointer: coarse)').matches &&
+          'ontouchstart' in window);
+
+      if (isTouch) {
+        return; // Allow native mobile text selection handles to appear
+      }
+
       e.preventDefault();
       const { from, to } = editor.state.selection;
       const hasSelection = from !== to;

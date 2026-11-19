@@ -39,23 +39,10 @@ class HmisBackgroundQueueService {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
-
-  private emit() {
-    this.listeners.forEach((l) => l());
-  }
-
-  public getResults(): HmisBatchItemRecord[] {
-    return this.results;
-  }
-
-  public isResultsModalVisible(): boolean {
-    return this.isModalOpen;
-  }
-
-  public openResultsModal() {
-    this.isModalOpen = true;
-    this.emit();
-  }
+  private emit() { this.listeners.forEach((l) => l()); }
+  public getResults(): HmisBatchItemRecord[] { return this.results; }
+  public isResultsModalVisible(): boolean { return this.isModalOpen; }
+  public openResultsModal() { this.isModalOpen = true; this.emit(); }
 
   public closeResultsModal(purgeScreenshots = true) {
     this.isModalOpen = false;

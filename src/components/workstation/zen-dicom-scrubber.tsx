@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
 
 export interface ZenDicomScrubberProps {
@@ -29,6 +30,7 @@ export function ZenDicomScrubber({
   onToggleCine,
   floating = true,
 }: ZenDicomScrubberProps) {
+  const isMobile = useIsMobile();
   const [isDragging, setIsDragging] = useState(false);
 
   const handlePrevDown = (e: React.PointerEvent) => {
@@ -53,11 +55,13 @@ export function ZenDicomScrubber({
       onClick={(e) => e.stopPropagation()}
       className={cn(
         floating
-          ? 'absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-[84%] max-w-[280px] sm:max-w-xs md:max-w-sm px-2.5 py-1 bg-zinc-950/80 dark:bg-black/85 backdrop-blur-md rounded-full border border-white/10 shadow-xl transition-all duration-200 pointer-events-auto select-none'
+          ? 'absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-20 w-[84%] max-w-[280px] sm:max-w-xs md:max-w-sm px-2.5 py-1 bg-zinc-950/85 dark:bg-black/90 backdrop-blur-md rounded-full border border-white/10 shadow-xl transition-all duration-200 pointer-events-auto select-none'
           : 'h-7 px-3 bg-surface-container/95 flex items-center justify-between border-t border-outline-variant/30 shrink-0 select-none',
         isDragging
           ? 'opacity-100 scale-[1.02]'
-          : 'opacity-25 group-hover:opacity-85 hover:!opacity-100 active:!opacity-100 focus-within:opacity-100'
+          : isMobile
+          ? 'opacity-90 shadow-md'
+          : 'opacity-30 group-hover:opacity-85 hover:!opacity-100 active:!opacity-100 focus-within:opacity-100'
       )}
     >
       {/* Floating slice tooltip bubble during active scrubbing */}

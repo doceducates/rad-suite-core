@@ -255,7 +255,7 @@ export function ZenWorkstation({
   }, []);
 
   return (
-    <div className="fixed inset-0 w-screen h-screen bg-surface text-on-surface flex overflow-hidden select-none">
+    <div className="fixed inset-0 w-screen h-screen h-[100dvh] bg-surface text-on-surface flex overflow-hidden select-none">
       <Sidebar userRole={currentUser?.role} userName={currentUser?.name} userTitle={currentUser?.title} allowedScreens={currentUser?.allowedScreens} />
 
       <DicomDragDropZone>
@@ -309,7 +309,9 @@ export function ZenWorkstation({
             />
           </main>
 
-          <WorkstationFooter />
+          <div className="hidden md:block">
+            <WorkstationFooter />
+          </div>
         </div>
       </DicomDragDropZone>
 

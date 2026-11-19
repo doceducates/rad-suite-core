@@ -161,10 +161,8 @@ export function ClinicalEditorOverlays({
       )}
 
       {slashState.isOpen && (
-        <>
-          <div className="fixed inset-0 z-40 bg-transparent" onClick={closeSlashMenu} />
-          <div
-            className="fixed z-50 animate-in fade-in zoom-in-95 duration-75"
+        <div
+          className="fixed z-50 animate-in fade-in zoom-in-95 duration-75"
             style={
               slashState.coords
                 ? {
@@ -197,7 +195,6 @@ export function ClinicalEditorOverlays({
               onClose={closeSlashMenu}
             />
           </div>
-        </>
       )}
     </>
   );

@@ -11,6 +11,7 @@ import { HmisNormalTemplate } from '@/types/templates';
 import { Sparkles, Loader2, Zap, Globe } from 'lucide-react';
 import { notify } from '@/services/notification.service';
 import { ImpressionFlavor } from '@/services/two-tier-impression.service';
+import { buildFindingsWithTechnique } from '@/lib/clinical-format';
 
 interface ZenSectionsEditorViewProps {
   report: ReportEditorState;
@@ -113,11 +114,7 @@ export function ZenSectionsEditorView({
   const impressionPreview = stripHtml(report.impression);
 
   const findingsWithTechnique = React.useMemo(() => {
-    if (!report.findings) return '';
-    if (report.technique && !/<h3>\s*Technique\s*<\/h3>|<strong[^>]*>\s*Technique\s*[:<]/i.test(report.findings)) {
-      return `<h3>Technique</h3><p>${report.technique}</p><h3>Findings</h3>${report.findings}`;
-    }
-    return report.findings;
+    return buildFindingsWithTechnique(report.findings, report.technique);
   }, [report.findings, report.technique]);
 
   return (

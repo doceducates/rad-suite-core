@@ -29,6 +29,8 @@ uniform float u_rescaleIntercept;
 uniform float u_windowWidth;
 uniform float u_windowCenter;
 uniform int u_invert;
+uniform sampler2D u_colorLut;
+uniform int u_useColorLut;
 
 void main() {
   uint rawUint = texture(u_texture, v_texCoord).r;
@@ -50,6 +52,11 @@ void main() {
     intensity = 1.0 - intensity;
   }
 
-  fragColor = vec4(intensity, intensity, intensity, 1.0);
+  // 4. Sample OHIF / vtk.js 1D Color Lookup Table or output Monochrome
+  if (u_useColorLut == 1) {
+    fragColor = texture(u_colorLut, vec2(intensity, 0.5));
+  } else {
+    fragColor = vec4(intensity, intensity, intensity, 1.0);
+  }
 }
 `;

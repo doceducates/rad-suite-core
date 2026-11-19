@@ -5,6 +5,11 @@ import {
   copyReportSection,
   copyFullReport,
 } from '@/lib/clipboard';
+import {
+  formatFullClinicalReport,
+  buildFindingsWithTechnique,
+  splitTechniqueAndFindings,
+} from '@/lib/clinical-format';
 
 describe('Clipboard & Demographics Formatting Suite', () => {
   beforeEach(() => {
@@ -145,6 +150,44 @@ describe('Clipboard & Demographics Formatting Suite', () => {
       expect(copiedText).toContain('ACCESSION:   ACC-998877');
       expect(copiedText).toContain('FINDINGS:\nNo acute infarct or hemorrhage.');
       expect(copiedText).toContain('IMPRESSION:\n1. Normal study.');
+    });
+
+    it('prevents duplicate Technique and Findings headers in formatFullClinicalReport', () => {
+      const embeddedReport = '<h3><strong>Technique</strong></h3><p>MRI Brain protocol</p><h3><strong>Findings</strong></h3><p>• Brain is unremarkable.</p>';
+      const result = formatFullClinicalReport({
+        patientName: 'Test Patient',
+        modality: 'MRI',
+        studyDescription: 'MRI Brain',
+        technique: 'MRI Brain protocol',
+        findings: embeddedReport,
+        impression: 'Normal',
+      });
+
+      const techniqueCount = (result.match(/TECHNIQUE:/g) || []).length;
+      const findingsCount = (result.match(/FINDINGS:/g) || []).length;
+      expect(techniqueCount).toBe(1);
+      expect(findingsCount).toBe(1);
+      expect(result).not.toContain('FINDINGS:\nTechnique');
+    });
+
+    it('buildFindingsWithTechnique produces single bolded Technique and Findings headers', () => {
+      // Case 1: Findings already has leading Findings header, technique has no header
+      const f1 = '<h3><strong>Findings</strong></h3><p>• Brain is unremarkable.</p>';
+      const res1 = buildFindingsWithTechnique(f1, 'MRI Brain with contrast');
+      expect((res1.match(/Technique/g) || []).length).toBe(1);
+      expect((res1.match(/Findings/g) || []).length).toBe(1);
+      expect(res1).toContain('<h3><strong>Technique</strong></h3>');
+      expect(res1).toContain('<h3><strong>Findings</strong></h3>');
+      expect(res1).not.toContain('<h3>Technique</h3>');
+      expect(res1).not.toContain('<h3>Findings</h3>');
+
+      // Case 2: Technique already has HTML header tag from ingestion service
+      const f2 = '<h3><strong>Findings</strong></h3><p>• Normal spine.</p>';
+      const t2 = '<h3><strong>Technique</strong></h3><p>MRI Lumbar Spine protocol</p>';
+      const res2 = buildFindingsWithTechnique(f2, t2);
+      expect((res2.match(/Technique/g) || []).length).toBe(1);
+      expect((res2.match(/Findings/g) || []).length).toBe(1);
+      expect(res2).toContain('<h3><strong>Technique</strong></h3><p>MRI Lumbar Spine protocol</p>');
     });
   });
 });

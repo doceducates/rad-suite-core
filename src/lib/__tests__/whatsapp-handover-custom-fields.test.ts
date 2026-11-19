@@ -98,7 +98,8 @@ describe('WhatsApp Handover Custom Fields & Presets', () => {
       includeConsultant: false,
       includeResident: false,
       includeDate: false,
-      includeSummaryCount: false,
+      includeTotalCases: false,
+      includeTotalStudies: false,
       includePatientName: false,
       includeAccession: false,
       includeStatus: false,
@@ -115,5 +116,102 @@ describe('WhatsApp Handover Custom Fields & Presets', () => {
     expect(text).not.toContain('Consultant:');
     expect(text).not.toContain('Resident:');
     expect(text).not.toContain('Accession:');
+  });
+
+  describe('Total Cases and Total Studies options', () => {
+    const singleStudyCase: PacsStudyResult = {
+      ...sampleCase,
+      accessionNumber: 'ACC-SINGLE',
+      patientMrn: 'MRN-1',
+      patientName: 'SINGLE STUDY PATIENT',
+      studies: undefined,
+    };
+
+    const multiStudyCase: PacsStudyResult = {
+      ...sampleCase,
+      accessionNumber: 'ACC-MULTI-1',
+      patientMrn: 'MRN-2',
+      patientName: 'MULTI STUDY PATIENT',
+      isMultiStudy: true,
+      studies: [
+        { ...sampleCase, accessionNumber: 'ACC-MULTI-1', studyDescription: 'MRI BRAIN' },
+        { ...sampleCase, accessionNumber: 'ACC-MULTI-2', studyDescription: 'MRI CERVICAL SPINE' },
+        { ...sampleCase, accessionNumber: 'ACC-MULTI-3', studyDescription: 'MRI LUMBAR SPINE' },
+      ],
+    };
+
+    it('accurately counts 2 cases and 4 studies when both options enabled', () => {
+      const text = formatWhatsappHandover([singleStudyCase, multiStudyCase], {
+        ...DEFAULT_HANDOVER_FIELDS,
+        includeTotalCases: true,
+        includeTotalStudies: true,
+      });
+
+      expect(text).toContain('📊 *Cases:* 2 | *Studies:* 4');
+    });
+
+    it('shows only Cases count when includeTotalStudies is false', () => {
+      const text = formatWhatsappHandover([singleStudyCase, multiStudyCase], {
+        ...DEFAULT_HANDOVER_FIELDS,
+        includeTotalCases: true,
+        includeTotalStudies: false,
+      });
+
+      expect(text).toContain('📊 *Cases:* 2');
+      expect(text).not.toContain('| *Studies:*');
+    });
+
+    it('shows only Studies count when includeTotalCases is false', () => {
+      const text = formatWhatsappHandover([singleStudyCase, multiStudyCase], {
+        ...DEFAULT_HANDOVER_FIELDS,
+        includeTotalCases: false,
+        includeTotalStudies: true,
+      });
+
+      expect(text).toContain('📊 *Studies:* 4');
+      expect(text).not.toContain('*Cases:*');
+    });
+
+    it('omits summary count line entirely when both options are false', () => {
+      const text = formatWhatsappHandover([singleStudyCase, multiStudyCase], {
+        ...DEFAULT_HANDOVER_FIELDS,
+        includeTotalCases: false,
+        includeTotalStudies: false,
+      });
+
+      expect(text).not.toContain('📊 *Cases:*');
+      expect(text).not.toContain('📊 *Studies:*');
+    });
+
+    it('correctly includes pending breakdown with both counts', () => {
+      const pendingMultiCase: PacsStudyResult = {
+        ...multiStudyCase,
+        status: 'pending',
+        pendingReason: 'awaiting_prior_images',
+        pendingNotes: 'Films needed',
+      };
+
+      const text = formatWhatsappHandover([singleStudyCase, pendingMultiCase], {
+        ...DEFAULT_HANDOVER_FIELDS,
+        includeTotalCases: true,
+        includeTotalStudies: true,
+      });
+
+      expect(text).toContain('📊 *Cases:* 2 | *Studies:* 4 (1 Active, 1 Pending)');
+      expect(text).toContain('⚠️ *Pending Cases Breakdown (1):*');
+      expect(text).toContain('MULTI STUDY PATIENT (`ACC-MULTI-1`): Awaiting Prior Comparison Films — "Films needed"');
+    });
+
+    it('supports backward compatibility with legacy includeSummaryCount: false', () => {
+      const text = formatWhatsappHandover([singleStudyCase, multiStudyCase], {
+        ...DEFAULT_HANDOVER_FIELDS,
+        includeTotalCases: undefined as any,
+        includeTotalStudies: undefined as any,
+        includeSummaryCount: false,
+      });
+
+      expect(text).not.toContain('📊 *Cases:*');
+      expect(text).not.toContain('📊 *Studies:*');
+    });
   });
 });

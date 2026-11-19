@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Editor } from '@tiptap/core';
 import {
   ChevronDown,
@@ -19,6 +19,33 @@ interface ClinicalToolbarBlockDropdownProps {
 
 export function ClinicalToolbarBlockDropdown({ editor }: ClinicalToolbarBlockDropdownProps) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    const handleScroll = (e: Event) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+    };
+  }, [open]);
 
   let currentBlockLabel = 'Paragraph';
   if (editor.isActive('heading', { level: 2 })) currentBlockLabel = 'Heading 2';
@@ -29,7 +56,7 @@ export function ClinicalToolbarBlockDropdown({ editor }: ClinicalToolbarBlockDro
   else if (editor.isActive('callout', { type: 'recommendation' })) currentBlockLabel = 'Recommendation';
 
   return (
-    <div className="relative border-r border-border/60 pr-1.5 mr-0.5">
+    <div ref={containerRef} className="relative border-r border-border/60 pr-1.5 mr-0.5">
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -42,9 +69,7 @@ export function ClinicalToolbarBlockDropdown({ editor }: ClinicalToolbarBlockDro
       </button>
 
       {open && (
-        <>
-          <div className="fixed inset-0 z-30 bg-transparent" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-7 z-40 w-48 rounded-lg border border-border bg-card shadow-xl p-1 text-xs animate-in fade-in duration-75">
+        <div className="absolute left-0 top-7 z-40 w-48 rounded-lg border border-border bg-card shadow-xl p-1 text-xs animate-in fade-in duration-75">
             <button
               type="button"
               onClick={() => {
@@ -123,7 +148,6 @@ export function ClinicalToolbarBlockDropdown({ editor }: ClinicalToolbarBlockDro
               <span>Recommendation Box</span>
             </button>
           </div>
-        </>
       )}
     </div>
   );

@@ -34,11 +34,18 @@ export function useDicomTouch({
   const lastTapPos = useRef<{ x: number; y: number } | null>(null);
   const sliceAccumulator = useRef<number>(0);
 
+  // Robust Multi-touch State Machine
+  const isPinching = useRef<boolean>(false);
+  const pinchCooldownUntil = useRef<number>(0);
+  const singleTouchStartTime = useRef<number>(0);
+  const singleTouchStartPos = useRef<{ x: number; y: number } | null>(null);
+
   const handleTouchStart = useCallback(
     (e: React.TouchEvent) => {
       const now = Date.now();
-      if (e.touches.length === 2) {
+      if (e.touches.length >= 2) {
         // Multi-touch initialization (2-finger zoom/pan)
+        isPinching.current = true;
         const t0 = e.touches[0];
         const t1 = e.touches[1];
         const dx = t0.clientX - t1.clientX;
@@ -49,16 +56,38 @@ export function useDicomTouch({
           y: (t0.clientY + t1.clientY) / 2,
         };
         lastPos.current = null;
+        sliceAccumulator.current = 0;
       } else if (e.touches.length === 1) {
-        // Single-touch initialization & double-tap check
         const t = e.touches[0];
+        // If within 300ms post-pinch cooldown, do not initiate single touch drag
+        if (now < pinchCooldownUntil.current) {
+          return;
+        }
+
+        isPinching.current = false;
+        singleTouchStartTime.current = now;
+        singleTouchStartPos.current = { x: t.clientX, y: t.clientY };
+
         const prevTapPos = lastTapPos.current;
         const distFromLastTap = prevTapPos
           ? Math.hypot(t.clientX - prevTapPos.x, t.clientY - prevTapPos.y)
           : 999;
 
+        // Double-tap toggle: Fit to Viewport (1.0x) vs 2.0x High Resolution
         if (now - lastTap.current < 350 && distFromLastTap < 35) {
-          resetViewport();
+          setZoom((prevZoom) => {
+            if (prevZoom > 1.05) {
+              setPan({ x: 0, y: 0 });
+              return 1.0;
+            }
+            if (containerRef?.current) {
+              const rect = containerRef.current.getBoundingClientRect();
+              const focalX = t.clientX - (rect.left + rect.width / 2);
+              const focalY = t.clientY - (rect.top + rect.height / 2);
+              setPan({ x: -focalX * 0.8, y: -focalY * 0.8 });
+            }
+            return 2.0;
+          });
           lastTap.current = 0;
           lastTapPos.current = null;
         } else {
@@ -72,13 +101,14 @@ export function useDicomTouch({
         pinchMidpoint.current = null;
       }
     },
-    [resetViewport]
+    [containerRef, setPan, setZoom]
   );
 
   const handleTouchMove = useCallback(
     (e: React.TouchEvent, activeTool: DicomTool) => {
-      // 1. Two-Finger Focal Pinch-to-Zoom & Two-Finger Pan (ALWAYS active)
-      if (e.touches.length === 2 && pinchDist.current && pinchMidpoint.current) {
+      // 1. Two-Finger Focal Pinch-to-Zoom & Pan (STRICTLY NO SCROLLING)
+      if (e.touches.length >= 2 && pinchDist.current && pinchMidpoint.current) {
+        isPinching.current = true;
         const t0 = e.touches[0];
         const t1 = e.touches[1];
         const dx = t0.clientX - t1.clientX;
@@ -113,13 +143,30 @@ export function useDicomTouch({
 
         pinchDist.current = newDist;
         pinchMidpoint.current = newMidpoint;
-        return;
+        return; // Zero slice scrolling
       }
 
       // 2. Single-Finger Drag & Actions
       if (e.touches.length === 1 && lastPos.current) {
-        const t = e.touches[0];
         const now = Date.now();
+
+        // STRICT COOLDOWN: Discard any single-finger move within 300ms of pinch release
+        if (isPinching.current || now < pinchCooldownUntil.current) {
+          return;
+        }
+
+        const t = e.touches[0];
+        // Pre-pinch gate: wait 40ms or 8px before scrolling so landing second finger isn't missed
+        if (singleTouchStartPos.current) {
+          const moveDist = Math.hypot(
+            t.clientX - singleTouchStartPos.current.x,
+            t.clientY - singleTouchStartPos.current.y
+          );
+          if (now - singleTouchStartTime.current < 45 && moveDist < 8) {
+            return;
+          }
+        }
+
         const dx = t.clientX - lastPos.current.x;
         const dy = t.clientY - lastPos.current.y;
         const dt = Math.max(1, now - lastPos.current.time);
@@ -152,15 +199,12 @@ export function useDicomTouch({
         // Default: Velocity-aware slice scrubbing
         if (touchMode === 'scrub' || !activeTool || activeTool === 'roi') {
           sliceAccumulator.current += dy;
-          // Calculate velocity (px / ms)
           const velocity = Math.abs(dy / dt);
-          // Scale threshold: slow drag has fine threshold (12px), fast flick accelerates
           const threshold = velocity > 1.2 ? 6 : velocity > 0.6 ? 9 : 12;
 
           if (Math.abs(sliceAccumulator.current) >= threshold) {
             const rawSteps = Math.trunc(sliceAccumulator.current / threshold);
             sliceAccumulator.current -= rawSteps * threshold;
-            // Cap steps per event to avoid runaway skips while preserving fluid speed
             const steps = Math.max(-6, Math.min(6, rawSteps));
             changeSliceByUser((s) => s + steps);
           }
@@ -171,19 +215,15 @@ export function useDicomTouch({
   );
 
   const handleTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      // Transition from 2-finger to 1-finger
-      const t = e.touches[0];
-      lastPos.current = { x: t.clientX, y: t.clientY, time: Date.now() };
-      pinchDist.current = null;
-      pinchMidpoint.current = null;
-      sliceAccumulator.current = 0;
-    } else if (e.touches.length === 0) {
-      pinchDist.current = null;
-      pinchMidpoint.current = null;
-      lastPos.current = null;
-      sliceAccumulator.current = 0;
+    if (isPinching.current || e.touches.length > 0) {
+      // Transition from pinch or partial release: enforce 300ms cooldown window
+      pinchCooldownUntil.current = Date.now() + 300;
     }
+    isPinching.current = false;
+    pinchDist.current = null;
+    pinchMidpoint.current = null;
+    lastPos.current = null;
+    sliceAccumulator.current = 0;
   }, []);
 
   return { handleTouchStart, handleTouchMove, handleTouchEnd };

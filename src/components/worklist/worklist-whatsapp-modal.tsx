@@ -104,9 +104,6 @@ export function WorklistWhatsappModal({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(formattedText);
-      setCopied(true);
-      notify.success('WhatsApp handover summary copied to clipboard');
-      setTimeout(() => setCopied(false), 2000);
     } catch {
       const ta = document.createElement('textarea');
       ta.value = formattedText;
@@ -114,16 +111,20 @@ export function WorklistWhatsappModal({
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      setCopied(true);
-      notify.success('WhatsApp handover summary copied to clipboard');
-      setTimeout(() => setCopied(false), 2000);
     }
+    setCopied(true);
+    notify.success('WhatsApp handover summary copied to clipboard');
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleSendWhatsapp = () => {
     const url = getWhatsappShareUrl(formattedText, phoneNumber.trim() || undefined);
     window.open(url, '_blank', 'noopener,noreferrer');
   };
+
+  const totalStudiesCount = useMemo(() => {
+    return selectedCases.reduce((acc, c) => acc + (c.studies && c.studies.length > 0 ? c.studies.length : 1), 0);
+  }, [selectedCases]);
 
   if (!isOpen) return null;
 
@@ -136,7 +137,10 @@ export function WorklistWhatsappModal({
         <div className="min-w-0">
           <ModalTitle>WhatsApp Clinical Handover</ModalTitle>
           <ModalDescription className="flex items-center gap-2">
-            <span>Share {selectedCases.length} case{selectedCases.length === 1 ? '' : 's'} with MR Numbers & details</span>
+            <span>
+              Share {selectedCases.length} case{selectedCases.length === 1 ? '' : 's'}
+              {totalStudiesCount !== selectedCases.length ? ` (${totalStudiesCount} studies)` : ''} with MR Numbers & details
+            </span>
             {isSyncing ? (
               <span className="text-[10px] text-primary flex items-center gap-1 font-medium animate-pulse">
                 <RefreshCw className="w-2.5 h-2.5 animate-spin" /> Syncing live status...

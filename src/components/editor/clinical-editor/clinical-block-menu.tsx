@@ -273,6 +273,5 @@ export function ClinicalBlockMenu({
           </button>
         </div>
       </div>
-    </>
   );
 }
