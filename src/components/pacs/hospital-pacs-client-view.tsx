@@ -14,6 +14,7 @@ import {
 } from '@/lib/table-filter-storage';
 import { notify } from '@/services/notification.service';
 import { LocalFolderImportModal } from './local-folder-import-modal';
+import { CaseUploadModal } from './case-upload-modal';
 import { PacsServersModal } from './pacs-servers-modal';
 import { CaseShareModal } from '@/components/workstation/case-share-modal';
 import type { HospitalPacsStudy } from '@/db/schema';
@@ -80,6 +81,7 @@ export function HospitalPacsClientView({
   });
   const [selectedAccessions, setSelectedAccessions] = useState<Set<string>>(new Set());
   const [isFolderImportOpen, setIsFolderImportOpen] = useState(false);
+  const [isUploadCaseOpen, setIsUploadCaseOpen] = useState(false);
   const [isPacsServersOpen, setIsPacsServersOpen] = useState(false);
   const [shareStudy, setShareStudy] = useState<HospitalPacsStudy | null>(null);
   const isHydratedRef = useRef(false);
@@ -223,6 +225,7 @@ export function HospitalPacsClientView({
           setCurrentPage(1);
         }}
         onOpenImportFolder={() => setIsFolderImportOpen(true)}
+        onOpenUploadCase={() => setIsUploadCaseOpen(true)}
         onOpenPacsServers={isAdmin ? () => setIsPacsServersOpen(true) : undefined}
         allowedSources={allowedSources}
         isAdmin={isAdmin}
@@ -276,6 +279,12 @@ export function HospitalPacsClientView({
         isOpen={isFolderImportOpen}
         onClose={() => setIsFolderImportOpen(false)}
         onImportComplete={() => fetchStudies(1)}
+      />
+
+      <CaseUploadModal
+        isOpen={isUploadCaseOpen}
+        onClose={() => setIsUploadCaseOpen(false)}
+        onUploadSuccess={() => fetchStudies(currentPage)}
       />
 
       <PacsServersModal

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect } from 'react';
-import { Search, X, RotateCcw, FolderOpen, Server } from 'lucide-react';
+import { Search, X, RotateCcw, FolderOpen, UploadCloud, Server } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DateRangeDropdown, DEFAULT_DATE_PRESETS } from '@/components/ui/date-range-dropdown';
 import { WorklistModalityDropdown } from '@/components/worklist/worklist-modality-dropdown';
@@ -25,6 +25,7 @@ interface PacsUnifiedFilterBarProps {
   onSearch: () => void;
   onReset: () => void;
   onOpenImportFolder?: () => void;
+  onOpenUploadCase?: () => void;
   onOpenPacsServers?: () => void;
   allowedSources?: string[];
   isAdmin?: boolean;
@@ -38,6 +39,7 @@ export function PacsUnifiedFilterBar({
   onSearch,
   onReset,
   onOpenImportFolder,
+  onOpenUploadCase,
   onOpenPacsServers,
   allowedSources,
   isAdmin = false,
@@ -178,6 +180,21 @@ export function PacsUnifiedFilterBar({
           >
             <FolderOpen className="w-3.5 h-3.5" />
             <span>Import Folder</span>
+          </Button>
+        )}
+
+        {/* Upload DICOM / ZIP Case Button */}
+        {onOpenUploadCase && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onOpenUploadCase}
+            className="h-8 gap-1.5 text-xs border-primary/40 hover:bg-primary/10 text-primary px-2.5 cursor-pointer shrink-0 font-medium"
+            title="Upload DICOM ZIP archive or series folder directly"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>Upload Case</span>
           </Button>
         )}
 

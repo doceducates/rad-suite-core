@@ -304,11 +304,12 @@ This document specifies the ZenWorkstation layout, case-free standby launching, 
 ---
 
 ## 23. Drag & Drop DICOM Ingestion, Storage RBAC & Personal Google Drive Upload
-- **Zero-Friction Drag & Drop Ingestion (`DicomDragDropZone`)**:
-  - Radiologists can drag and drop folders of `.dcm` files or consolidated `.zip` archives directly from OS file explorers (Windows Explorer, macOS Finder) into the workstation.
+- **Zero-Friction Drag & Drop Ingestion (`DicomDragDropZone` & `CaseUploadModal`)**:
+  - Radiologists can drag and drop folders of `.dcm` files or consolidated `.zip` archives directly from OS file explorers (Windows Explorer, macOS Finder) into the PACS workstation (`/pacs`).
   - Active drag displays a clean, non-intrusive backdrop overlay with visual drop feedback.
-  - On drop, payload is dispatched via `POST /api/cases/upload-bundle`, extracted through `extractZip`, parsed via `parseStudyHeader`, and registered in local SQLite staging.
+  - On drop, payload is dispatched via `POST /api/cases/upload`, extracted through `ingestDicomBundle`, parsed via `readDicomHeaderFast`, and registered in local SQLite staging.
   - Automatically loads the case filmstrip and sequence viewer immediately upon completion.
+  - **Strict HMIS Isolation**: DICOM uploads are strictly housed within PACS (`/pacs`). The Punjab HMIS worklist (`/worklist`) remains a pure scraper and sync service without imaging upload clutter.
 - **Granular Storage RBAC & Single Source of Truth**:
   - Non-admin clinicians are granted access strictly to permitted storage sources (`allowedStorageSources`: default `["local", "gdrive"]`).
   - Standby source tabs (`StandbySourceTabs`) dynamically filter visible archives, concealing `S3 Cloud`, `Hospital PACS Direct Query`, and `Clinic Edge Node` unless explicitly permitted by an admin in the Clinicians RBAC panel.

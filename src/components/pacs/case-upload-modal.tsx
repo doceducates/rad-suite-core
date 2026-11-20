@@ -1,9 +1,9 @@
 'use client';
 
-// Layer 4 (Presentation): Direct DICOM / ZIP Upload Dropzone Modal (<220 lines)
+// Layer 4 (Presentation): Direct DICOM / ZIP Upload Dropzone Modal in PACS (<260 lines)
 import React, { useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { UploadCloud, FileArchive, CheckCircle2, AlertCircle, Loader2, ArrowRight, FolderUp } from 'lucide-react';
+import { UploadCloud, FileArchive, CheckCircle2, Loader2, ArrowRight, FolderUp } from 'lucide-react';
 import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/services/notification.service';
@@ -58,6 +58,13 @@ export function CaseUploadModal({ isOpen, onClose, onUploadSuccess }: CaseUpload
       setProgressText('Ingestion complete!');
       setUploadResult(data);
       notify.success(`Case ${data.accessionNumber} ingested successfully (${data.sliceCount} slices)!`);
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('radsuite:sync-mutation', { detail: { tableName: 'hospital_pacs_studies' } })
+        );
+      }
+
       if (onUploadSuccess) onUploadSuccess(data);
     } catch (err: any) {
       notify.error(err?.message || 'DICOM upload failed');
@@ -71,7 +78,6 @@ export function CaseUploadModal({ isOpen, onClose, onUploadSuccess }: CaseUpload
     e.preventDefault();
     setIsDragging(false);
 
-    const items = e.dataTransfer.items;
     const files = e.dataTransfer.files;
     if (!files || files.length === 0) return;
 
@@ -86,12 +92,10 @@ export function CaseUploadModal({ isOpen, onClose, onUploadSuccess }: CaseUpload
     }
 
     // Multiple DICOM files
-    let added = 0;
     for (let i = 0; i < files.length; i++) {
       formData.append('files', files[i]);
-      added++;
     }
-    uploadPayload(formData, added);
+    uploadPayload(formData, files.length);
   }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -126,7 +130,7 @@ export function CaseUploadModal({ isOpen, onClose, onUploadSuccess }: CaseUpload
           <div>
             <ModalTitle>Direct DICOM &amp; ZIP Case Uploader</ModalTitle>
             <ModalDescription>
-              Drag and drop an entire DICOM series folder or a single .zip archive to load into Rad Suite
+              Drag and drop an entire DICOM series folder or a single .zip archive into the PACS workstation
             </ModalDescription>
           </div>
         </div>

@@ -7,7 +7,6 @@ import { WorklistModals } from './worklist-modals';
 import { WorklistSelectionBar } from './worklist-selection-bar';
 import { WorklistReportingView } from './worklist-reporting-view';
 import { WorklistHmisSettingsModal } from './worklist-hmis-settings-modal';
-import { CaseUploadModal } from './case-upload-modal';
 import { CaseShareModal } from '@/components/workstation/case-share-modal';
 import { HmisTrackingPanel } from '@/components/hmis/hmis-tracking-panel';
 import { HmisPublishedPanel } from '@/components/hmis/hmis-published-panel';
@@ -87,7 +86,6 @@ export function WorklistTable({
   const [mergeStudy, setMergeStudy] = useState<PacsStudyResult | null>(null);
   const [deletingStudy, setDeletingStudy] = useState<PacsStudyResult | null>(null);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [sharingStudy, setSharingStudy] = useState<PacsStudyResult | null>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [pendingModalStudy, setPendingModalStudy] = useState<PacsStudyResult | null>(null);
@@ -141,7 +139,6 @@ export function WorklistTable({
         onSyncHmis={() => handleSyncHmis()}
         onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
         onOpenManualCaseModal={() => setIsManualModalOpen(true)}
-        onOpenUploadModal={() => setIsUploadModalOpen(true)}
         onResetFilters={() => handleReset()}
       />
 
@@ -282,13 +279,6 @@ export function WorklistTable({
         onClose={() => setIsSettingsModalOpen(false)}
         autoSyncEnabled={Boolean(autoSyncEnabled)}
         onToggleAutoSync={setAutoSyncEnabled}
-      />
-
-      {/* Direct DICOM / ZIP Upload Dropzone Modal */}
-      <CaseUploadModal
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-        onUploadSuccess={() => fetchCases()}
       />
 
       {/* Secure Consultant Share Modal */}

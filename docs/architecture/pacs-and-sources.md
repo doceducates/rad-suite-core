@@ -34,9 +34,14 @@ This document specifies the direct Hospital PACS DIMSE harvester, the 5-tier uni
 
 ## 4. First-Class Hospital PACS Workstation (`/pacs`) & Live Streaming
 - **Dedicated PACS Screen (`/pacs`)**: Top-level primary workstation screen following RadiAnt PACS design ergonomics.
+- **Unified Ingestion & HMIS Decoupling Invariant**:
+  - **Strict HMIS Boundary**: The Punjab HMIS worklist (`/worklist`) is strictly a scraper and synchronization engine for patient orders, hospital worklists, and report dispatches. **No DICOM upload or imaging ingestion is permitted in HMIS**.
+  - **PACS-Centric Ingestion (`/pacs`)**: All imaging ingestion actions reside exclusively in the PACS screen via `PacsUnifiedFilterBar`:
+    1. **`Import Folder` (`LocalFolderImportModal`)**: Scans and indexes local workstation drives and candidate directories (`C:\MedicalSandbox\Cases`, `C:\Users\muham\Downloads\cases`, `E:\Cases`).
+    2. **`Upload Case` (`CaseUploadModal`)**: Ingests browser drag-and-drop `.zip` archives or series directories via `POST /api/cases/upload`, parses DICOM headers, updates `studies` and `patients`, and provides instant 1-click workspace launch.
 - **Unified Filtering & Clean Source Tabs**:
-  - `PacsUnifiedFilterBar`: Streamlined source filter tabs focusing on **All Sources**, **Cloud S3**, and **Clinic PC (Local)** (redundant "Hospital PACS" sub-tab removed since the entire screen is connected to hospital PACS). Fast modality selection (All, MRI, CT, X-Ray, Ultrasound), compact `DateRangeDropdown` defaulted to **"Today & Yesterday (Default)"** (`48h`), clearable search input, and a single focused `[ Search ]` action button.
-  - `PacsUnifiedTable`: Multi-select batch rows, S3 presence badges, and direct action triggers.
+  - `PacsUnifiedFilterBar`: Streamlined source filter tabs focusing on **All Sources**, **Cloud S3**, and **Clinic PC (Local)** (redundant "Hospital PACS" sub-tab removed since the entire screen is connected to hospital PACS). Fast modality selection (All, MRI, CT, X-Ray, Ultrasound), compact `DateRangeDropdown` defaulted to **"Today & Yesterday (Default)"** (`48h`), clearable search input, dedicated `Import Folder` and `Upload Case` action buttons, and a focused `[ Search ]` trigger.
+  - `PacsUnifiedTable`: Multi-select batch rows, S3 presence badges, consultant case share action (`CaseShareModal`), and direct action triggers.
   - `PacsUnifiedSelectionBar`: Floating bottom action bar displaying the count of selected studies and triggering bulk S3 cloud ingestion.
 - **Federated Fallback Querying (`queryAndFederateHospitalPacs`)**:
   - When a query yields 0 rows in the local SQLite table, the system seamlessly checks Clinic Gateway master study ledger, Clinic PC in-memory telemetry (`localStudies` & `syncedStudies`), and initiates direct DIMSE C-FIND when connected to the hospital network.
