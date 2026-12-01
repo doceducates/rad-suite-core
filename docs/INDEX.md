@@ -31,6 +31,9 @@ docs/
 │   ├── patient-and-case-management.md  # Mandatory MRN/accession rule, manual case ingest, clinical clipboard
 │   ├── official-reporting-stationery.md # PGMI/LGH official reporting stationery, consultant roster, 1-click print, PDF/DOCX
 │   └── single-source-templates.md      # Single source of truth CT/MRI template service, 61 HMIS templates, Option B, contrast engine
+├── reporting/                          # Clinical reporting standards & DICOM-to-report workflows
+│   ├── CLINICAL_REPORTING_RULES.md     # Official LGH 2-heading format, impression synthesis, age gating, critical alerts
+│   └── AUTOMATED_DICOM_PROVISIONAL_REPORTING_WORKFLOW.md # End-to-end DICOM metadata, montage/scout verification, My Cases & provisional report pipeline
 └── plans/                              # Historical and active architecture implementation plans
     ├── 2026-09-30-unified-pacs-cloud-architecture.md
     ├── 2026-10-04-hmis-hospitals-and-session-lock.md
@@ -72,6 +75,8 @@ docs/
 | **Vitrea 3D VRT & GIR Raymarcher** | [`docs/features/VITREA_3D_RAYMARCHING_AND_GIR.md`](./features/VITREA_3D_RAYMARCHING_AND_GIR.md) | 6-tap normal gradient, Blinn-Phong GIR specular, stochastic jitter, early ray exit, Vitrea presets |
 | **Patient Records & Clipboard** | [`docs/features/patient-and-case-management.md`](./features/patient-and-case-management.md) | Mandatory identifier invariant, manual entry modal, granular clinical copy suite |
 | **Spine MRI Reporting Standards** | [`docs/features/spine-mri-reporting-rules.md`](./features/spine-mri-reporting-rules.md) | Resident preliminary status invariant, defensive extraspinal terminology, high-yield Option 4 impression |
+| **Clinical Reporting Rules (LGH)** | [`docs/reporting/CLINICAL_REPORTING_RULES.md`](./reporting/CLINICAL_REPORTING_RULES.md) | 2-heading TipTap template, impression subsumption, age-gated terminology, transcription discrepancy & critical gates |
+| **DICOM-to-Provisional Workflow** | [`docs/reporting/AUTOMATED_DICOM_PROVISIONAL_REPORTING_WORKFLOW.md`](./reporting/AUTOMATED_DICOM_PROVISIONAL_REPORTING_WORKFLOW.md) | Fast DICOM/META ingestion, My Cases claim contract, percentile montages, 3D scout-line projection, Mode A vs Mode B |
 | **Official Stationery & Printouts** | [`docs/features/official-reporting-stationery.md`](./features/official-reporting-stationery.md) | PGMI/LGH institutional letterhead, 18-faculty consultant picker, 1-click patient printouts, PDF/DOCX parity |
 | **Single Source Templates** | [`docs/features/single-source-templates.md`](./features/single-source-templates.md) | Single source of truth CT/MRI template service, 61 HMIS templates, Option B clinical paragraphs, PACS & contrast matcher |
 | **Command Center Dashboard** | [`docs/features/dashboard-command-center.md`](./features/dashboard-command-center.md) | Clinical flight deck homepage, Day/Night shift context, STAT radar, active draft resume, modality mix & velocity |

@@ -13,6 +13,7 @@ export interface OpenAICompatibleOptions {
   temperature?: number;
   maxTokens?: number;
   jsonMode?: boolean;
+  reasoning?: { enabled: boolean };
   headers?: Record<string, string>;
   timeoutMs?: number;
 }
@@ -38,6 +39,9 @@ export async function callOpenAICompatible(options: OpenAICompatibleOptions): Pr
 
   if (options.jsonMode) {
     payload.response_format = { type: 'json_object' };
+  }
+  if (options.reasoning !== undefined) {
+    payload.reasoning = options.reasoning;
   }
 
   const controller = new AbortController();
@@ -82,6 +86,7 @@ export interface OpenAIVisionOptions {
   imageBase64: string;
   mimeType?: string;
   jsonMode?: boolean;
+  reasoning?: { enabled: boolean };
   headers?: Record<string, string>;
   timeoutMs?: number;
 }
@@ -106,6 +111,7 @@ export async function callOpenAIVision(options: OpenAIVisionOptions): Promise<st
       },
     ],
     jsonMode: options.jsonMode,
+    reasoning: options.reasoning,
     headers: options.headers,
     timeoutMs: options.timeoutMs || 90000,
   });

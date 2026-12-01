@@ -196,7 +196,7 @@ export function ZenCompanionPanel({
   // Maximized Stage Overlay (Covers entire reporting stage)
   if (activeMode === 'maximized') {
     return (
-      <div className="absolute inset-0 z-50 bg-background flex flex-col overflow-hidden select-none animate-in fade-in duration-150">
+      <div className="absolute inset-0 z-40 bg-background flex flex-col overflow-hidden select-none animate-in fade-in duration-150">
         <ZenCompanionHeader
           mode="maximized"
           activeTab={activeTab}

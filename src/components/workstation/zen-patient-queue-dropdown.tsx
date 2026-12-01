@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronRight, Search, Users, Zap, ExternalLink, X, ArrowUpDown } from 'lucide-react';
 import { ReportSectionDots, ReportSectionsState } from './report-section-dots';
@@ -28,7 +29,9 @@ export function ZenPatientQueueDropdown({
 }: ZenPatientQueueDropdownProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const {
     cases,
@@ -55,20 +58,36 @@ export function ZenPatientQueueDropdown({
   // Predictive Next-Case Pre-Warming: Pre-loads next case manifest and first slice during idle
   useNextCasePrewarm({ nextCase });
 
-  // Close dropdown on click outside or escape key
+  // Position portaled menu & close dropdown on click outside or escape key
   useEffect(() => {
     if (!isOpen) return;
+    const updatePosition = () => {
+      if (!dropdownRef.current) return;
+      const rect = dropdownRef.current.getBoundingClientRect();
+      setMenuPos({
+        top: rect.bottom + 6,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - 392)),
+      });
+    };
+    updatePosition();
+
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        dropdownRef.current && !dropdownRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsOpen(false);
     };
+    window.addEventListener('resize', updatePosition);
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.removeEventListener('resize', updatePosition);
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
@@ -120,9 +139,13 @@ export function ZenPatientQueueDropdown({
         </button>
       )}
 
-      {/* Dropdown Menu Modal */}
-      {isOpen && (
-        <div className="absolute left-0 top-full mt-1.5 w-84 sm:w-96 bg-surface-container-lowest border border-outline-variant/70 rounded-xl shadow-2xl py-2 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      {/* Dropdown Menu Modal (Portaled to document.body to bypass stacking contexts & overflow-hidden) */}
+      {isOpen && menuPos && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={menuRef}
+          style={{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }}
+          className="fixed w-84 sm:w-96 bg-surface-container-lowest border border-outline-variant/70 rounded-xl shadow-2xl py-2 z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        >
           {/* Header & Search */}
           <div className="px-3 pb-2 border-b border-outline-variant/40 space-y-2">
             <div className="flex items-center justify-between">
@@ -322,7 +345,8 @@ export function ZenPatientQueueDropdown({
               <ExternalLink className="w-3 h-3" />
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

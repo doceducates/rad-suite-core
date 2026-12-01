@@ -14,6 +14,15 @@ import {
 import { pacsCfindTool, pacsPingTool } from './pacs.tools';
 import { anatomyLookupTool, radiopaediaSearchTool } from './knowledge.tools';
 import { systemHealthTool } from './system.tools';
+import {
+  dicomExtractMetaTool,
+  dicomRenderMontagesTool,
+  dicomProjectScoutTool,
+  dicomSegmentAnatomyTool,
+  dicomSegmentLesionTool,
+  dicomGradeSpineTool,
+  saveProvisionalReportTool,
+} from './imaging.tools';
 import { db } from '@/db';
 import { studies, patients } from '@/db/schema';
 import { eq, desc } from 'drizzle-orm';
@@ -40,6 +49,14 @@ export function initializeMcpRegistry(): void {
   McpToolRegistry.registerTool(radiopaediaSearchTool);
 
   McpToolRegistry.registerTool(systemHealthTool);
+
+  McpToolRegistry.registerTool(dicomExtractMetaTool);
+  McpToolRegistry.registerTool(dicomRenderMontagesTool);
+  McpToolRegistry.registerTool(dicomProjectScoutTool);
+  McpToolRegistry.registerTool(dicomSegmentAnatomyTool);
+  McpToolRegistry.registerTool(dicomSegmentLesionTool);
+  McpToolRegistry.registerTool(dicomGradeSpineTool);
+  McpToolRegistry.registerTool(saveProvisionalReportTool);
 
   // 2. Register MCP Resources
   McpToolRegistry.registerResource({

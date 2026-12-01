@@ -65,7 +65,7 @@ export function StitchHeader({
   const handleTriggerSearch = onOpenPacsSearch || onOpenCommandPalette;
 
   return (
-    <div className="relative z-40 h-14 px-4 bg-surface/95 backdrop-blur-md border-b border-outline-variant/60 flex items-center justify-between gap-3 shrink-0 select-none">
+    <div className="relative z-[45] h-14 px-4 bg-surface/95 backdrop-blur-md border-b border-outline-variant/60 flex items-center justify-between gap-3 shrink-0 select-none">
       {/* Left: Mobile Nav Toggle + History Controls + Patient Queue Dropdown */}
       <div className="flex items-center gap-2 shrink-0 min-w-0">
         {onOpenMobileNav && (

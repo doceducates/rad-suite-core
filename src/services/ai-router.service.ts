@@ -113,6 +113,7 @@ export async function callAICompletion(
         ? { 'HTTP-Referer': 'https://radsuite.local', 'X-Title': 'Rad Suite' }
         : undefined;
 
+      const disableReasoning = profile.id === 'openrouter-ling-flash-vision' || profile.id === 'openrouter-lingsante-vl';
       const res = await callOpenAICompatible({
         baseUrl: profile.baseUrl,
         apiKey: profile.apiKey,
@@ -121,6 +122,7 @@ export async function callAICompletion(
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         jsonMode: options.jsonMode,
+        reasoning: disableReasoning ? { enabled: false } : undefined,
         headers: extraHeaders,
         timeoutMs,
       });
@@ -179,6 +181,7 @@ export async function callAIVision(options: {
       ? { 'HTTP-Referer': 'https://radsuite.local', 'X-Title': 'Rad Suite' }
       : undefined;
 
+    const disableReasoning = profile.id === 'openrouter-ling-flash-vision' || profile.id === 'openrouter-lingsante-vl';
     return callOpenAIVision({
       baseUrl: profile.baseUrl,
       apiKey: profile.apiKey,
@@ -187,6 +190,7 @@ export async function callAIVision(options: {
       imageBase64: options.imageBase64,
       mimeType: options.mimeType,
       jsonMode: options.jsonMode,
+      reasoning: disableReasoning ? { enabled: false } : undefined,
       headers: extraHeaders,
     });
   }
