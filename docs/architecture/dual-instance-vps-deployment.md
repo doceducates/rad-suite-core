@@ -1,38 +1,38 @@
 # Production VPS Deployment & Architectural Decoupling (Rad Suite vs Atlas)
 
-This document specifies the production architecture deployed on the central VPS (`178.238.231.54`), detailing how **Rad Suite Core (Clinical)** and **DocEducates Atlas (Educational)** are completely decoupled across codebase, database, build artifacts, and process supervision.
+This document specifies the production architecture deployed on the central VPS (`<VPS_IP>`), detailing how **Rad Suite Core (Clinical)** and **DocEducates Atlas (Educational)** are completely decoupled across codebase, database, build artifacts, and process supervision.
 
 ---
 
 ## 1. System Overview & Physical Separation
 
-Previously, both domains shared `/www/wwwroot/radiology.sehatai.org` and a Docker container, causing chunk hash mismatches (`HTTP 500 ENOENT` on CSS/JS) and route collisions. Both projects now operate from **independent directories and independent processes**:
+Previously, both domains shared `<VPS_CORE_DIR>` and a Docker container, causing chunk hash mismatches (`HTTP 500 ENOENT` on CSS/JS) and route collisions. Both projects now operate from **independent directories and independent processes**:
 
 | Dimension | Rad Suite Core (Clinical) | DocEducates Atlas (Educational) |
 | :--- | :--- | :--- |
 | **Domain** | `radiology.sehatai.org` | `atlas.doceducates.com` |
-| **Local Path** | `d:\Projects\Rad-Reporting\rad-suite-core` | `d:\Projects\doceducates-atlas` |
-| **VPS Path** | `/www/wwwroot/radiology.sehatai.org` | `/www/wwwroot/atlas.doceducates.com` |
+| **Local Path** | `<LOCAL_CORE_DIR>` | `<LOCAL_ATLAS_DIR>` |
+| **VPS Path** | `<VPS_CORE_DIR>` | `<VPS_ATLAS_DIR>` |
 | **Internal Port** | `4125` | `4128` |
 | **Process Model** | Host Node process (`radiology.sh`) | Systemd service (`doceducates-atlas.service`) |
 | **Database** | `radsuite.db` | `atlas.db` |
 | **User Roles** | `radiologist`, `consultant`, `resident`, `admin` | `student`, `subscriber`, `admin` |
 | **Scope** | Clinical hospital reporting, PACS DIMSE, HMIS | 2D eAnatomy cross-sectional viewer, 3D body atlas, quizzes |
-| **Reverse Proxy** | `/www/server/panel/vhost/nginx/node_radiology.conf` | `/www/server/panel/vhost/nginx/atlas.doceducates.com.conf` |
+| **Reverse Proxy** | `<NGINX_CONF_DIR>/node_radiology.conf` | `<NGINX_CONF_DIR>/atlas.doceducates.com.conf` |
 
 ---
 
 ## 2. Independent Build & Zero Cross-Talk Guarantee
 
 1. **Independent Build Caches (`.next/`)**:
-   - `radiology.sehatai.org` builds into `/www/wwwroot/radiology.sehatai.org/.next/`.
-   - `atlas.doceducates.com` builds into `/www/wwwroot/atlas.doceducates.com/.next/`.
+   - `radiology.sehatai.org` builds into `<VPS_CORE_DIR>/.next/`.
+   - `atlas.doceducates.com` builds into `<VPS_ATLAS_DIR>/.next/`.
    - Rebuilding one will **never** touch, delete, or invalidate the chunk manifests of the other.
 
 2. **Direct Nginx Static Serving**:
    - Each site's Nginx configuration directly serves `/_next/static/` via kernel `sendfile` from its own directory:
-     - `alias /www/wwwroot/radiology.sehatai.org/.next/static/;`
-     - `alias /www/wwwroot/atlas.doceducates.com/.next/static/;`
+     - `alias <VPS_CORE_DIR>/.next/static/;`
+     - `alias <VPS_ATLAS_DIR>/.next/static/;`
 
 3. **High-Resolution Slice Streaming**:
    - Slice images are stored in `/www/wwwroot/radiology.sehatai.org/radatlas/cache/`.

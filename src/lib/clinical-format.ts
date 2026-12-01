@@ -349,6 +349,18 @@ export function stripClinicalCommentMarks(html: string | null | undefined): stri
 }
 
 /**
+ * Removes redundant <strong>/<b> wrappers inside section <h3> headings (Technique, Findings, Impression)
+ * so headings remain pure Heading 3 without extra bold styling.
+ */
+export function normalizeSectionHeadingTags(html: string | null | undefined): string {
+  if (!html || typeof html !== 'string') return '';
+  return html.replace(
+    /<h3([^>]*)>\s*(?:<strong[^>]*>|<b[^>]*>)\s*(Technique|Findings|Impression)\s*(?:<\/strong>|<\/b>)\s*<\/h3>/gi,
+    '<h3$1>$2</h3>'
+  );
+}
+
+/**
  * Strips HTML heading tags and normalizes technique text.
  */
 export function cleanTechniqueText(tech?: string | null): string {
@@ -361,28 +373,29 @@ export function cleanTechniqueText(tech?: string | null): string {
 }
 
 /**
- * Combines technique and findings ensuring exactly one Technique and one Findings header (LGH bold standard).
+ * Combines technique and findings ensuring exactly one Technique and one Findings H3 header (without bold).
  */
 export function buildFindingsWithTechnique(
   rawFindings: string | null | undefined,
   rawTechnique?: string | null | undefined
 ): string {
   if (!rawFindings) return '';
+  const normalizedFindings = normalizeSectionHeadingTags(rawFindings).trim();
   const cleanTech = cleanTechniqueText(rawTechnique);
 
   // Check if findings already contains a Technique section (with or without strong)
-  const hasTechnique = /<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Technique|<strong[^>]*>\s*Technique\s*[:<]/i.test(rawFindings);
+  const hasTechnique = /<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Technique|<strong[^>]*>\s*Technique\s*[:<]/i.test(normalizedFindings);
   if (hasTechnique || !cleanTech) {
-    return rawFindings;
+    return normalizedFindings;
   }
 
   // Check if findings already starts with a Findings header (with or without strong)
-  const hasLeadingFindings = /^\s*<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Findings/i.test(rawFindings);
+  const hasLeadingFindings = /^\s*<h[1-6][^>]*>(?:<strong[^>]*>)?\s*Findings/i.test(normalizedFindings);
   if (hasLeadingFindings) {
-    return `<h3><strong>Technique</strong></h3><p>${cleanTech}</p>${rawFindings.trim()}`;
+    return `<h3>Technique</h3><p>${cleanTech}</p>${normalizedFindings}`;
   }
 
-  return `<h3><strong>Technique</strong></h3><p>${cleanTech}</p><h3><strong>Findings</strong></h3>${rawFindings.trim()}`;
+  return `<h3>Technique</h3><p>${cleanTech}</p><h3>Findings</h3>${normalizedFindings}`;
 }
 
 

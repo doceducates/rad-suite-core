@@ -4,6 +4,8 @@
  * Strictly under 250 lines.
  */
 
+import { normalizeSectionHeadingTags } from '@/lib/clinical-format';
+
 export interface ClinicalGuardInput {
   patientAge?: number | null;
   findingsHtml: string;
@@ -40,19 +42,23 @@ export function validateClinicalReport(input: ClinicalGuardInput): ClinicalGuard
   const violations: string[] = [];
   const warnings: string[] = [];
 
-  // Strip stray markdown dividers rendered as <p>---</p>
-  const sanitizedFindingsHtml = input.findingsHtml.replace(/<p>\s*---+\s*<\/p>/gi, '').trim();
-  let sanitizedImpressionHtml = input.impressionHtml.replace(/<p>\s*---+\s*<\/p>/gi, '').trim();
+  // Strip stray markdown dividers rendered as <p>---</p> and remove bold wrappers from H3 headings
+  const sanitizedFindingsHtml = normalizeSectionHeadingTags(
+    input.findingsHtml.replace(/<p>\s*---+\s*<\/p>/gi, '').trim()
+  );
+  let sanitizedImpressionHtml = normalizeSectionHeadingTags(
+    input.impressionHtml.replace(/<p>\s*---+\s*<\/p>/gi, '').trim()
+  );
 
-  // 1. Strict 2-heading invariant
-  if (!/<h3>\s*<strong>\s*Technique\s*<\/strong>\s*<\/h3>/i.test(sanitizedFindingsHtml)) {
-    violations.push('Findings HTML must contain <h3><strong>Technique</strong></h3>.');
+  // 1. Strict 2-heading invariant (Heading 3 without <strong>)
+  if (!/<h3>\s*Technique\s*<\/h3>/i.test(sanitizedFindingsHtml)) {
+    violations.push('Findings HTML must contain <h3>Technique</h3>.');
   }
-  if (!/<h3>\s*<strong>\s*Findings\s*<\/strong>\s*<\/h3>/i.test(sanitizedFindingsHtml)) {
-    violations.push('Findings HTML must contain <h3><strong>Findings</strong></h3>.');
+  if (!/<h3>\s*Findings\s*<\/h3>/i.test(sanitizedFindingsHtml)) {
+    violations.push('Findings HTML must contain <h3>Findings</h3>.');
   }
 
-  const bodyAfterFindings = sanitizedFindingsHtml.split(/<h3>\s*<strong>\s*Findings\s*<\/strong>\s*<\/h3>/i)[1] || '';
+  const bodyAfterFindings = sanitizedFindingsHtml.split(/<h3>\s*Findings\s*<\/h3>/i)[1] || '';
   if (SUBHEADING_IN_FINDINGS.test(bodyAfterFindings)) {
     violations.push('Findings section must not contain internal subheadings (use pure <ul><li><p>...</p></li></ul> bullets).');
   }

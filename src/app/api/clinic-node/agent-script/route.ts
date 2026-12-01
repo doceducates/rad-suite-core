@@ -6,18 +6,12 @@ import {
   getClinicScriptManifest,
   getClinicHostDir,
 } from '@/services/clinic-node-manifest.service';
+import { isClinicOrSessionAuthorized } from '@/lib/clinic-node-auth';
 
 export async function GET(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    const expectedSecret = process.env.CLINIC_NODE_SECRET || 'clinic-secret-token';
-
-    if (token !== expectedSecret && req.headers.get('x-clinic-token') !== expectedSecret) {
-      const cookie = req.cookies.get('rad_suite_session')?.value || req.cookies.get('rad_session')?.value;
-      if (!cookie && process.env.NODE_ENV === 'production') {
-        return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
-      }
+    if (!(await isClinicOrSessionAuthorized(req))) {
+      return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
     }
 
     const isManifest = req.nextUrl.searchParams.get('action') === 'manifest' || req.nextUrl.searchParams.get('manifest') === 'true';

@@ -36,7 +36,7 @@ const CROSS_SECTIONAL_RULES: Array<{
       priority: 'stat',
       protocolNotes: 'Perform non-contrast axial 1.25mm reconstructions. Assess hyperdense MCA sign, insular ribbon loss, and ASPECTS score.',
       defaultTemplate: {
-        technique: 'Helical non-contrast axial CT images obtained from the skull base to the vertex with 1.25mm thin reconstructions.',
+        technique: 'Non-contrast axial CT Brain with 1.25 mm bone/soft tissue reformats.',
         findings: '<p>1. No acute intra-axial or extra-axial hemorrhage identified.</p><p>2. Ventricular system, basilar cisterns, and sulci are within normal limits for age.</p><p>3. Gray-white matter differentiation is preserved; no dense artery sign or acute territorial hypoattenuation.</p><p>4. Calvarium and skull base appear intact.</p>',
         impression: '<p><strong>IMPRESSION:</strong></p><ol><li>No acute intracranial hemorrhage or territorial territorial infarction identified on current non-contrast CT study.</li><li>ASPECTS Score: 10/10.</li></ol>',
       },
@@ -56,7 +56,7 @@ const CROSS_SECTIONAL_RULES: Array<{
       priority: 'urgent',
       protocolNotes: 'T1, T2, and STIR sagittal sequences with axial T2 through disc spaces L1-S1.',
       defaultTemplate: {
-        technique: 'Multiplanar, multisequence MRI of the lumbar spine obtained without intravenous contrast, including sagittal T1, T2, STIR, and axial T2 views.',
+        technique: 'Non-contrast MRI Lumbar Spine: Sagittal T1, T2, STIR and Axial T2.',
         findings: '<p>1. Lumbar lordosis is preserved. Vertebral body heights and marrow signal are unremarkable.</p><p>2. L4-L5 disc shows mild degenerative dehydration with posterior central disc bulge contacting the anterior thecal sac without critical neural compression.</p><p>3. L5-S1 disc reveals a right paracentral disc protrusion causing mild impingement of the traversing right S1 nerve root.</p><p>4. Conus medullaris terminates normally at L1-L2 level.</p>',
         impression: '<p><strong>IMPRESSION:</strong></p><ol><li>Right paracentral disc protrusion at L5-S1 causing mild right S1 traversing nerve root impingement, correlating with right-sided S1 radiculopathy.</li><li>Mild degenerative disc disease at L4-L5 without central canal stenosis.</li></ol>',
       },
@@ -76,7 +76,7 @@ const CROSS_SECTIONAL_RULES: Array<{
       priority: 'urgent',
       protocolNotes: 'Portal venous phase with IV iodinated contrast. Check renal profile (eGFR > 45 mL/min).',
       defaultTemplate: {
-        technique: 'Contrast-enhanced helical CT of the abdomen and pelvis obtained in portal venous phase with 2.5mm reconstructed axial and coronal reformats.',
+        technique: 'Contrast-enhanced helical CT Abdomen & Pelvis with multiplanar reformats.',
         findings: '<p>1. Appendix is dilated measuring up to 9.5 mm with mural thickening, periappendiceal fat stranding, and mild adjacent fluid.</p><p>2. Liver, spleen, pancreas, adrenals, and kidneys show normal enhancement without focal lesion.</p><p>3. No pneumoperitoneum or high-grade mechanical small bowel obstruction.</p>',
         impression: '<p><strong>IMPRESSION:</strong></p><ol><li>Features consistent with acute uncomplicated appendicitis.</li><li>No signs of perforation, localized abscess, or free intraperitoneal air.</li></ol>',
       },
@@ -96,7 +96,7 @@ const CROSS_SECTIONAL_RULES: Array<{
       priority: 'urgent',
       protocolNotes: 'Low-dose non-contrast helical CT from top of kidneys through pubic symphysis.',
       defaultTemplate: {
-        technique: 'Low-dose non-contrast helical CT images of the kidneys, ureters, and bladder.',
+        technique: 'Low-dose non-contrast CT KUB from kidneys to pubic symphysis.',
         findings: '<p>1. Right kidney contains a 4.2 mm hyperdense calculus within the mid-pole calyx without significant upstream pelvicalyceal dilatation.</p><p>2. Left kidney and ureter are unremarkable without nephrolithiasis or hydroureter.</p><p>3. Urinary bladder is well-distended with no intravesical calculus or wall thickening.</p>',
         impression: '<p><strong>IMPRESSION:</strong></p><ol><li>Right non-obstructing mid-calyceal renal calculus measuring 4.2 mm.</li><li>No evidence of ureteric obstruction or acute perinephric stranding.</li></ol>',
       },
@@ -116,7 +116,7 @@ const CROSS_SECTIONAL_RULES: Array<{
       priority: 'stat',
       protocolNotes: 'Bolus tracking timed on the main pulmonary artery with high flow rate (4-5 mL/sec).',
       defaultTemplate: {
-        technique: 'Helical CT pulmonary angiography obtained with optimal opacification of the main, lobar, and segmental pulmonary arterial tree.',
+        technique: 'Bolus-tracked contrast-enhanced CT Pulmonary Angiography (CTPA).',
         findings: '<p>1. Main pulmonary trunk, right and left pulmonary arteries, and all visualized lobar/segmental branches demonstrate homogeneous contrast filling without filling defects.</p><p>2. Right ventricle to left ventricle diameter ratio is within normal limits (< 1.0); no right ventricular strain.</p><p>3. Lungs are clear without wedge-shaped peripheral infarct or consolidation.</p>',
         impression: '<p><strong>IMPRESSION:</strong></p><ol><li>Negative for acute pulmonary embolism to the subsegmental arterial level.</li><li>No right heart strain or secondary pulmonary parenchymal abnormality.</li></ol>',
       },

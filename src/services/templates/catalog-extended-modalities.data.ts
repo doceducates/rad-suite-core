@@ -10,7 +10,7 @@ export const EXTENDED_CLINICAL_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'MRI',
     subspecialty: 'Musculoskeletal',
     description: 'Lumbosacral junction protocol with disc level evaluation (L1-S1).',
-    technique: 'Multiplanar T1W, T2W, and STIR sagittal and axial sequences without contrast.',
+    technique: 'Non-contrast MRI Lumbar Spine: Sagittal T1, T2, STIR and Axial T2.',
     normalFindings: [
       'Curvature & Alignment: Normal lumbar lordosis is maintained. Vertebral body alignment is preserved.',
       'Vertebrae & Marrow: Vertebral heights and cortical margins are normal. Intact bone marrow signal without edema.',
@@ -30,7 +30,7 @@ export const EXTENDED_CLINICAL_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'MRI',
     subspecialty: 'Musculoskeletal',
     description: 'Cervical spine protocol with level-by-level cord and foraminal analysis.',
-    technique: 'Sagittal T1W, T2W, STIR and Axial T2W sequences of the cervical spine.',
+    technique: 'Non-contrast MRI Cervical Spine: Sagittal T1, T2, STIR and Axial T2.',
     normalFindings: [
       'Curvature & Alignment: Normal cervical lordosis is preserved. No listhesis or subluxation.',
       'Vertebrae: Normal vertebral body heights. Bone marrow signal is unremarkable.',
@@ -50,7 +50,7 @@ export const EXTENDED_CLINICAL_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'CT',
     subspecialty: 'Neuroradiology',
     description: 'Emergency trauma non-contrast head CT protocol for intracranial injury triage.',
-    technique: 'Non-contrast volumetric axial CT scans from the skull base to vertex with bone and brain algorithms.',
+    technique: 'Non-contrast axial CT Brain with bone and brain window reformats.',
     normalFindings: [
       'Hemorrhage: No acute intra-axial or extra-axial hemorrhage (no epidural, subdural, subarachnoid, or intraventricular blood).',
       'Brain Parenchyma: Normal grey-white matter differentiation is preserved. No mass effect, edema, or midline shift.',
@@ -67,7 +67,7 @@ export const EXTENDED_CLINICAL_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'MRI',
     subspecialty: 'Neuroradiology',
     description: 'Standard multi-sequence brain protocol with DWI/ADC and FLAIR.',
-    technique: 'Axial T1W, T2W, FLAIR, DWI, ADC, and Sagittal T1W sequences without contrast.',
+    technique: 'Stroke MRI Brain: Axial T1, T2, FLAIR, DWI/ADC, and Sagittal T1.',
     normalFindings: [
       'Diffusion (DWI/ADC): No acute restricted diffusion to suggest acute territorial infarction or cytotoxic edema.',
       'Brain Parenchyma: Bilateral cerebral and cerebellar hemispheres demonstrate normal signal intensity. No mass effect or midline shift.',
@@ -84,7 +84,7 @@ export const EXTENDED_CLINICAL_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'CT',
     subspecialty: 'Thoracic',
     description: 'Diagnostic contrast-enhanced chest CT for parenchymal and mediastinal review.',
-    technique: 'Helical CT scan of the chest from lung apices through the adrenal glands following IV contrast.',
+    technique: 'Contrast-enhanced helical CT Chest from lung apices to adrenals.',
     normalFindings: [
       'Lungs & Airways: Bilateral lungs are clear without focal consolidation, suspicious nodules, mass, or interstitial thickening.',
       'Pleura: No pleural effusion, pleural thickening, or pneumothorax bilaterally.',
@@ -101,7 +101,7 @@ export const EXTENDED_CLINICAL_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'CT',
     subspecialty: 'Abdominal',
     description: 'Contrast-enhanced abdominopelvic evaluation of solid viscera and bowel.',
-    technique: 'Contrast-enhanced axial and multiplanar CT scan of the abdomen and pelvis from diaphragmatic dome to symphysis pubis.',
+    technique: 'Contrast-enhanced CT Abdomen & Pelvis with multiplanar reformats.',
     normalFindings: [
       'Liver: Normal size and homogeneous parenchymal enhancement. No focal intrahepatic lesion or biliary ductal dilatation.',
       'Gallbladder & Spleen: Gallbladder is distended and thin-walled without radiopaque calculus. Spleen is normal in size and attenuation.',

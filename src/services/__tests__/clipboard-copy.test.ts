@@ -170,16 +170,16 @@ describe('Clipboard & Demographics Formatting Suite', () => {
       expect(result).not.toContain('FINDINGS:\nTechnique');
     });
 
-    it('buildFindingsWithTechnique produces single bolded Technique and Findings headers', () => {
-      // Case 1: Findings already has leading Findings header, technique has no header
+    it('buildFindingsWithTechnique produces single unbolded H3 Technique and Findings headers', () => {
+      // Case 1: Findings already has legacy bolded Findings header, technique has no header
       const f1 = '<h3><strong>Findings</strong></h3><p>• Brain is unremarkable.</p>';
       const res1 = buildFindingsWithTechnique(f1, 'MRI Brain with contrast');
       expect((res1.match(/Technique/g) || []).length).toBe(1);
       expect((res1.match(/Findings/g) || []).length).toBe(1);
-      expect(res1).toContain('<h3><strong>Technique</strong></h3>');
-      expect(res1).toContain('<h3><strong>Findings</strong></h3>');
-      expect(res1).not.toContain('<h3>Technique</h3>');
-      expect(res1).not.toContain('<h3>Findings</h3>');
+      expect(res1).toContain('<h3>Technique</h3>');
+      expect(res1).toContain('<h3>Findings</h3>');
+      expect(res1).not.toContain('<h3><strong>Technique</strong></h3>');
+      expect(res1).not.toContain('<h3><strong>Findings</strong></h3>');
 
       // Case 2: Technique already has HTML header tag from ingestion service
       const f2 = '<h3><strong>Findings</strong></h3><p>• Normal spine.</p>';
@@ -187,7 +187,8 @@ describe('Clipboard & Demographics Formatting Suite', () => {
       const res2 = buildFindingsWithTechnique(f2, t2);
       expect((res2.match(/Technique/g) || []).length).toBe(1);
       expect((res2.match(/Findings/g) || []).length).toBe(1);
-      expect(res2).toContain('<h3><strong>Technique</strong></h3><p>MRI Lumbar Spine protocol</p>');
+      expect(res2).toContain('<h3>Technique</h3><p>MRI Lumbar Spine protocol</p>');
+      expect(res2).not.toContain('<h3><strong>');
     });
   });
 });

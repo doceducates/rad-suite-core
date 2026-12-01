@@ -26,6 +26,8 @@ describe('Unified Single Source of Truth Template Service (Option B)', () => {
       expect(tpl.id).toBeTruthy();
       expect(tpl.name).toBeTruthy();
       expect(tpl.technique.trim().length).toBeGreaterThan(15);
+      expect(tpl.technique.trim().length).toBeLessThanOrEqual(95);
+      expect(tpl.technique).not.toContain('\n');
       expect(tpl.normalFindings.length).toBeGreaterThanOrEqual(2);
       expect(tpl.defaultImpression.trim().length).toBeGreaterThan(15);
 

@@ -280,7 +280,7 @@ export async function registerUser(input: RegisterUserInput): Promise<{ user: Us
 
   const masterAdminEmails = [
     'mudassir@radsuite.pk',
-    process.env.INITIAL_ADMIN_EMAIL || 'admin@radsuite.org',
+    process.env.INITIAL_ADMIN_EMAIL || '',
     process.env.MASTER_ADMIN_EMAIL || '',
   ].filter(Boolean).map((e) => e.toLowerCase());
 

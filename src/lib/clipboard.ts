@@ -6,6 +6,7 @@
 import {
   htmlToClinicalText,
   stripClinicalCommentMarks,
+  normalizeSectionHeadingTags,
   formatFullClinicalReport,
   FullClinicalReportParams,
 } from './clinical-format';
@@ -77,7 +78,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
  */
 export async function copyRichHtmlToClipboard(html: string, fallbackPlainText?: string): Promise<boolean> {
   if (!html || typeof html !== 'string') return false;
-  const cleanHtml = stripClinicalCommentMarks(html);
+  const cleanHtml = normalizeSectionHeadingTags(stripClinicalCommentMarks(html));
   const plainText = fallbackPlainText || htmlToClinicalText(cleanHtml);
 
   const nav = typeof navigator !== 'undefined' ? navigator : (typeof window !== 'undefined' ? window.navigator : undefined);

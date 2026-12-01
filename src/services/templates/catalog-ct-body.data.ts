@@ -8,7 +8,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Thoracic',
     subtitle: 'CT CHEST',
     description: 'Contrast-enhanced helical volumetric CT examination of thorax.',
-    technique: 'Contrast-enhanced helical volumetric CT acquisition from lung apices through bilateral adrenal glands.',
+    technique: 'Contrast-enhanced helical CT Chest from lung apices to adrenals.',
     normalFindings: [
       'Lungs & Airway: Both lungs are clear and well-expanded without focal consolidation, ground-glass opacity, bronchiectatic changes, or pleural-based lesion. No evidence of pulmonary nodule, mass lesion or cavitation seen.',
       'Trachea & Esophagus: The trachea is central and bronchi are patent. The esophagus is normal in caliber without focal mural thickening.',
@@ -28,7 +28,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Thoracic',
     subtitle: 'HRCT CHEST',
     description: 'High-resolution thin-section CT of lung parenchyma for interstitial lung disease.',
-    technique: 'High-resolution volumetric CT acquisition of the thorax with thin 1.0 mm collimation and high-frequency lung algorithm.',
+    technique: 'Non-contrast HRCT Thorax (1.0 mm thin-slice lung algorithm).',
     normalFindings: [
       'Lungs & Airway: Both lungs are well-expanded without focal consolidation, ground-glass opacity, bronchiectatic changes, or pleural-based lesion. No evidence of pulmonary nodule, mass lesion or cavitation seen.',
       'Trachea & Esophagus: The trachea is central and bronchi are patent. The esophagus is normal in caliber without focal mural thickening.',
@@ -47,7 +47,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'CT ABDOMEN & PELVIS',
     description: 'Comprehensive contrast-enhanced helical CT of abdominopelvic viscera.',
-    technique: 'Contrast-enhanced helical volumetric CT acquisition from diaphragmatic domes through pubic symphysis with multiplanar reformations.',
+    technique: 'Contrast-enhanced helical CT Abdomen & Pelvis with multiplanar reformats.',
     normalFindings: [
       'Hepatobiliary System: The liver demonstrates normal size, contour, attenuation, and homogeneous enhancement without focal lesion. The portal vein and hepatic veins are patent. The intra and extra-hepatic biliary channels are unremarkable. Gallbladder is distended with no evidence of intraluminal calcific hyperdensity seen. No peri-cholecystic fat stranding, wall thickening or collection is seen.',
       'Spleen & Pancreas: Spleen is normal in size and contour. Pancreas is normal in contour and enhancement pattern/attenuation with no focal lesion or pancreatic duct dilatation is seen. No peri-pancreatic fat stranding, acute inflammatory changes or collection is seen.',
@@ -68,7 +68,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'CT PELVIS',
     description: 'Contrast-enhanced helical CT scan of the pelvis and pelvic sidewalls.',
-    technique: 'Contrast-enhanced helical CT scan of the pelvis from the iliac crests through the perineum.',
+    technique: 'Contrast-enhanced helical CT Pelvis from iliac crests to perineum.',
     normalFindings: [
       'Urinary Bladder: The urinary bladder is adequately distended with smooth walls and normal mural thickness. No focal mural thickening, calculus, or intraluminal filling defect is identified. No adjacent fat stranding seen.',
       'Pelvic Viscera: Visualized pelvic viscera are unremarkable (Female: The uterus is normal in size and attenuation. The cervix is unremarkable. Both ovaries are normal in size without adnexal mass. No hydrosalpinx or tubo-ovarian collection is identified / Male: The prostate gland is normal in size and attenuation. Seminal vesicles are symmetric and unremarkable).',
@@ -87,7 +87,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'CT KUB',
     description: 'Non-contrast low-dose helical CT of kidneys, ureters, and bladder for urolithiasis.',
-    technique: 'Non-contrast CT KUB examination of kidneys, ureters, and bladder from upper renal poles to pubic symphysis.',
+    technique: 'Non-contrast CT KUB from renal upper poles to pubic symphysis.',
     normalFindings: [
       'Kidneys: Both kidneys are normal in size, shape, position, and attenuation. Both kidneys demonstrate normal bipolar dimensions and parenchymal thickness. No renal calculus, hydronephrosis, hydroureter, or focal renal lesion is identified.',
       'Ureters: Both ureters are normal in course and caliber without evidence of ureteric calculus or periureteric stranding.',
@@ -105,7 +105,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'CT RENAL PROTOCOL',
     description: 'Multiphasic CT protocol: non-contrast, nephrographic, and excretory phases.',
-    technique: 'Multiphasic CT evaluation of the kidneys including Non-contrast, Nephrographic, and Excretory urographic phases.',
+    technique: 'Multiphasic CT Renal Protocol (non-contrast, nephrographic, excretory).',
     normalFindings: [
       'Non-Enhanced Phase: Both kidneys are normal in size, shape, and position. Both kidneys demonstrate normal bipolar dimensions and parenchymal thickness. No renal, ureteric, or vesical calculus is identified. No hyperdense renal lesion, hydronephrosis, hydroureter, or perinephric stranding is seen.',
       'Nephrographic Phase: Both kidneys demonstrate symmetric nephrographic enhancement with preserved corticomedullary differentiation. No focal enhancing renal mass, cortical scar, infarct, or perinephric collection is identified.',
@@ -122,7 +122,7 @@ export const CATALOG_CT_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: 'CT RENAL ANGIOGRAPHY',
     description: 'Renal vascular anatomy and donor evaluation with arterial and excretory phases.',
-    technique: 'Multiphasic renal CT evaluation including non-contrast, arterial angiographic, and delayed excretory phases with 3D vascular reformations.',
+    technique: 'Multiphasic CT Renal Angiography (plain, arterial, excretory, 3D MIP).',
     normalFindings: [
       'Renal Parenchyma: Both kidneys are normal in size, shape, orientation and position. Spontaneous symmetric nephrograms are demonstrated bilaterally with no focal renal mass, cyst, calculus or hydronephrosis.',
       'Right Kidney: Longitudinal diameter and cortical thickness are within normal limits. Renal artery is single, of normal caliber, dividing at renal hilum. Renal vein is single, normally draining into IVC. Collecting system is normal with single ureter draining normally into bladder.',

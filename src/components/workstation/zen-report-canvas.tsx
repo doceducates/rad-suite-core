@@ -162,7 +162,12 @@ export function ZenReportCanvas({
     const signatureHtml = pgrName?.trim() && pgrName.trim() !== 'Resident Radiologist'
       ? `<p><br></p><p><strong>Reported by: </strong><em>${pgrName.trim()}</em></p>`
       : '';
-    setReport((prev) => ({ ...prev, findings: findingsHtml, impression: `${impressionLines}${signatureHtml}` }));
+    setReport((prev) => ({
+      ...prev,
+      technique: tpl.technique || prev.technique,
+      findings: findingsHtml,
+      impression: `${impressionLines}${signatureHtml}`,
+    }));
     setTemplateRev((r) => r + 1);
   };
 

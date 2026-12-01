@@ -8,7 +8,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI HIP JOINT',
     description: 'Multiplanar MRI of hip joints, femoral heads, acetabular labrum, and pelvic girdle.',
-    technique: 'Multiplanar Coronal T1, T2, PDFS, Sagittal T2, and Axial PDFS sequences through the bilateral hip joints and pelvis.',
+    technique: 'MRI Hips: Coronal T1/T2/PDFS, Sagittal T2, and Axial PDFS sequences.',
     normalFindings: [
       'Femoral Heads & Alignment: The bilateral femoral heads are well seated within the acetabula with preserved alignment.',
       'Joint Spaces & Cartilage: The bilateral hip joint spaces are maintained with preserved articular cartilage. No significant joint effusion, synovial thickening, or intra-articular loose body is identified.',
@@ -26,7 +26,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI FEMUR',
     description: 'Multiplanar MRI of the femoral shaft and thigh muscular compartments.',
-    technique: 'Multiplanar T1, T2, STIR, and fat-suppressed sequences through the length of the femur and thigh.',
+    technique: 'MRI Femur: Multiplanar T1, T2, STIR, and fat-suppressed sequences.',
     normalFindings: [
       'Femoral Shaft & Marrow: Normal alignment and morphology of the femur, with normal MR signal. No focal lesion, edema, cortical breach, or periosteal reaction is identified.',
       'Muscular Compartments: The compartmental musculature of the thigh demonstrates normal bulk and signal intensity. The intermuscular fat planes are preserved.',
@@ -44,7 +44,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI KNEE JOINT',
     description: 'High-resolution multiplanar MRI of knee joint, cruciate ligaments, menisci, and cartilage.',
-    technique: 'Multiplanar Sagittal T1, T2, PDFS, Coronal T1, PDFS, and Axial PDFS sequences through the knee joint.',
+    technique: 'MRI Knee: Sagittal T1/T2/PDFS, Coronal T1/PDFS, and Axial PDFS.',
     normalFindings: [
       'Cruciate Ligaments: The anterior cruciate ligament (ACL) and posterior cruciate ligament (PCL) are intact with normal signal characteristics.',
       'Menisci: The medial and lateral menisci are normal in morphology and signal intensity with no evidence of meniscal tear or extrusion.',
@@ -63,7 +63,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI TIBIA / FIBULA',
     description: 'Multiplanar MRI of tibia, fibula, and leg muscular compartments.',
-    technique: 'Multiplanar T1, T2, STIR, and fat-suppressed sequences through the length of the lower leg.',
+    technique: 'MRI Leg (Tibia/Fibula): Multiplanar T1, T2, STIR, and PDFS FS.',
     normalFindings: [
       'Tibia, Fibula & Marrow: Normal alignment and morphology of the tibia and fibula, with preserved cortical outlines and normal marrow signal intensity on all sequences. No focal osseous lesion, marrow edema, stress fracture, or cortical destruction is identified.',
       'Muscular Compartments: The visualized muscle compartments appear normal in bulk and signal intensity. Intermuscular fat planes are well preserved.',
@@ -80,7 +80,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI FOOT & ANKLE',
     description: 'High-resolution multiplanar MRI of ankle ligaments, tendons, and hindfoot joints.',
-    technique: 'Multiplanar Sagittal T1, T2, Coronal PDFS, and Axial T2/PDFS sequences through the ankle and hindfoot.',
+    technique: 'MRI Ankle & Foot: Sagittal T1/T2, Coronal PDFS, and Axial T2/PDFS.',
     normalFindings: [
       'Osseous Structures & Marrow: The bones of the ankle and foot demonstrate normal alignment and MR signals without evidence of acute fracture, dislocation, cortical erosions or bone marrow edema.',
       'Tendons: Visualized flexor tendons are normal in appearance. The peroneal tendons are intact without subluxation, and the extensor tendons are preserved. The Achilles tendon is intact with no signs of tendinopathy or tear.',
@@ -98,7 +98,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI FOOT',
     description: 'Dedicated MRI of midfoot, forefoot, metatarsals, and plantar aponeurosis.',
-    technique: 'Multiplanar Sagittal, Coronal, and Axial T1, T2, and PDFS sequences through the foot.',
+    technique: 'MRI Foot: Multiplanar Sagittal, Coronal, and Axial T1, T2, and PDFS.',
     normalFindings: [
       'Alignment & Bones: There is no evidence of fracture, dislocation or significant joint effusion.',
       'Marrow Signals: Marrow signal is normal in appearance throughout the visualized tarsal, metatarsal, and phalangeal bones.',
@@ -116,7 +116,7 @@ export const CATALOG_MRI_MSK_LOWER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI SACROILIAC JOINTS',
     description: 'Dedicated oblique coronal and axial STIR and T1 MRI for sacroiliitis / spondyloarthropathy.',
-    technique: 'Semi-coronal (oblique) and semi-axial T1, T2, STIR, and fat-suppressed post-contrast sequences angled parallel and perpendicular to the sacral plateau.',
+    technique: 'MRI SI Joints: Oblique coronal/axial T1, T2, STIR, and post-contrast T1+C.',
     normalFindings: [
       'Sacrum & Iliac Bones: The visualized sacrum and iliac bones demonstrate normal marrow signal intensity with no focal marrow edema, marrow replacing lesion, fracture, or inflammatory changes.',
       'Sacroiliac Articulations: The bilateral sacroiliac joints demonstrate normal alignment and preserved joint spaces. The articular margins are smooth and intact. No joint effusion, synovial thickening, or periarticular soft tissue edema is seen.',

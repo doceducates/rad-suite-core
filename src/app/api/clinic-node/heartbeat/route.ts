@@ -9,29 +9,12 @@ import {
 import { indexHospitalPacsStudies } from '@/services/hospital-pacs-index.service';
 import { inferModality } from '@/lib/modality-inference';
 import { getClinicScriptManifest } from '@/services/clinic-node-manifest.service';
+import { isClinicTokenAuthorized } from '@/lib/clinic-node-auth';
 import { HeartbeatSchema } from './schema';
 
 
-function isTokenAuthorized(req: NextRequest): boolean {
-  const authHeader = req.headers.get('authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  const configuredSecret = process.env.CLINIC_NODE_SECRET?.trim();
-
-  if (configuredSecret && configuredSecret.length > 0) {
-    return token === configuredSecret || req.headers.get('x-clinic-token') === configuredSecret;
-  }
-
-  // Security Invariant: Require explicit secret in production
-  if (process.env.NODE_ENV === 'production') {
-    return false;
-  }
-
-  const devSecret = 'clinic-secret-token';
-  return token === devSecret || req.headers.get('x-clinic-token') === devSecret;
-}
-
 export async function GET(req: NextRequest) {
-  if (!isTokenAuthorized(req)) {
+  if (!isClinicTokenAuthorized(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
   }
   const nodeId = req.nextUrl.searchParams.get('nodeId') || undefined;
@@ -42,7 +25,7 @@ export async function GET(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    if (!isTokenAuthorized(req)) {
+    if (!isClinicTokenAuthorized(req)) {
       return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
     }
     const body = await req.json();
@@ -63,7 +46,7 @@ export async function PUT(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    if (!isTokenAuthorized(req)) {
+    if (!isClinicTokenAuthorized(req)) {
       return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
     }
 

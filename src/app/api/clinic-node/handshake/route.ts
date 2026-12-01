@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handshakeClinicNode } from '@/services/clinic-node-registration.service';
+import { isClinicOrSessionAuthorized } from '@/lib/clinic-node-auth';
 import { z } from 'zod';
 
 const HandshakeSchema = z.object({
@@ -12,28 +13,10 @@ const HandshakeSchema = z.object({
   requestedNodeId: z.string().optional(),
 });
 
-function isTokenAuthorized(req: NextRequest): boolean {
-  const authHeader = req.headers.get('authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  const configuredSecret = process.env.CLINIC_NODE_SECRET?.trim();
-
-  if (configuredSecret && configuredSecret.length > 0) {
-    return token === configuredSecret || req.headers.get('x-clinic-token') === configuredSecret;
-  }
-  if (process.env.NODE_ENV === 'production') {
-    return false;
-  }
-  const devSecret = 'clinic-secret-token';
-  return token === devSecret || req.headers.get('x-clinic-token') === devSecret;
-}
-
 export async function POST(req: NextRequest) {
   try {
-    if (!isTokenAuthorized(req)) {
-      const cookie = req.cookies.get('rad_suite_session')?.value || req.cookies.get('rad_session')?.value;
-      if (!cookie) {
-        return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
-      }
+    if (!(await isClinicOrSessionAuthorized(req))) {
+      return NextResponse.json({ success: false, error: 'Unauthorized clinic token' }, { status: 401 });
     }
 
     const body = await req.json().catch(() => ({}));

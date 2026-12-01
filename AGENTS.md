@@ -77,7 +77,7 @@ Any developer or AI agent modifying this codebase MUST strictly follow these fou
 - Reference: [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md).
 
 ## 13. Two-Tier PACS Ingestion & Anti-Choking Invariant
-- **Tier 1 (LAN Harvest & Anti-Choking Guard)**: Free Gigabit LAN harvest via `harvestSchedule`. `bypassKeywords: true` is STRICTLY PROHIBITED during daytime scanning shifts (08:00–17:00)—pulling 2,000+ slice studies exhausts the PACS association pool (2–5 threads), crashing port 8040 (`ECONNREFUSED`) and blocking Siemens scanner auto-pushes. Daytime harvest MUST strictly filter by modality (`MR`) and keywords (`spine`, `cervical`, `lumbar`). Vitrea (`VITREACONSOLE` at `192.168.0.151:3003`, AET `QRSCP`) serves as secondary LAN ingestion.
+- **Tier 1 (LAN Harvest & Anti-Choking Guard)**: Free Gigabit LAN harvest via `harvestSchedule`. `bypassKeywords: true` is STRICTLY PROHIBITED during daytime scanning shifts (08:00–17:00)—pulling 2,000+ slice studies exhausts the PACS association pool (2–5 threads), crashing port 8040 (`ECONNREFUSED`) and blocking Siemens scanner auto-pushes. Daytime harvest MUST strictly filter by modality (`MR`) and keywords (`spine`, `cervical`, `lumbar`). Vitrea (`VITREACONSOLE` at `<LAN_WORKSTATION_IP>:3003`, AET `QRSCP`) serves as secondary LAN ingestion.
 - **Tier 2 (WAN Sync Filter)**: Limited internet upload to VPS/S3 is governed strictly by `syncRules`. Evaluate `matchesSyncRules()` at the study level BEFORE queueing or generating slice tasks. Non-matching studies remain in sandbox without uploading.
 - **Tier 3/4 (VPS Hot-Staging & Polite Archival)**: VPS retains recent cases (today/yesterday) for 2–3 days / 10 GB quota, serving them directly to web viewer (0–1ms). Background archiver paces S3 uploads (250ms delay, 429 backoff) and only prunes studies once synced to S3. Reference: [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md).
 
@@ -111,7 +111,7 @@ When working on specific features, refer to the authoritative documentation file
 | **Cloud Storage & S3 Mirror** | [`docs/architecture/storage-and-cloud.md`](docs/architecture/storage-and-cloud.md) | S3 path-style, Ceph throttling, taxonomy, LRU disk cache, RadiAnt ZIP |
 | **S3 Archival & DICOM Staging** | [`docs/architecture/S3_ARCHIVAL_AND_STAGING_ARCHITECTURE.md`](docs/architecture/S3_ARCHIVAL_AND_STAGING_ARCHITECTURE.md) | Zero loose DCM in S3, VPS consolidated ZIP, 22MB multipart, UNSIGNED-PAYLOAD, Bot API disk mount |
 | **Hospital PACS & Storage Sources** | [`docs/architecture/pacs-and-sources.md`](docs/architecture/pacs-and-sources.md) | DIMSE C-GET, hospital PACS direct harvester, 5-tier federated aggregator |
-| **Two-Tier PACS & Anti-Choking** | [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md) | Port 8040 anti-choking invariant, daytime focused keywords, Vitrea 192.168.0.151 ingestion, scanner recovery |
+| **Two-Tier PACS & Anti-Choking** | [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](docs/architecture/hospital-pacs-stability-and-vitrea.md) | Port 8040 anti-choking invariant, daytime focused keywords, Vitrea LAN ingestion, scanner recovery |
 | **Clinic PC Edge Nodes** | [`docs/architecture/clinic-pc-nodes.md`](docs/architecture/clinic-pc-nodes.md) | Reverse-command heartbeat, Windows Session 0 service, SigV4 edge, OTA |
 | **Edge Node Rules & Invariants** | [`docs/architecture/clinic-edge-node-rules.md`](docs/architecture/clinic-edge-node-rules.md) | Zero loose DCM in S3, two-tier staging, keyword bypass rules, DIMSE protection |
 | **Edge Commands & Diagnostics** | [`docs/architecture/edge-node-remote-commands.md`](docs/architecture/edge-node-remote-commands.md) | Reverse-heartbeat relay, Base64 PowerShell loader, Session 0 PATH, multi-node targeting, DIMSE concurrency |
@@ -137,7 +137,7 @@ When working on specific features, refer to the authoritative documentation file
 - **Tamper-Evident Audit**: Every tool execution triggers `auditService.log()`. Reference: [`docs/architecture/mcp-and-ai-agent-connectivity.md`](docs/architecture/mcp-and-ai-agent-connectivity.md).
 
 ## 18. Clinical Reporting & Impression Synthesis Invariant
-- **Strict 2-Heading Official Template (Default)**: All clinical reports default strictly to LGH Official standard: `<h3><strong>Technique</strong></h3>` and `<h3><strong>Findings</strong></h3>`. Zero intermediate subheadings inside Findings (no `Alignment:`, `Soft Tissues:`, etc.)—pure bullet points `<ul><li><p>...</p></li></ul>` only. Bold abnormal terms inline.
+- **Strict 2-Heading Official Template (Default)**: All clinical reports default strictly to LGH Official standard: `<h3>Technique</h3>` and `<h3>Findings</h3>` (Heading 3 without `<strong>` bold wrappers, and concise 1-liner Technique preserving MRI sequence names / CT phases). Zero intermediate subheadings inside Findings (no `Alignment:`, `Soft Tissues:`, etc.)—pure bullet points `<ul><li><p>...</p></li></ul>` only. Bold abnormal terms inline.
 - **Impression Synthesis & Subsumption Rule**: Impressions MUST be concise clinical syntheses (1–2 bullet points maximum). Never repeat findings. Subsume disc desiccation, osteophytes, and minor bulges into the primary spondylosis diagnosis. Omit non-compressive upper levels when dominant lower pathology exists. Zero measurements or clock hours in impression.
 - **Age-Gated Diagnostic Rule & Age Verification**: Patients under 30 must never be diagnosed with "spondylosis" (report as "mild disc bulges", "Schmorl's nodes", or "muscular spasm"). Never rely solely on scanner console DICOM age tags (`0010,1010`) which are frequently mistyped at registration (e.g. 11Y vs 27Y); verify clinical concordance and always give precedence to radiologist dictation.
 - **Voice Transcription Discrepancy Gate**: If voice-to-text repeats the same level/structure with conflicting findings or ambiguous swaps (e.g. ACL vs PCL), the AI MUST NOT guess or silently invert. If unambiguous upgrade, apply and highlight prominently (`⚠️ Clarification: ...`); if ambiguous, MUST ask the radiologist before saving.
@@ -145,15 +145,15 @@ When working on specific features, refer to the authoritative documentation file
 - Reference: [`docs/reporting/CLINICAL_REPORTING_RULES.md`](docs/reporting/CLINICAL_REPORTING_RULES.md).
 
 ## 19. Strict VPS Decoupling Invariant (Rad Suite Core vs DocEducates Atlas)
-- **100% Physical & Architectural Separation**: Rad Suite Core and DocEducates Atlas are two completely separate, independent projects on the VPS (`178.238.231.54`):
+- **100% Physical & Architectural Separation**: Rad Suite Core and DocEducates Atlas are two completely separate, independent projects on the VPS (`<VPS_IP>`):
   1. **Clinical Workstation (Rad Suite Core)**:
-     - VPS: `/www/wwwroot/radiology.sehatai.org` (Port `4125`, SQLite `radsuite.db`, aaPanel host node daemon).
+     - VPS: `<VPS_CORE_DIR>` (Port `4125`, SQLite `radsuite.db`, host node daemon).
      - Scope: Clinical hospital reporting, PACS DIMSE C-GET/C-FIND, Punjab HMIS sync, voice dictation, doctor/resident RBAC.
   2. **Educational Academy (DocEducates Atlas)**:
-     - VPS: `/www/wwwroot/atlas.doceducates.com` (Port `4128`, SQLite `atlas.db`, Systemd `doceducates-atlas.service`).
+     - VPS: `<VPS_ATLAS_DIR>` (Port `4128`, SQLite `atlas.db`, Systemd `doceducates-atlas.service`).
      - Scope: 2D eAnatomy cross-sectional viewer, 3D anatomical body models, student quiz/bookmarks, student auth.
 - **Independent Build & Deployment Isolation**: Each project maintains its own isolated codebase, `package.json`, `.next/` build artifact, dependencies, and database. Building, restarting, or modifying Rad Suite Core will **NEVER** rebuild, restart, or impact Atlas.
-- **Nginx Static Serving**: Nginx directly serves `/_next/static/` via kernel `sendfile` from each project's respective root (`/www/wwwroot/radiology.sehatai.org/.next/static/` and `/www/wwwroot/atlas.doceducates.com/.next/static/`). Slices are served via protected internal Nginx aliases without duplicating the 732MB `.radatlas` binaries.
+- **Nginx Static Serving**: Nginx directly serves `/_next/static/` via kernel `sendfile` from each project's respective root (`<VPS_CORE_DIR>/.next/static/` and `<VPS_ATLAS_DIR>/.next/static/`). Slices are served via protected internal Nginx aliases without duplicating the 732MB `.radatlas` binaries.
 - Reference: [`docs/architecture/dual-instance-vps-deployment.md`](docs/architecture/dual-instance-vps-deployment.md).
 
 ## 20. Universal Background Task & Cancellability Invariant

@@ -45,31 +45,31 @@ Analysis of the official Vitrea server backup (`Vitrea_Server_Backup_2026-10-21_
 ### Vitrea Server Architecture:
 - **Hostname**: `VITREACONSOLE`
 - **Network Interface**:
-  - Adapter: Intel(R) I210 Gigabit Network Connection (`3C-52-82-70-C4-45`)
-  - IPv4 Address: **`192.168.0.151`** (Static, Subnet `255.255.255.0`, Gateway: *None*)
-  - Isolated Subnet: Communicates strictly within the local reporting room subnet `192.168.0.0/24`.
+  - Adapter: Gigabit Network Connection (`<MAC_ADDRESS>`)
+  - IPv4 Address: **`<LAN_WORKSTATION_IP>`** (Static, Subnet `255.255.255.0`, Gateway: *None*)
+  - Isolated Subnet: Communicates strictly within the local reporting room subnet `<LAN_SUBNET>/24`.
 - **DICOM Endpoints**:
   - **Storage SCP (Incoming Receiver)**: `VI.Enterprise.Servers.Acceptor` listening on **Port 3002**.
   - **Query / Retrieve SCP**: `VI.VIMS.Services.QRSCP.Service.exe` listening on **Port 3003** with AE Title **`QRSCP`**.
 - **Windows File Shares (SMB)**:
-  - `E$` shared at `\\192.168.0.151\E$`.
+  - `E$` shared at `\\<LAN_WORKSTATION_IP>\E$`.
   - Primary patient image stores: `E:\VitreaData\Patients\` and `E:\DICOMReceive\`.
 
 ### Secondary Harvest Configuration:
-When the Vitrea PC is powered ON in the reporting room and reachable from the Clinic PC (`192.168.0.104`), Orthanc can harvest studies directly:
+When the Vitrea PC is powered ON in the reporting room and reachable from the Clinic PC (`<CLINIC_PC_LAN_IP>`), Orthanc can harvest studies directly:
 ```json
 {
   "DicomModalities": {
     "VITREA": {
       "AET": "QRSCP",
-      "Host": "192.168.0.151",
+      "Host": "<LAN_WORKSTATION_IP>",
       "Port": 3003,
       "Manufacturer": "ClearCanvas"
     }
   }
 }
 ```
-*Note*: Because Vitrea has no default gateway configured, communication MUST originate from an adapter on the same `192.168.0.0/24` subnet (the Clinic PC's `Wireless LAN adapter Wi-Fi` at `192.168.0.104`).
+*Note*: Because Vitrea has no default gateway configured, communication MUST originate from an adapter on the same `<LAN_SUBNET>/24` subnet (the Clinic PC's Wi-Fi adapter at `<CLINIC_PC_LAN_IP>`).
 
 ---
 

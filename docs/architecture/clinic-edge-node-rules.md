@@ -64,9 +64,9 @@ This document defines the strict operational rules, data invariants, and failure
 
 ## 5. Scanner-Local vs. Central PACS Discrepancies
 - In hospital clinical environments, studies may appear in HMIS or on the MRI console before reaching the central PACS server (`HMIS_PACS`):
-  - **Auto-push stalls**: If the MRI scanner technician did not send the completed study to `192.168.1.100`, or sent it only to the 3D workstation (Vitrea at `192.168.0.151`), central PACS C-FIND will return 0 results.
+  - **Auto-push stalls**: If the MRI scanner technician did not send the completed study to `<PACS_HOST>`, or sent it only to the 3D workstation (Vitrea at `<LAN_WORKSTATION_IP>`), central PACS C-FIND will return 0 results.
   - **Resolution**:
-    1. Technicians can push directly to Orthanc (`172.29.40.103:11115` AET `RADIANT`).
+    1. Technicians can push directly to Orthanc (`<CLINIC_PC_IP>:11115` AET `RADIANT`).
     2. Radiologists can export cases from Vitrea/RadiAnt and import directly via the Rad Suite Workstation Import UI (`/workspace`).
 
 ---

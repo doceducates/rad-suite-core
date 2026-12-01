@@ -10,7 +10,7 @@ export const CATALOG_XRAY_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'X-Ray',
     subspecialty: 'Thoracic',
     description: 'Standard posteroanterior erect chest radiograph.',
-    technique: 'Standard posteroanterior (PA) erect projection of the chest taken in full suspended inspiration.',
+    technique: 'Standard posteroanterior (PA) erect chest radiograph in full inspiration.',
     normalFindings: [
       'Lungs & Pleura: The lungs are clear and symmetrically aerated. No focal consolidation, suspicious pulmonary nodule, mass, or active parenchymal infiltrate. Both costophrenic angles and cardiophrenic sulci are sharp. No pleural effusion or pneumothorax.',
       'Mediastinum & Heart: Cardiac silhouette is normal in position and dimensions with cardiothoracic ratio < 50%. Aortic knob, mediastinal contours, and hilar regions are unremarkable. Trachea is central.',
@@ -39,7 +39,7 @@ export const CATALOG_XRAY_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'X-Ray',
     subspecialty: 'Musculoskeletal',
     description: 'Radiographic evaluation of lumbar lordosis, vertebral bodies, and disc spaces.',
-    technique: 'Anteroposterior (AP) and lateral projections of the lumbosacral spine in recumbent/erect position.',
+    technique: 'Anteroposterior (AP) and lateral radiographs of the lumbosacral spine.',
     normalFindings: [
       'Alignment: Normal lumbar lordosis is preserved. No scoliosis or listhesis on neutral lateral view.',
       'Vertebral Bodies: Vertebral body heights and disc spaces from L1 to S1 are well maintained without acute fracture, collapse, or erosive change.',

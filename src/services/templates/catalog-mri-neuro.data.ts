@@ -8,7 +8,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Neuroradiology',
     subtitle: 'MRI BRAIN PLAIN',
     description: 'Multiplanar non-contrast MRI brain protocol with diffusion and FLAIR sequences.',
-    technique: 'Multiplanar, Multi Echo, Axial and Sagittal, T1, T2, FLAIR, DWI/ADC, and T2* gradient-echo sequences without contrast.',
+    technique: 'Non-contrast MRI Brain: T1, T2, FLAIR, DWI/ADC, and T2* GRE sequences.',
     normalFindings: [
       'Brain Parenchyma: Normal cerebral parenchymal signal intensity on all sequences, with preserved grey–white matter differentiation. No focal intra/extra-axial mass lesion is identified.',
       'Diffusion & Hemorrhage: No abnormal area of restricted diffusion is seen to suggest acute infarction. No evidence of intracranial haemorrhage is noted.',
@@ -28,7 +28,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Neuroradiology',
     subtitle: 'MRI BRAIN WITH CONTRAST',
     description: 'Multiplanar pre- and post-contrast MRI brain protocol for tumor, infection, or demyelinating disease.',
-    technique: 'Multiplanar, Multi Echo, Axial and Sagittal, T1, T2, FLAIR, DWI/ADC, and post-contrast T1 weighted sequences in multiple planes.',
+    technique: 'Pre/post-contrast MRI Brain: T1, T2, FLAIR, DWI/ADC, and T1+C sequences.',
     normalFindings: [
       'Brain Parenchyma: Normal cerebral parenchymal signal intensity on all sequences, with preserved grey–white matter differentiation. No focal intra/extra-axial mass lesion is identified.',
       'Diffusion & Hemorrhage: No abnormal area of restricted diffusion is seen to suggest acute infarction. No evidence of intracranial haemorrhage is noted.',
@@ -49,7 +49,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Neuroradiology',
     subtitle: 'MRI BRAIN STROKE / DWI',
     description: 'Rapid MRI stroke protocol prioritizing DWI, ADC, FLAIR, and vascular patency.',
-    technique: 'Multiplanar imaging including Axial DWI (b=0, b=1000), ADC map, Axial FLAIR, Axial T2, Axial T2* GRE, and 3D TOF MRA of intracranial circulation.',
+    technique: 'Stroke MRI Brain: Axial DWI/ADC, FLAIR, T2, T2* GRE, and 3D TOF MRA.',
     normalFindings: [
       'Brain Parenchyma: Normal cerebral parenchymal signal intensity on all sequences, with preserved grey–white matter differentiation. No focal intra/extra-axial mass lesion is identified.',
       'Diffusion Weighted Imaging (DWI): Diffusion-weighted imaging (DWI) and corresponding ADC maps demonstrate no area of restricted diffusion to suggest acute ischemic infarction.',
@@ -67,7 +67,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: '3D TOF MRA BRAIN',
     description: '3D Time-of-Flight non-contrast MR angiography of Circle of Willis and intracranial circulation.',
-    technique: '3D Time-of-Flight (TOF) non-contrast magnetic resonance angiography of the intracranial circulation with multiplanar MIP reformations.',
+    technique: 'Non-contrast 3D TOF MRA Brain with multiplanar MIP reformats.',
     normalFindings: [
       'Major Intracranial Arteries: Normal opacification and caliber of the major arteries of the anterior and posterior circulations.',
       'Internal Carotid Arteries: The intracranial segments of the internal carotid arteries are symmetric and show preserved flow-related signal.',
@@ -85,7 +85,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: 'MR VENOGRAPHY (MRV)',
     description: '2D/3D Time-of-Flight or phase-contrast MR venography of intracranial dural venous sinuses.',
-    technique: '2D/3D Time-of-Flight (TOF) MR venography of the intracranial dural venous sinuses with targeted MIP reconstructions.',
+    technique: '2D/3D TOF MR Venography (MRV) Brain with MIP reconstructions.',
     normalFindings: [
       'Dural Venous System: Normal opacification and flow-related signal within the intracranial venous system.',
       'Sagittal & Straight Sinuses: The superior sagittal sinus, inferior sagittal sinus, and straight sinus are well visualized throughout their course, with normal caliber.',
@@ -103,7 +103,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Neuroradiology',
     subtitle: 'MR SPECTROSCOPY (MRS)',
     description: 'Single-voxel and multi-voxel proton MRS (1H-MRS) for brain metabolic profiling.',
-    technique: 'Single-voxel and multi-voxel proton MR spectroscopy (1H-MRS) acquired at short (TE 35 ms) and intermediate/long (TE 144 ms) echo times.',
+    technique: 'Single/multi-voxel 1H-MRS Brain at short (35 ms) and long (144 ms) TE.',
     normalFindings: [
       'Spectral Profile: The acquired spectra demonstrate normal metabolic profile.',
       'Metabolite Resonances: There is a prominent N-acetyl-aspartate peak, consistent with preserved neuronal integrity. Choline (Cho) peak is within normal limits. Creatine (Cr) peak is maintained, reflecting normal energy metabolism.',
@@ -120,7 +120,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'MRI ORBITS WITH CONTRAST',
     description: 'High-resolution fat-suppressed orbital MRI for optic neuritis, orbital mass, or ophthalmoplegia.',
-    technique: 'Multiplanar T1, T2, fat-suppressed T2, and post-contrast fat-saturated T1 sequences through the orbits, optic chiasm, and brain.',
+    technique: 'MRI Orbits with contrast: T1, T2, fat-suppressed T2, and T1+C FS.',
     normalFindings: [
       'Globes & Retrobulbar Space: Both globes are normal in size, shape, and signal intensity. No intraocular mass lesion is identified. No retrobulbar mass is seen.',
       'Optic Nerves & Chiasm: The optic nerves are normal in caliber and signal intensity bilaterally. The optic nerve sheaths are unremarkable. The optic chiasm and optic tracts demonstrate normal appearance.',
@@ -139,7 +139,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'MRI NECK',
     description: 'Multiplanar MRI evaluation of deep cervical spaces, aerodigestive tract, and lymph nodes.',
-    technique: 'Multiplanar T1, T2, STIR, DWI, and post-contrast fat-suppressed T1 sequences from skull base to thoracic inlet.',
+    technique: 'MRI Neck with contrast: T1, T2, STIR, DWI, and T1+C FS sequences.',
     normalFindings: [
       'Suprahyoid Compartment: Suprahyoid structures including oropharynx, oral cavity, parapharyngeal spaces, and retropharyngeal spaces are unremarkable.',
       'Deep Neck Spaces: The tongue, floor of mouth, buccal spaces, masticator spaces, parapharyngeal spaces, retropharyngeal space, carotid spaces, and submandibular spaces are unremarkable. No abnormal collection or inflammatory change is identified.',
@@ -158,7 +158,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'MRI FACE',
     description: 'Multiplanar soft tissue MRI of the facial spaces, salivary glands, and muscles of mastication.',
-    technique: 'Multiplanar T1, T2, fat-suppressed T2, and post-gadolinium sequences through the facial structures.',
+    technique: 'MRI Face: T1, T2, fat-suppressed T2, and post-contrast T1+C sequences.',
     normalFindings: [
       'Facial Soft Tissues: Normal anatomy of the facial soft tissues. The visualized facial spaces appear unremarkable with preserved fat planes. No focal mass lesion, abnormal collection, or inflammatory changes are identified.',
       'Masticator Muscles: The muscles of mastication are normal in bulk and signal intensity, with no evidence of edema or focal lesion.',
@@ -177,7 +177,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'MRI PARANASAL SINUSES',
     description: 'High-contrast soft tissue MRI of paranasal sinuses, skull base, and orbits.',
-    technique: 'Multiplanar T1, T2, fat-saturated T2, DWI, and post-contrast T1 sequences of the sinonasal cavities and anterior skull base.',
+    technique: 'MRI PNS: T1, T2, fat-suppressed T2, DWI, and T1+C sequences.',
     normalFindings: [
       'Paranasal Sinuses: The frontal, ethmoidal, maxillary and sphenoidal sinuses are well developed and normally aerated, with no evidence of mucosal thickening, air-fluid levels, or focal soft tissue lesion.',
       'Osteomeatal Complexes: The osteomeatal complexes are patent bilaterally with no obstruction noted.',
@@ -196,7 +196,7 @@ export const CATALOG_MRI_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'MRI TEMPORAL BONES & IACs',
     description: 'High-resolution FIESTA/CISS 3D T2 and post-contrast MRI of internal auditory canals and CPA.',
-    technique: 'High-resolution 3D T2 (CISS/FIESTA), multiplanar T1, and post-contrast fat-suppressed T1 sequences through the petrous temporal bones and CPA.',
+    technique: 'MRI Temporal Bones/IAC: 3D CISS/FIESTA, T1, and post-contrast T1+C FS.',
     normalFindings: [
       'External & Middle Ear: The external auditory canals are patent bilaterally without soft tissue lesion or bony abnormality. The scutum is preserved without erosion. The tympanic membranes are intact. The middle ear cavities are well aerated bilaterally. The ossicular chains are intact bilaterally with normal alignment. No soft tissue opacity, fluid collection, or ossicular erosion is identified. The tegmen tympani and tegmen mastoideum are intact.',
       'Inner Ear & IACs: The cochlea demonstrates normal morphology bilaterally with preserved turns and fluid signal. The vestibules and semicircular canals are intact. The internal auditory canals are symmetrical and normal in caliber.',

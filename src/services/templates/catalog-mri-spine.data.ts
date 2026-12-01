@@ -8,7 +8,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI CERVICAL SPINE',
     description: 'High-resolution multiplanar MRI of cervical spine and spinal cord.',
-    technique: 'Multiplanar multisequential MRI of the cervical spine including Sagittal T1, Sagittal T2, Sagittal STIR, and Axial T2 sequences from skull base through T2.',
+    technique: 'Non-contrast MRI Cervical Spine: Sagittal T1, T2, STIR and Axial T2.',
     normalFindings: [
       'Spinal Curvature & Alignment: There is preservation of normal cervical lordosis.',
       'Vertebral Bodies & Marrow: The cervical vertebral bodies demonstrate normal alignment, height, and marrow signal intensity. No focal marrow replacing lesion, compression deformity, fracture, or spondylolisthesis is identified.',
@@ -27,7 +27,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI CERVICAL SPINE WITH CONTRAST',
     description: 'Contrast-enhanced MRI of cervical spine for suspected spondylodiscitis, epidural abscess, or cord lesion.',
-    technique: 'Multiplanar multisequential MRI of the cervical spine pre- and post-intravenous gadolinium contrast administration including Sagittal T1, T2, STIR, post-contrast Sagittal T1, and Axial T1+C sequences.',
+    technique: 'Pre/post-contrast MRI Cervical Spine: Sagittal T1, T2, STIR, Axial T2, and T1+C.',
     normalFindings: [
       'Alignment & Vertebrae: There is preservation of normal cervical lordosis. The cervical vertebral bodies demonstrate normal alignment, height, and marrow signal intensity without compression deformity or fracture.',
       'Craniocervical Articulations: The atlanto-occipital and atlantoaxial articulations are maintained. The predental interval is within normal limits without pannus or instability.',
@@ -45,7 +45,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI THORACIC SPINE',
     description: 'Multiplanar MRI of thoracic spine and thoracic spinal cord.',
-    technique: 'Multiplanar multisequential MRI of the thoracic spine including Sagittal T1, Sagittal T2, Sagittal STIR, and Axial T2 sequences from T1 through T12.',
+    technique: 'Non-contrast MRI Thoracic Spine: Sagittal T1, T2, STIR and Axial T2.',
     normalFindings: [
       'Spinal Curvature & Alignment: There is preservation of normal dorsal kyphosis.',
       'Vertebral Bodies & Marrow: The thoracic vertebral bodies demonstrate normal alignment, height, and marrow signal intensity. No focal lesion, fracture, or spondylolisthesis is identified.',
@@ -63,7 +63,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI LUMBOSACRAL SPINE',
     description: 'Multiplanar MRI of the lumbosacral spine, conus medullaris, and cauda equina.',
-    technique: 'Multiplanar multisequential MRI of the lumbosacral spine including Sagittal T1, Sagittal T2, Sagittal STIR, and Axial T2 sequences from L1 through S1.',
+    technique: 'Non-contrast MRI Lumbosacral Spine: Sagittal T1, T2, STIR and Axial T2.',
     normalFindings: [
       'Spinal Alignment & Vertebrae: Normal lumbar lordosis is maintained. The lumbar vertebral bodies demonstrate normal alignment, height, and marrow signal intensity. No focal marrow replacing lesion, compression deformity, fracture, or spondylolisthesis is identified.',
       'Intervertebral Discs: The intervertebral discs demonstrate preserved height and signal intensity without evidence of disc desiccation/bulge, canal stenosis or neural foraminal narrowing is identified.',
@@ -81,7 +81,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI LUMBOSACRAL SPINE WITH CONTRAST',
     description: 'Contrast-enhanced MRI of lumbar spine for post-operative scar vs recurrent disc, spondylodiscitis, or epidural phlegmon.',
-    technique: 'Multiplanar multisequential MRI of the lumbosacral spine pre- and post-intravenous gadolinium contrast administration including Sagittal T1, T2, STIR, post-contrast Sagittal T1+C, and Axial T1+C sequences.',
+    technique: 'Pre/post-contrast MRI LS Spine: Sagittal T1, T2, STIR, Axial T2, and T1+C.',
     normalFindings: [
       'Alignment & Vertebrae: Normal lumbar lordosis is maintained. The lumbar vertebral bodies demonstrate normal alignment, height, and marrow signal intensity without collapse or fracture.',
       'Intervertebral Discs & Canal: The intervertebral discs demonstrate preserved height and signal intensity without significant disc protrusion, spinal canal stenosis, or neural exit foraminal narrowing.',
@@ -99,7 +99,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI WHOLE SPINE SCREENING',
     description: 'Whole spine screening MRI for curvature, drop metastasis, demyelinating plaque, or cord lesion.',
-    technique: 'Multiplanar screening sagittal T1, T2, and STIR sequences of the entire spine from skull base to sacrum with targeted axial views.',
+    technique: 'Whole Spine Screening MRI: Sagittal T1, T2, STIR with targeted Axial T2.',
     normalFindings: [
       'Spinal Curvature & Alignment: Spinal curvature and vertebral column alignment is preserved.',
       'Intervertebral Discs: The intervertebral discs show normal hydration, height and signal intensity without evidence of significant protrusion. No significant spinal canal or neural foraminal stenosis is seen at any level.',
@@ -118,7 +118,7 @@ export const CATALOG_MRI_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI BRACHIAL PLEXUS',
     description: 'Dedicated high-resolution coronal and sagittal oblique MRI of brachial plexus roots, trunks, and cords.',
-    technique: 'Multiplanar multisequential MRI of the brachial plexus including Coronal T1, Coronal T2 Space/STIR, Sagittal oblique T1/T2, and Axial T2 sequences.',
+    technique: 'MRI Brachial Plexus: Coronal T1, STIR/SPACE, Sagittal oblique T1/T2, Axial T2.',
     normalFindings: [
       'Cervical Spine & Marrow: Normal cervical curve and vertebral alignment are noted. Bone marrow MR signals are within normal limits.',
       'Paraspinal Compartment: No abnormal paraspinal soft tissue mass is seen.',

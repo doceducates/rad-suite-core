@@ -80,6 +80,6 @@ This document specifies the direct Hospital PACS DIMSE harvester, the 5-tier uni
 ---
 
 ## 7. PACS Anti-Choking Protection & Vitrea Workstation Ingestion
-- **PACS Port & Association Protection**: Hospital PACS (`192.168.1.100:8040`) supports only 2–5 concurrent associations. Non-stop `bypassKeywords: true` downloads of 2,000+ slice studies cause port exhaustion (`ECONNREFUSED`), blocking incoming Siemens MRI `C-STORE` pushes. Daytime harvesting (08:00–17:00) MUST enforce strict keyword filtering (`spine`, `lumbar`, `cervical`) and polite backoff.
-- **Vitrea Secondary Ingestion**: Vitrea console (`VITREACONSOLE` at `192.168.0.151:3003`, AET `QRSCP`, SMB `\\192.168.0.151\E$`) serves as a secondary or fallback ingestion source when hospital PACS drops scans.
+- **PACS Port & Association Protection**: Hospital PACS (`<PACS_HOST>:8040`) supports only 2–5 concurrent associations. Non-stop `bypassKeywords: true` downloads of 2,000+ slice studies cause port exhaustion (`ECONNREFUSED`), blocking incoming Siemens MRI `C-STORE` pushes. Daytime harvesting (08:00–17:00) MUST enforce strict keyword filtering (`spine`, `lumbar`, `cervical`) and polite backoff.
+- **Vitrea Secondary Ingestion**: Vitrea console (`VITREACONSOLE` at `<LAN_WORKSTATION_IP>:3003`, AET `QRSCP`, SMB `\\<LAN_WORKSTATION_IP>\E$`) serves as a secondary or fallback ingestion source when hospital PACS drops scans.
 - **Console Re-Send Protocol**: Scans stuck on scanner hard drive due to PACS congestion can be re-pushed via Siemens Syngo Patient Browser -> Transfer -> Send once port congestion is cleared. Reference: [`docs/architecture/hospital-pacs-stability-and-vitrea.md`](hospital-pacs-stability-and-vitrea.md).

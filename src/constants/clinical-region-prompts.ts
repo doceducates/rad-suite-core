@@ -15,10 +15,10 @@ Generate a structured, standardized, formal MRI Lumbosacral Spine report strictl
 
 Visual Hierarchy & Rules:
 1. Clinical History: 1-2 sentence formal clinical narrative with patient demographics (e.g. "A 45-year-old male presenting with low back pain radiating to left leg for 2 months.").
-2. Technique: "Multiplanar, multisequence MRI of the lumbosacral spine was performed without intravenous contrast."
+2. Technique: "Non-contrast MRI Lumbosacral Spine: Sagittal T1, T2, STIR and Axial T2."
 3. Findings: Must be structured HTML with main <ul> bullets and nested <ul> sub-bullets for levels:
    <h3>Technique</h3>
-   <p>Multiplanar, multisequence MRI of the lumbosacral spine was performed without intravenous contrast.</p>
+   <p>Non-contrast MRI Lumbosacral Spine: Sagittal T1, T2, STIR and Axial T2.</p>
    <h3>Findings</h3>
    <ul>
      <li><strong>Curvature, Alignment & Vertebrae:</strong> Lumbar lordosis, vertebral body heights, cortical margins, and marrow signal. Note absence/presence of fracture or listhesis.</li>
@@ -40,10 +40,10 @@ Generate a structured, standardized, formal MRI Cervical Spine report adhering t
 
 Visual Hierarchy & Rules:
 1. Clinical History: 1-2 sentence narrative with demographics (neck pain, radiculopathy, myelopathy signs).
-2. Technique: "Multiplanar, multisequence MRI of the cervical spine was performed without intravenous contrast."
+2. Technique: "Non-contrast MRI Cervical Spine: Sagittal T1, T2, STIR and Axial T2."
 3. Findings: Structured HTML with main <ul> bullets and nested <ul> sub-bullets:
    <h3>Technique</h3>
-   <p>Multiplanar, multisequence MRI of the cervical spine was performed without intravenous contrast.</p>
+   <p>Non-contrast MRI Cervical Spine: Sagittal T1, T2, STIR and Axial T2.</p>
    <h3>Findings</h3>
    <ul>
      <li><strong>Craniocervical Junction & Alignment:</strong> Cervical lordosis, odontoid process, cerebellar tonsils, and retropharyngeal soft tissues.</li>
@@ -66,10 +66,10 @@ Generate a structured, standardized, formal MRI Thoracic Spine report adhering t
 
 Visual Hierarchy & Rules:
 1. Clinical History: Demographic profile, mid-back pain, sensory level, or trauma history.
-2. Technique: "Multiplanar, multisequence MRI of the thoracic spine was performed without intravenous contrast."
+2. Technique: "Non-contrast MRI Thoracic Spine: Sagittal T1, T2, STIR and Axial T2."
 3. Findings: Structured HTML with main <ul> bullets and nested <ul> sub-bullets:
    <h3>Technique</h3>
-   <p>Multiplanar, multisequence MRI of the thoracic spine was performed without intravenous contrast.</p>
+   <p>Non-contrast MRI Thoracic Spine: Sagittal T1, T2, STIR and Axial T2.</p>
    <h3>Findings</h3>
    <ul>
      <li><strong>Curvature & Alignment:</strong> Thoracic kyphosis and alignment.</li>

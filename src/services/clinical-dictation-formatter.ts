@@ -243,6 +243,12 @@ export function formatClinicalFindingsHtml(
     }
   }
 
+  // 4b. Normalize any bolded section <h3> headings (remove <strong> inside <h3>)
+  formatted = formatted.replace(
+    /<h3([^>]*)>\s*(?:<strong[^>]*>|<b[^>]*>)\s*(Technique|Findings|Impression)\s*(?:<\/strong>|<\/b>)\s*<\/h3>/gi,
+    '<h3$1>$2</h3>'
+  );
+
   // 5. Prepend technique if provided and not already present
   if (technique && technique.trim() && !/<h3>\s*Technique\s*<\/h3>|<strong[^>]*>\s*Technique\s*[:<]/i.test(formatted)) {
     const techBlock = `<h3>Technique</h3><p>${technique.trim()}</p>`;

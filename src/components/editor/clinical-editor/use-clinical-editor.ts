@@ -14,6 +14,7 @@ import { InlineDiffExtension } from './inline-diff-extension';
 import { ClinicalCommentExtension } from './clinical-comment-mark';
 import { ClinicalSearchReplace } from './clinical-search-replace';
 import { ClinicalKeyboardNav } from './clinical-keyboard-nav';
+import { normalizeSectionHeadingTags } from '@/lib/clinical-format';
 
 export function useClinicalEditor({
   content,
@@ -226,7 +227,7 @@ export function useClinicalEditor({
         readOnly,
       }),
     ],
-    content: content || '',
+    content: normalizeSectionHeadingTags(content) || '',
     editorProps: {
       clipboardTextSerializer: (slice) => slice.content.textBetween(0, slice.content.size, '\n\n'),
       attributes: {
@@ -280,9 +281,10 @@ export function useClinicalEditor({
   editorRef.current = editor;
 
   useEffect(() => {
-    if (editor && content !== editor.getHTML()) {
-      if (editor.getText() === '' && content) {
-        editor.commands.setContent(content);
+    const normalized = normalizeSectionHeadingTags(content);
+    if (editor && normalized !== editor.getHTML()) {
+      if (editor.getText() === '' && normalized) {
+        editor.commands.setContent(normalized);
       }
     }
   }, [content, editor]);

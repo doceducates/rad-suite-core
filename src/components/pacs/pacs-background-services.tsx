@@ -135,7 +135,7 @@ export function PacsBackgroundServices() {
             <div className="p-3 rounded-xl border border-outline-variant/60 bg-surface-container-low space-y-1">
               <span className="text-[10px] text-secondary uppercase tracking-wider block font-semibold">Authentication Header</span>
               <code className="text-primary font-mono text-[11px] block select-all">
-                X-API-Key: rad-suite-super-secret-crypto-token-2026
+                X-API-Key: &lt;API_SECRET_KEY&gt;
               </code>
               <span className="text-secondary text-[10px] block">Or: Authorization: Bearer &lt;token&gt;</span>
             </div>

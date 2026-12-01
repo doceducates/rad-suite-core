@@ -8,7 +8,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI SHOULDER',
     description: 'Multiplanar high-resolution MRI of shoulder joint, rotator cuff, and labrum.',
-    technique: 'Multiplanar multisequential MRI of the shoulder joint including Coronal oblique T1, T2, PDFS, Sagittal oblique T2, and Axial PDFS sequences.',
+    technique: 'MRI Shoulder: Coronal oblique T1/T2/PDFS, Sagittal oblique T2, Axial PDFS.',
     normalFindings: [
       'Glenohumeral Joint & Labrum: The glenohumeral alignment is maintained. The glenoid labrum appears intact with maintained joint spaces. No joint effusion or intra-articular loose body is identified.',
       'Acromioclavicular Joint: The acromioclavicular joint is unremarkable.',
@@ -27,7 +27,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI HUMERUS',
     description: 'Multiplanar MRI of humeral shaft and surrounding arm musculature.',
-    technique: 'Multiplanar T1, T2, STIR, and post-contrast sequences through the length of the humerus.',
+    technique: 'MRI Humerus: Multiplanar T1, T2, STIR, and post-contrast T1+C FS.',
     normalFindings: [
       'Osseous Shaft & Marrow: Normal alignment and morphology of the humeral shaft with normal MR signal. No focal lesion, edema, cortical breach, or periosteal reaction is identified.',
       'Muscular Compartments: The surrounding musculature, including the anterior, posterior, and medial compartments of the arm, demonstrates normal bulk and signal intensity. The intermuscular fat planes are preserved.',
@@ -45,7 +45,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI ELBOW',
     description: 'High-resolution multiplanar MRI of elbow joint, collateral ligaments, and tendon insertions.',
-    technique: 'Multiplanar Coronal, Sagittal, and Axial T1, T2, PDFS, and STIR sequences through the elbow joint.',
+    technique: 'MRI Elbow: Coronal, Sagittal, and Axial T1, T2, PDFS, and STIR sequences.',
     normalFindings: [
       'Osseous Structures & Alignment: The visualized osseous structures demonstrate normal morphology and marrow signal intensity. No focal marrow replacing lesion, bone marrow edema, fracture, cortical irregularity or erosive change is identified. Alignment of the elbow joint is maintained. The radiocapitellar, ulnohumeral, and proximal radioulnar articulations demonstrate preserved joint spaces and intact articular cartilage.',
       'Tendon Insertions: The common flexor and common extensor tendon origins are intact with normal signal intensity. The distal biceps tendon and triceps tendon are intact without abnormality.',
@@ -63,7 +63,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI FOREARM',
     description: 'Multiplanar MRI of radius, ulna, and muscular compartments of the forearm.',
-    technique: 'Multiplanar T1, T2, STIR, and fat-suppressed sequences through the radius, ulna, and interosseous space.',
+    technique: 'MRI Forearm: Multiplanar T1, T2, STIR, and fat-suppressed PDFS/T2.',
     normalFindings: [
       'Radius & Ulna: Normal alignment and morphology of the radius and ulna with normal MR signals. No focal lesion, edema, cortical breach, or periosteal reaction is identified.',
       'Muscular Compartments: The muscles of the forearm, including the flexor and extensor compartments, demonstrate normal bulk and signal intensity. The intermuscular fat planes are preserved.',
@@ -81,7 +81,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI WRIST',
     description: 'High-resolution multiplanar MRI of wrist, carpal bones, TFCC, and carpal tunnel.',
-    technique: 'High-resolution multiplanar Coronal, Sagittal, and Axial T1, T2, and PDFS sequences through the carpus.',
+    technique: 'MRI Wrist: Coronal, Sagittal, and Axial T1, T2, and PDFS sequences.',
     normalFindings: [
       'Carpal Bones & Marrow: The visualized osseous structures demonstrate normal morphology and marrow signal intensity. No focal marrow replacing lesion, bone marrow edema, fracture, cortical irregularity, or erosive change is identified. Alignment of the carpal bones is maintained.',
       'Joint Spaces & Cartilage: The joint spaces are preserved with intact articular surfaces. No significant joint effusion, synovial thickening, or intra-articular loose body is identified.',
@@ -98,7 +98,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI HAND',
     description: 'Multiplanar MRI of metacarpals, phalanges, tendons, and deep palmar spaces.',
-    technique: 'High-resolution multiplanar T1, T2, and PDFS sequences of the hand and digits.',
+    technique: 'MRI Hand: Multiplanar T1, T2, and fat-suppressed PDFS sequences.',
     normalFindings: [
       'Bones & Marrow: Normal alignment, morphology and marrow signals of the visualized bones. No evidence of cortical breach, focal lesion, or fracture.',
       'Intrinsic Muscles: The intrinsic muscles of the hand demonstrate normal bulk and signal intensity, with no evidence of edema, atrophy, or focal lesion.',
@@ -116,7 +116,7 @@ export const CATALOG_MRI_MSK_UPPER_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'MRI UPPER LIMB',
     description: 'Multiplanar non-contrast MRI of upper limb musculature and soft tissues.',
-    technique: 'Multiplanar, multisequential non contrast MRI upper limb.',
+    technique: 'Non-contrast MRI Upper Limb: Multiplanar T1, T2, STIR, and PDFS.',
     normalFindings: [
       'Musculature & Compartments: All muscles are showing normal MR signals. No evidence of myositis.',
       'Neurovascular Structures: Neurovascular bundle is intact.',

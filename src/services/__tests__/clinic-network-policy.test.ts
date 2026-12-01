@@ -49,7 +49,7 @@ describe('Clinic Dual-NIC Network Routing & RadiAnt Segregation Suite', () => {
       const matchesPacsSubnet = pacs.every((octet, i) => (octet & maskOctets[i]) === subnetOctets[i]);
       expect(matchesPacsSubnet).toBe(true);
 
-      const internetIp = '178.238.231.54'; // VPS IP
+      const internetIp = '203.0.113.54'; // Public documentation test IP
       const internet = ipToOctets(internetIp);
       const matchesInternet = internet.every((octet, i) => (octet & maskOctets[i]) === subnetOctets[i]);
       expect(matchesInternet).toBe(false);

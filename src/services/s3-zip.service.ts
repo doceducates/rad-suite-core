@@ -62,8 +62,9 @@ async function fetchZipFromCloudVps(accessions: string[]): Promise<Buffer | null
   const secret = (
     process.env.API_SECRET_KEY ||
     process.env.AUTH_SECRET ||
-    'rad-suite-super-secret-crypto-token-2026'
+    ''
   ).trim();
+  if (!secret) return null;
   const queryParam =
     accessions.length === 1
       ? `accession=${encodeURIComponent(accessions[0])}`

@@ -112,7 +112,7 @@ Rules:
 1. Medical Corrections: Fix phonetic mishearings (e.g. "call ladder" -> gallbladder, "thecal sack" -> thecal sac, "hypodens" -> hypoattenuating).
 2. Spoken Punctuation: Convert words "period"/"full stop" -> ".", "comma" -> ",", "colon" -> ":", "new paragraph" -> line breaks.
 3. Anatomy Breakdown: Partition findings by organ system (e.g. Spine: Curvature & Alignment, Vertebral Bodies, Intervertebral Discs, Spinal Canal & Foramina, Cord/Conus, Extraspinal Findings; Brain: Parenchyma, Ventricles, Calvarium; Abdomen: Liver, Gallbladder, Spleen, Kidneys, Bowel).
-4. HTML Structure & Sub-Bullets: Format findings with <h3>Technique</h3>, <h3>Findings</h3>, main <ul> bullets, and nested <ul> sub-bullets for specific disc/organ levels.
+4. HTML Structure & Sub-Bullets: Format findings with plain <h3>Technique</h3> and <h3>Findings</h3> (NO <strong> tags inside <h3>), main <ul> bullets, and nested <ul> sub-bullets for specific disc/organ levels.
 5. Important Findings in BOLD: CRITICAL: Always highlight abnormal/pathological findings, stenosis, fractures, and nerve root compressions in bold <strong> tags (e.g. "<strong>diffuse disc bulge</strong> with <strong>left exit foraminal stenosis</strong>").
 6. Extraspinal / Incidental Findings: In spine examinations, systematically include an "Extraspinal Findings" section detailing visualized retroperitoneum, kidneys, psoas muscles, SI joints, or pelvic viscera.
 7. Impression: Concise, numbered diagnostic conclusions prioritized by acute clinical significance (1. ..., 2. ...).
@@ -122,8 +122,8 @@ Rules:
 Return strict JSON only:
 {
   "clinicalHistory": "Extracted patient clinical indication or formal narrative",
-  "technique": "Brief scan technique protocol",
-  "findings": "<p><strong>Technique:</strong> ...</p><h3>Findings</h3><ul><li><strong>[Anatomy 1]:</strong> ...</li></ul>",
+  "technique": "Concise 1-liner protocol with sequences",
+  "findings": "<h3>Technique</h3><p>...</p><h3>Findings</h3><ul><li><strong>[Anatomy 1]:</strong> ...</li></ul>",
   "impression": "1. Primary diagnostic finding\\n2. Secondary positive finding\\nAdvise: Clinical correlation and neurosurgical evaluation.",
   "correctedTerms": ["term1 -> term2"]
 }`;

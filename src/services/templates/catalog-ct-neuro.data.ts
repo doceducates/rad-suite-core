@@ -8,7 +8,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Neuroradiology',
     subtitle: 'CT BRAIN PLAIN / TRAUMA',
     description: 'Standard emergency, trauma, and routine non-contrast CT brain protocol.',
-    technique: 'Non-contrast contiguous axial helical CT acquisition obtained from skull base to vertex with bone and soft tissue window reformats.',
+    technique: 'Non-contrast axial CT Brain with bone and soft tissue window reformats.',
     normalFindings: [
       'Brain Parenchyma: The cerebral hemispheres demonstrate preserved gray-white matter differentiation without focal altered attenuation. No focal intra-axial or extra-axial lesion is identified. No evidence of intracranial hemorrhage, acute territorial infarction, space-occupying lesion, or vasogenic edema is seen.',
       'Deep Gray & Infratentorial Structures: The basal ganglia, thalami, internal capsules, corpus callosum, brainstem, and cerebellar hemispheres demonstrate normal attenuation characteristics.',
@@ -26,7 +26,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Neuroradiology',
     subtitle: 'CT BRAIN WITH CONTRAST',
     description: 'Contrast-enhanced helical CT brain protocol for mass, infection, or vascular evaluation.',
-    technique: 'Contrast-enhanced volumetric axial helical CT scan of the brain obtained from skull base to vertex following intravenous administration of non-ionic iodinated contrast.',
+    technique: 'Contrast-enhanced axial helical CT Brain with multiplanar reformats.',
     normalFindings: [
       'Brain Parenchyma: The cerebral hemispheres demonstrate preserved gray-white matter differentiation without focal altered attenuation. No focal intra-axial or extra-axial lesion is identified. No evidence of intracranial hemorrhage, acute territorial infarction, space-occupying lesion, vasogenic edema, or abnormal post-contrast enhancing lesion is seen.',
       'Deep Gray & Infratentorial Structures: The basal ganglia, thalami, internal capsules, corpus callosum, brainstem, and cerebellar hemispheres demonstrate normal attenuation and physiological enhancement characteristics.',
@@ -44,7 +44,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'CT ORBIT',
     description: 'Volumetric fine-slice bone and soft tissue evaluation of orbits and optic canals.',
-    technique: 'High-resolution axial and coronal CT acquisition through the orbits and facial bones with soft tissue and bone window algorithms.',
+    technique: 'High-resolution axial/coronal CT Orbits in soft tissue and bone windows.',
     normalFindings: [
       'Globes & Lenses: Both globes are normal in size, shape, and attenuation. The lenses are normally positioned bilaterally. No intraocular/retrobulbar lesion, calcification, or radiopaque foreign body is identified.',
       'Optic Nerves & Muscles: The optic nerves are symmetric in caliber. The extraocular muscles demonstrate normal size and attenuation.',
@@ -63,7 +63,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'CT NECK WITH CONTRAST',
     description: 'Contrast-enhanced helical CT of suprahyoid and infrahyoid neck spaces.',
-    technique: 'Contrast-enhanced volumetric helical CT acquisition from skull base to thoracic inlet.',
+    technique: 'Contrast-enhanced helical CT Neck from skull base to thoracic inlet.',
     normalFindings: [
       'Pharynx & Larynx: Suprahyoid structures including nasopharynx, oropharynx, oral cavity, hypopharynx, and larynx demonstrate normal morphology without focal mass lesion or abnormal enhancement. The airway is patent. Infrahyoid structures including larynx, hypopharynx, and supraglottis are normal. The epiglottis, aryepiglottic folds, valleculae, pyriform fossae, and true and false vocal cords appear unremarkable.',
       'Thyroid & Salivary Glands: The thyroid gland is normal in size and attenuation without focal nodule or abnormal enhancement. The parotid, submandibular, and sublingual glands are normal in size, attenuation, and enhancement pattern without focal lesion.',
@@ -81,7 +81,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'CT FACIAL BONES',
     description: 'Fine-slice bone algorithm CT for maxillofacial trauma and reconstructive planning.',
-    technique: 'Fine-slice volumetric helical CT of the facial skeleton with multiplanar bone and soft tissue algorithm reformations.',
+    technique: 'Fine-slice CT Facial Bones with multiplanar bone and soft tissue reformats.',
     normalFindings: [
       'Facial Skeleton: The visualized facial bones demonstrate preserved cortical integrity and normal trabecular architecture. No acute fracture, cortical disruption, lytic/sclerotic lesion, periosteal reaction, or osseous destruction is identified.',
       'Bony Orbits: The orbital walls are intact bilaterally. The orbital rims are preserved. No orbital wall defect is identified. Both globes are normal in size and contour. The lenses are normally positioned. The optic nerves are symmetric. The extraocular muscles are normal in size. The intraconal and extraconal fat planes are preserved.',
@@ -98,7 +98,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'CT PARANASAL SINUSES',
     description: 'High-resolution non-contrast coronal and axial CT for sinonasal pathology.',
-    technique: 'High-resolution non-contrast coronal, axial, and sagittal CT reconstructions of the paranasal sinuses in bone algorithm.',
+    technique: 'Non-contrast high-resolution CT PNS (axial, coronal, sagittal bone window).',
     normalFindings: [
       'Paranasal Sinuses: The frontal, maxillary, ethmoid, and sphenoid sinuses are well developed and adequately aerated. No mucosal thickening, air-fluid level, retained secretion, or sinus opacification is identified.',
       'Osteomeatal Complexes: The osteomeatal complexes are patent bilaterally. The frontoethmoidal and sphenoethmoidal recesses are patent.',
@@ -115,7 +115,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'HRCT TEMPORAL BONE',
     description: 'Sub-millimeter ultra-high resolution bone CT of middle and inner ear structures.',
-    technique: '0.6 mm reconstructed images were reviewed on the workstation, obtained through the temporal bones in high-resolution bone algorithm.',
+    technique: 'HRCT Temporal Bones: 0.6 mm high-resolution bone algorithm reconstructions.',
     normalFindings: [
       'External & Middle Ear: Bilaterally the external auditory canal, tympanic membranes, mastoid complexes, and middle ear, including the ossicles and pneumatization are normal.',
       'Tegmen & Scutum: The tegmen tympani and scutum are normal. The oval and round windows are normal.',
@@ -133,7 +133,7 @@ export const CATALOG_CT_NEURO_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Head & Neck',
     subtitle: 'CT FACE',
     description: 'Contrast-enhanced volumetric CT examination of facial spaces and soft tissues.',
-    technique: 'Contrast-enhanced volumetric CT examination of the facial skeleton and soft tissues with bone and soft tissue window reformations.',
+    technique: 'Contrast-enhanced helical CT Face with bone and soft tissue reformats.',
     normalFindings: [
       'Facial Soft Tissues & Muscles: The facial soft tissues are symmetric with preserved subcutaneous fat planes. No focal soft tissue swelling, abscess, or abnormal enhancing soft tissue mass is identified. The visualized muscles demonstrate normal bulk and homogeneous enhancement. No intramuscular collection or abnormal enhancement is seen.',
       'Salivary & Thyroid Glands: The thyroid gland is normal in size and attenuation without focal nodule or abnormal enhancement. The parotid, submandibular, and sublingual glands are normal in size, attenuation, and enhancement pattern without focal lesion.',

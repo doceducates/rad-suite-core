@@ -8,7 +8,7 @@ export const CATALOG_CT_VASC_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'CT CERVICAL SPINE',
     description: 'Fine-slice bone algorithm CT of the cervical spine from skull base to T1.',
-    technique: 'Helical CT acquisition from skull base through T1 with multiplanar sagittal and coronal bone reformats.',
+    technique: 'Helical CT Cervical Spine (occiput–T1) with sagittal/coronal bone reformats.',
     normalFindings: [
       'Alignment & Vertebral Bodies: Normal cervical lordosis is maintained. The vertebral body heights and alignment are preserved. No acute fracture, compression deformity, or traumatic subluxation is identified.',
       'Craniocervical Junction: The atlanto-occipital and atlantoaxial articulations are maintained. The atlantodental interval is within normal limits. The odontoid process is intact.',
@@ -26,7 +26,7 @@ export const CATALOG_CT_VASC_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Musculoskeletal',
     subtitle: 'CT LUMBAR SPINE',
     description: 'Volumetric bone and soft tissue CT scan of lumbosacral spine.',
-    technique: 'Helical volumetric acquisition from T12 through S1 with thin collimation and multiplanar reformations.',
+    technique: 'Helical CT Lumbar Spine (T12–S1) with sagittal/coronal bone reformats.',
     normalFindings: [
       'Alignment & Vertebral Bodies: Normal lumbar lordosis is maintained. The vertebral body heights, alignment, and posterior vertebral body margins are preserved. No acute fracture, compression deformity, spondylolisthesis, or spondylolysis is identified.',
       'Posterior Elements: The posterior elements are intact.',
@@ -43,7 +43,7 @@ export const CATALOG_CT_VASC_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: 'CT PULMONARY ANGIOGRAM',
     description: 'Contrast-enhanced bolus-tracked CT pulmonary angiography for acute pulmonary embolism.',
-    technique: 'Bolus-tracked contrast-enhanced CT pulmonary angiography acquired during peak pulmonary arterial enhancement.',
+    technique: 'Bolus-tracked contrast-enhanced CT Pulmonary Angiography (CTPA).',
     normalFindings: [
       'Thoracic Great Vessels: The thoracic aorta is normal in caliber without aneurysm or dissection. The main pulmonary artery is normal in caliber.',
       'Pulmonary Arterial Tree: The right and left pulmonary arteries and their lobar, segmental, and visualized subsegmental branches demonstrate homogeneous contrast opacification without intraluminal filling defects. No evidence of pulmonary embolism is identified.',
@@ -60,7 +60,7 @@ export const CATALOG_CT_VASC_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: 'CT ABDOMEN ANGIOGRAPHY',
     description: 'Arterial phase CT angiography of the abdominal aorta and visceral branches.',
-    technique: 'Multiphasic CT angiography of the abdominal aorta and branch vessels with thin-slice arterial phase acquisition and 3D MIP / VR reconstructions.',
+    technique: 'Multiphasic CT Abdominal Aortography with arterial phase and 3D MIP/VR.',
     normalFindings: [
       'Aortoiliac Axis: All the major arteries including Abdominal Aorta, Common iliac arteries, visualized parts of external and internal iliac arteries are normal in caliber without aneurysm, dissection, mural thrombus, or significant atherosclerotic stenosis.',
       'Visceral Arteries: The celiac trunk, common hepatic artery, splenic artery, and left gastric artery are patent with normal caliber. The superior mesenteric artery and inferior mesenteric artery demonstrate normal origin, course, caliber, and opacification without stenosis or occlusion.',
@@ -77,7 +77,7 @@ export const CATALOG_CT_VASC_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: 'CT UPPER LIMB ANGIOGRAPHY',
     description: 'Contrast-enhanced CT angiography of upper extremity arterial vasculature.',
-    technique: 'Contrast-enhanced CT angiography of the upper extremity from the subclavian artery to the fingertips with 3D vascular reformats.',
+    technique: 'Contrast-enhanced CT Angiography Upper Limb with 3D vascular reformats.',
     normalFindings: [
       'Main Arterial Tree: The subclavian, axillary, brachial, radial, and ulnar arteries demonstrate normal course, caliber, and contrast opacification.',
       'Palmar Arches: The superficial and deep palmar arches are patent where adequately visualized.',
@@ -93,7 +93,7 @@ export const CATALOG_CT_VASC_SPINE_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Vascular',
     subtitle: 'CT LOWER LIMB ANGIOGRAPHY',
     description: 'Peripheral CT runoff angiography from abdominal aorta to feet.',
-    technique: 'Contrast-enhanced peripheral CT angiography from the infrarenal abdominal aorta to the feet with high-resolution runoff timing and 3D reformations.',
+    technique: 'Contrast-enhanced CT Angiography Lower Limb runoff with 3D reformats.',
     normalFindings: [
       'Aortofemoral & Popliteal Runoff: The visualized abdominal aorta, common iliac, external iliac, common femoral, superficial femoral, profunda femoris, popliteal, anterior tibial, posterior tibial, and peroneal arteries demonstrate normal course, caliber, and homogeneous contrast opacification.',
       'Distal Pedal Runoff: The dorsalis pedis arteries are patent bilaterally with satisfactory opacification of the end arterial branches.',

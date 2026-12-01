@@ -11,10 +11,10 @@ The official hospital reporting format is streamlined for rapid clinical review,
 
 ### Required Document Structure:
 ```html
-<h3><strong>Technique</strong></h3>
-<p>[Standard multisequence multiplanar imaging protocol]</p>
+<h3>Technique</h3>
+<p>[Concise 1-liner scan protocol listing contrast status and key sequences/reformats]</p>
 
-<h3><strong>Findings</strong></h3>
+<h3>Findings</h3>
 <ul>
   <li><p>[Narrative bullet 1]</p></li>
   <li><p>[Narrative bullet 2]</p></li>
@@ -23,9 +23,11 @@ The official hospital reporting format is streamlined for rapid clinical review,
 ```
 
 ### Strict Formatting Invariants:
-1. **Only Two Main Headings Allowed**:
-   * `<h3><strong>Technique</strong></h3>`
-   * `<h3><strong>Findings</strong></h3>`
+1. **Only Two Main Headings Allowed (Heading 3, Unbolded)**:
+   * `<h3>Technique</h3>`
+   * `<h3>Findings</h3>`
+   * Never wrap `Technique` or `Findings` in `<strong>` tags inside `<h3>`.
+   * Keep the Technique statement concise (maximum 1 line) while preserving key MRI sequence names or CT phase/window protocols.
 2. **Absolute Ban on Internal Subheadings in Findings**:
    * Do NOT use category headers like `<h4>Alignment</h4>` or `<h3>Soft Tissues</h3>`.
    * Do NOT prefix bullets with category labels like `<li><p><strong>Spinal Curvature & Alignment:</strong> ...</p></li>` or `<li><p><strong>Paraspinal Soft Tissues:</strong> ...</p></li>`.

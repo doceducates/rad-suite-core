@@ -8,7 +8,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'MRCP ROUTINE',
     description: 'Heavy T2-weighted 3D and 2D MRCP of biliary tree and pancreatic duct.',
-    technique: 'Multiplanar, Multi Echo T2W SENSE & thick-slab / thin-slice 3D MIP MRCP sequences.',
+    technique: 'Non-contrast MRCP: Breath-hold Axial/Coronal T2 SENSE and 3D MIP MRCP.',
     normalFindings: [
       'Biliary Channels: Intrahepatic biliary channels are normal in caliber and course and show smooth tapering toward the hepatic ducts. The right and left hepatic ducts are unremarkable.',
       'Common Bile Duct: The common bile duct is normal in caliber with no evidence of stricture, filling defect, or signal voids. No abrupt cut-off is identified.',
@@ -26,7 +26,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'MRI ABDOMEN & PELVIS',
     description: 'Multiphasic multiplanar MRI evaluation of abdominal viscera and pelvic organs.',
-    technique: 'Multiplanar T1 In/Out-of-phase, T2, fat-suppressed T2, DWI/ADC, and dynamic 3D fat-saturated post-contrast sequences.',
+    technique: 'MRI Abdomen & Pelvis: T1 In/Out-phase, T2, T2 FS, DWI/ADC, and dynamic T1+C.',
     normalFindings: [
       'Liver & Biliary Tree: The liver is normal in size, contour, and signal intensity with smooth margins. No focal hepatic lesion is identified. The intrahepatic biliary channels and hepatic confluence is normal. The portal vein and hepatic veins demonstrate maintained flow voids.',
       'Gallbladder & Spleen: The gallbladder is clear no evidence of wall thickening or pericholecystic fluid. The common bile duct is normal in course and caliber. The spleen is normal in size and signal intensity without focal lesion.',
@@ -46,7 +46,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'MRI PELVIS (FEMALE)',
     description: 'High-resolution sagittal, axial, and coronal T2 and DWI MRI for gynecological pathology.',
-    technique: 'Multiplanar high-resolution Sagittal T2, Axial T2, Coronal T2, Axial T1, DWI/ADC, and post-contrast sequences of the female pelvis.',
+    technique: 'MRI Female Pelvis: Sagittal/Axial/Coronal T2, Axial T1, DWI/ADC, and T1+C.',
     normalFindings: [
       'Urinary Bladder: The urinary bladder is adequately distended with smooth walls and normal mural thickness. No focal mural thickening, perivesical abnormality, or abnormal post-contrast enhancement is identified.',
       'Uterus & Cervix: The uterus is normal in size, contour, and signal intensity, measuring approximately 4 x 5 x 7 cm (AP x TR x CC). Endometrium is centrally located and measures within normal limits in thickness with intact junctional zone. The cervix is unremarkable.',
@@ -65,7 +65,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'MRI PELVIS (MALE / PROSTATE)',
     description: 'Multiparametric MRI of male pelvis, prostate gland, and seminal vesicles.',
-    technique: 'Multiplanar high-resolution T2, T1, high b-value DWI (b=1400/2000), ADC, and dynamic contrast-enhanced (DCE) MRI of the prostate and male pelvis.',
+    technique: 'Multiparametric MRI Prostate/Pelvis: T1, T2, high-b DWI/ADC, and DCE T1+C.',
     normalFindings: [
       'Urinary Bladder: The urinary bladder is adequately distended with smooth walls and normal mural thickness. No focal mural thickening, calculus, or intraluminal filling defect is identified.',
       'Prostate Gland: Prostate gland is normal in size, volume, and zonal anatomy. Prostatic capsule is intact with preserved signal intensity and no parenchymal focal lesion or restricted diffusion is seen.',
@@ -84,7 +84,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'MRI ENTEROGRAPHY',
     description: 'Large-volume biphasic oral contrast MRI for Crohn disease, small bowel inflammation, and strictures.',
-    technique: 'Oral biphasic contrast administration (mannitol/PEG solution) followed by multiplanar Coronal and Axial TrueFISP/FIESTA, HASTE, DWI, and dynamic 3D post-contrast sequences.',
+    technique: 'MR Enterography: Oral contrast with Coronal/Axial TrueFISP, HASTE, DWI, and T1+C.',
     normalFindings: [
       'Small Bowel Distension: Adequate distension of small bowel loops achieved. Stomach, duodenum, jejunum, and ileal loops show normal caliber and distribution.',
       'Small Bowel Loops: Small bowel loops demonstrate normal wall thickness. No abnormal mural T2 hyperintensity, diffusion restriction, or hyperenhancement.',
@@ -103,7 +103,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Thoracic',
     subtitle: 'MRI CHEST WITH CONTRAST',
     description: 'Multiplanar MRI of chest wall, mediastinum, and thoracic inlet.',
-    technique: 'Multiplanar, multisequential MRI chest with contrast.',
+    technique: 'Contrast-enhanced MRI Chest: Multiplanar T1, T2, STIR, DWI, and T1+C FS.',
     normalFindings: [
       'Thoracic Cage & Chest Wall: Chest wall appears normal. Ribs show normal bone marrow signals. Visualized musculature and subcutaneous tissue are unremarkable.',
       'Airway & Diaphragms: Trachea and bronchi are normal. Bronchial walls are normal. Domes of the diaphragms are normal in appearance.',
@@ -122,7 +122,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Thoracic',
     subtitle: 'MRI BILATERAL BREAST',
     description: 'Dynamic contrast-enhanced bilateral breast MRI with kinetic curve assessment.',
-    technique: 'Bilateral dedicated breast coil examination including Axial T2, T1, DWI/ADC, and dynamic 3D fat-suppressed T1 acquisitions pre- and post-contrast with subtraction and MIP reformations.',
+    technique: 'Bilateral Breast MRI: Axial T2, T1, DWI/ADC, and dynamic 3D T1+C with MIP.',
     normalFindings: [
       'Fibroglandular Tissue: The breasts demonstrate symmetrical size and contour demonstrating normal distribution of fibroglandular tissue. No suspicious mass lesion, non-mass enhancement, architectural distortion, or abnormal enhancing focus is identified within either breast. No abnormal diffusion restriction is demonstrated.',
       'Nipple-Areolar Complexes: No duct ectasia or intraductal lesion is identified. The nipple-areolar complexes are symmetric and unremarkable bilaterally. No nipple retraction or abnormal enhancement is noted.',
@@ -140,7 +140,7 @@ export const CATALOG_MRI_BODY_TEMPLATES: CrossSectionalTemplate[] = [
     subspecialty: 'Abdominal',
     subtitle: 'MRI PERIANAL FISTULOGRAM',
     description: 'High-resolution oblique coronal, axial, and sagittal T2 and post-contrast MRI for perianal fistula classification.',
-    technique: 'High-resolution oblique axial, coronal, and sagittal T2, fat-suppressed T2/STIR, and fat-saturated T1 post-contrast sequences angled along the anal canal axis.',
+    technique: 'MRI Perianal Fistulogram: Oblique T2, STIR/T2 FS, DWI, and post-contrast T1+C.',
     normalFindings: [
       'Perianal Region: Normal appearance of the perianal region. No abnormal tract-like signal is identified in the anal verge, perianal region or inter-natal cleft.',
       'Sphincter Complex: The internal and external anal sphincter complexes are intact. The intersphincteric plane appears unremarkable.',

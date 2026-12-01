@@ -27,7 +27,7 @@ export function ConsultantReportPane({ study, patient, report }: ConsultantRepor
 
         ${report.technique || ''}
         ${report.findings || ''}
-        <h3><strong>Impression</strong></h3>
+        <h3>Impression</h3>
         ${report.impression || ''}
 
         REPORTED BY: ${report.authorName || 'Resident Radiologist'}

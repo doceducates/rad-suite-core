@@ -74,16 +74,16 @@ RULES FOR CLINICAL OUTPUT:
 1. Return strict JSON only without explanation or reasoning.
 2. KEYWORD & SHORTHAND EXPANSION: The radiologist usually speaks or types brief keywords or shorthand (e.g. "l4-l5 diffuse bulge recess stenosis left root compression, rest normal, left renal cyst 2.5cm, advise neurosurg"). You MUST expand these shorthand keywords into a complete, formal, beautifully phrased radiology report. For any organ systems or disc levels not mentioned, auto-fill the standard normal template findings (normal alignment, preserved vertebral heights, intact marrow signal, normal cord caliber/conus, unremarkable soft tissues).
 3. clinicalHistory: Synthesize a concise 1-2 sentence formal clinical narrative incorporating patient demographics (e.g. "A 45-year-old male presenting with lower back pain radiating to left leg for 2 months.").
-4. technique: Standard scan protocol for ${modality} ${studyDescription || ''} without intravenous contrast (or with contrast if dictated).
-5. findings: Format formatted HTML with <h3>Technique</h3>, <h3>Findings</h3>, main <ul> bullets, and nested <ul> sub-bullets for levels/organ systems. Group normal/unremarkable levels together. BOLDING: Highlight key abnormal findings, stenosis, fractures, and nerve root compressions in <strong> tags (e.g. <strong>diffuse disc bulge</strong>). For spine examinations, systematically include an "Extraspinal Findings:" bullet for incidental retroperitoneal/renal/pelvic observations.
+4. technique: Concise 1-liner scan protocol for ${modality} ${studyDescription || ''} (mentioning contrast status and key MRI sequences/planes or CT phases/reformats).
+5. findings: Format HTML with plain <h3>Technique</h3> and <h3>Findings</h3> (NO <strong> tags inside <h3>), main <ul> bullets, and nested <ul> sub-bullets for levels/organ systems. Group normal/unremarkable levels together. BOLDING: Highlight key abnormal findings, stenosis, fractures, and nerve root compressions in <strong> tags (e.g. <strong>diffuse disc bulge</strong>). For spine examinations, systematically include an "Extraspinal Findings:" bullet for incidental retroperitoneal/renal/pelvic observations.
 6. impression: CRITICAL: Concise, prioritized executive summary of positive/significant findings ONLY (1., 2.). If clinical advice, follow-up imaging, or specialist consultation is dictated or warranted by findings, ALWAYS append a separate unnumbered line starting with "Advise: " at the very end of the impression. NEVER omit the radiologist's advice or return placeholder text like "Imaging findings documented.".
 7. signOff: "Reported by: ${clinicianName}"
 
 JSON Schema:
 {
   "clinicalHistory": "Formal narrative clinical history",
-  "technique": "Scan protocol",
-  "findings": "<p><strong>Technique:</strong> ...</p><h3>Findings</h3><ul><li><strong>[Section]:</strong> ...</li></ul>",
+  "technique": "Concise 1-liner protocol with sequences",
+  "findings": "<h3>Technique</h3><p>...</p><h3>Findings</h3><ul><li><strong>[Section]:</strong> ...</li></ul>",
   "impression": "1. Primary diagnostic conclusion\\n2. Secondary positive finding\\nAdvise: Clinical correlation and neurosurgical evaluation.",
   "signOff": "Reported by: ${clinicianName}",
   "correctedTerms": ["term1 -> term2"]

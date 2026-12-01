@@ -10,7 +10,7 @@ export const CATALOG_USG_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'USG',
     subspecialty: 'Abdominal',
     description: 'Routine real-time transabdominal ultrasound evaluation of the upper abdomen and pelvic organs.',
-    technique: 'Real-time transabdominal B-mode grey-scale and colour Doppler sonography of the abdomen and pelvis.',
+    technique: 'Transabdominal grey-scale and colour Doppler ultrasound of abdomen & pelvis.',
     normalFindings: [
       'Liver: Normal in size (span measures 13.5 cm), smooth contours, and normal homogenous parenchymal echogenicity. No focal solid or cystic parenchymal lesion. Intrahepatic biliary radicals (IHBR) and portal vein are not dilated.',
       'Gallbladder: Well distended with normal, thin, and regular wall thickness (< 3 mm). Lumen is completely clear without calculus, sludge, or mass lesion. Common bile duct (CBD) is normal in caliber (measures 4.0 mm).',
@@ -29,7 +29,7 @@ export const CATALOG_USG_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'USG',
     subspecialty: 'Abdominal',
     description: 'Targeted ultrasound protocol for renal stone search, hydronephrosis, and bladder/prostate outflow.',
-    technique: 'Targeted real-time transabdominal grey-scale and colour Doppler ultrasound of bilateral kidneys, ureteric tracks, and urinary bladder before and after voiding.',
+    technique: 'Transabdominal KUB & prostate ultrasound (pre- and post-void assessment).',
     normalFindings: [
       'Right Kidney: Normal in size (10.6 cm in length) and parenchymal thickness. Normal cortical echogenicity with preserved corticomedullary demarcation. No nephrolithiasis, focal mass, or pelvicalyceal dilatation.',
       'Left Kidney: Normal in size (10.9 cm in length) and parenchymal thickness. Normal cortical echogenicity. No nephrolithiasis, solid or cystic lesion, or hydronephrosis.',
@@ -46,7 +46,7 @@ export const CATALOG_USG_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'USG',
     subspecialty: 'Head & Neck',
     description: 'High-frequency sonographic evaluation of thyroid lobes, isthmus, parathyroid beds, and cervical lymph node chains.',
-    technique: 'High-resolution real-time greyscale and colour Doppler examination using a high-frequency linear matrix transducer (7.5–12 MHz).',
+    technique: 'High-frequency linear (7.5–12 MHz) greyscale and colour Doppler thyroid USG.',
     normalFindings: [
       'Right Thyroid Lobe: Measures 4.2 x 1.4 x 1.5 cm. Homogenous ground-glass parenchymal echogenicity. No discrete solid or cystic thyroid nodule.',
       'Left Thyroid Lobe: Measures 4.0 x 1.3 x 1.4 cm. Normal homogenous parenchymal echotexture. No focal lesion identified.',
@@ -63,7 +63,7 @@ export const CATALOG_USG_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'USG',
     subspecialty: 'Abdominal',
     description: 'Comprehensive high-resolution grey-scale and spectral Doppler analysis of bilateral testes and spermatic cord structures.',
-    technique: 'High-frequency linear greyscale and colour Doppler sonography of the scrotum and bilateral hemiscrotal contents.',
+    technique: 'High-frequency linear greyscale and colour Doppler ultrasound of scrotum.',
     normalFindings: [
       'Right Testis: Measures 4.1 x 2.4 x 2.8 cm. Normal contour and homogenous parenchymal echogenicity. Normal symmetrical colour Doppler blood flow with low-resistance arterial waveforms.',
       'Left Testis: Measures 4.0 x 2.3 x 2.7 cm. Normal homogenous echogenicity. Normal intra-testicular vascularity with preserved resistive indices.',
@@ -96,7 +96,7 @@ export const CATALOG_USG_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'USG',
     subspecialty: 'Abdominal',
     description: 'Targeted fasting assessment of the liver parenchyma, biliary tree, gallbladder, and pancreatic parenchyma.',
-    technique: 'High-resolution real-time greyscale and Doppler evaluation of the upper abdomen in 6-hour fasting state.',
+    technique: 'Fasting high-resolution greyscale and Doppler hepatobiliary ultrasound.',
     normalFindings: [
       'Liver: Normal dimensions, smooth capsular margins, and homogenous echotexture. No focal lesion, steatosis, or cirrhosis pattern. Hepatic and portal veins are patent.',
       'Gallbladder: Normal wall thickness (< 3 mm). Fasting distension is normal. No cholelithiasis, polyp, or sludge. Murphy’s sign is negative.',
@@ -112,7 +112,7 @@ export const CATALOG_USG_TEMPLATES: CrossSectionalTemplate[] = [
     modality: 'USG',
     subspecialty: 'Thoracic',
     description: 'High-frequency bilateral breast ultrasound protocol for young patients, dense parenchyma, or palpable mass triage.',
-    technique: 'High-frequency linear ultrasound examination of all four quadrants of bilateral breasts, retroareolar regions, and axillae.',
+    technique: 'High-frequency linear ultrasound of bilateral breasts and axillae.',
     normalFindings: [
       'Right Breast: Normal glandular and fatty tissue distribution. Normal ductal architecture without ectasia. No discrete solid mass, cystic lesion, architectural distortion, or acoustic shadowing.',
       'Left Breast: Normal parenchymal echotexture. No focal solid or cystic mass. Retroareolar ducts are normal in caliber.',
