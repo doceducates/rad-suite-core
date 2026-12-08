@@ -143,6 +143,7 @@ export const suggestReportTool: McpToolDefinition = {
     const suggestion = await generateReportSuggestion({
       draftText: args.preliminaryNotes || `${args.modality} ${args.bodyPart}`,
       modality: args.modality,
+      studyDescription: args.bodyPart,
       clinicalHistory: args.indication || '',
       activeSection: 'findings',
     });

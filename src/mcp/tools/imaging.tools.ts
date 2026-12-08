@@ -144,6 +144,30 @@ export const dicomGradeSpineTool: McpToolDefinition = {
   },
 };
 
+export const dicomRunMonaiTool: McpToolDefinition = {
+  name: 'radsuite_dicom_run_monai',
+  description: 'Run a MONAI Model Zoo bundle (e.g., brats_mri_segmentation, spleen_ct_segmentation, or "list") on a DICOM folder or NIfTI volume.',
+  category: 'cases',
+  requiredScope: 'cases:read',
+  isMutating: false,
+  parameters: z.object({
+    inputPath: z.string().min(1).describe('DICOM folder path or NIfTI (.nii/.nii.gz) path'),
+    bundleName: z.string().min(1).default('brats_mri_segmentation'),
+    seriesNumbers: z.array(z.number().int()).optional().describe('DICOM series numbers to convert to NIfTI for inference'),
+    bundleDir: z.string().optional(),
+    downloadIfMissing: z.boolean().default(false),
+    outDir: z.string().optional(),
+  }),
+  handler: async (args) => {
+    const cliArgs = ['run_monai', '--input', args.inputPath, '--bundle-name', args.bundleName];
+    if (args.seriesNumbers?.length) cliArgs.push('--series', args.seriesNumbers.join(','));
+    if (args.bundleDir) cliArgs.push('--bundle-dir', args.bundleDir);
+    if (args.downloadIfMissing) cliArgs.push('--download-if-missing');
+    if (args.outDir) cliArgs.push('--out-dir', args.outDir);
+    return runPythonJson(SEG_WORKER, cliArgs, 300000);
+  },
+};
+
 export const saveProvisionalReportTool: McpToolDefinition = {
   name: 'radsuite_save_provisional_report',
   description: 'Validate a drafted report via the Clinical Safe-Agent Guard and persist as preliminary in radsuite.db.',

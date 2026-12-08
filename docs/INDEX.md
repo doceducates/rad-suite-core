@@ -84,7 +84,7 @@ docs/
 | **Desktop Distribution & Pipeline** | [`docs/architecture/desktop-distribution-and-ota.md`](./architecture/desktop-distribution-and-ota.md) | Automated build pipeline (`release-desktop.ps1`), S3/VPS stager, direct download API, in-app update checks |
 | **Mobile & Tablet Architecture** | [`docs/architecture/mobile-and-tablet-architecture.md`](./architecture/mobile-and-tablet-architecture.md) | Tauri 2.0 Mobile, Android tablets/phones, S-Pen 120Hz, sub-50MB RAM, native MPR WebGL2 |
 | **Admin Telemetry & Workstations** | [`docs/features/admin-telemetry-and-workstations.md`](./features/admin-telemetry-and-workstations.md) | Real-time client workstation tracking, online status, installer download metrics, Command Center KPI bar |
-| **MCP & AI Agent Connectivity** | [`docs/architecture/mcp-and-ai-agent-connectivity.md`](./architecture/mcp-and-ai-agent-connectivity.md) | Universal Stdio/SSE MCP server, tenant isolation, RBAC scopes, extensible tool registry |
+| **MCP & AI Agent Connectivity** | [`docs/architecture/mcp-and-ai-agent-connectivity.md`](./architecture/mcp-and-ai-agent-connectivity.md) | Universal Stdio/SSE MCP server, tenant isolation, RBAC scopes, DICOM/MONAI/SpineNetV2/TotalSegmentator/MedSAM2 tools |
 
 ---
 

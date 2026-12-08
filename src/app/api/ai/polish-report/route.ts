@@ -13,6 +13,10 @@ import { stripAttributionFromText } from '@/lib/clinical-format';
 import { formatMedicalAbbreviations, applyMedicalBiasing } from '@/services/smart-dictation.service';
 import { convertReportToStyle } from '@/services/template-style-engine.service';
 import { applyAgeVocabularyFilter } from '@/services/two-tier-impression.service';
+import {
+  resolveMatchingCatalogTemplate,
+  getOfficialTemplateBaselineBullets,
+} from '@/services/templates/template-matcher.service';
 
 export const maxDuration = 300;
 
@@ -105,11 +109,21 @@ export const POST = withAuth(
 
     const styleInstructions = `
 STYLE RULES:
-- Findings Style: ${isBulletStyle ? 'PURE BULLETS (HOSPITAL CLASSIC): Unbroken continuous bullet points by level without <h3> subheadings.' : 'CATEGORIZED (H3 HEADINGS): Structured layout with <h3>Technique</h3> and <h3>Findings</h3>.'}
-- Impression Style: ${isLocalImpression ? `LOCAL HIGH-YIELD CONCISE: Max 2-3 bullets, highlight predominant levels.${isYoung ? ' Patient < 30y: NEVER use "spondylosis"; use "Disc bulges / Schmorl\'s nodes".' : ''}` : 'ACR/RSNA STRUCTURED: Formal graded central and foraminal stenosis (mild, moderate, severe).'}`;
+- Findings Style: ${isBulletStyle ? 'PURE BULLETS (LGH OFFICIAL): Unbroken flat <ul><li><p>...</p></li></ul> bullets without category subheadings.' : 'OFFICIAL 2-HEADING LGH FORMAT: <h3>Technique</h3><p>...</p><h3>Findings</h3><ul><li><p>...</p></li></ul> (unbolded <h3>, flat bullets).'}
+- Impression Style: ${isLocalImpression ? `LOCAL HIGH-YIELD CONCISE: Max 1-2 bullets (zero measurements or clock hours), highlight predominant levels.${isYoung ? ' Patient < 30y: NEVER use "spondylosis"; use "Disc bulges / Schmorl\'s nodes".' : ''}` : 'ACR/RSNA STRUCTURED: Formal graded central and foraminal stenosis (mild, moderate, severe).'}`;
+
+    const matchedTemplate = resolveMatchingCatalogTemplate({
+      modality,
+      studyDescription,
+      transcript: `${clinicalHistory || ''} ${findings}`,
+    });
+    const baselineBullets = matchedTemplate ? getOfficialTemplateBaselineBullets(matchedTemplate) : [];
+    const officialTemplateSection = matchedTemplate
+      ? `\nOFFICIAL HMIS TEMPLATE BASELINE (${matchedTemplate.name} — ZERO OMISSION):\n- Official Technique: ${matchedTemplate.technique}\n- Required Baseline Findings (merge draft abnormalities in place and RETAIN EVERY OTHER uninvolved line below; NEVER collapse them into a single summary sentence):\n${baselineBullets.map((b, idx) => `  ${idx + 1}. ${b}`).join('\n')}\n`
+      : '';
 
     const prompt = `${regionPrompt}
-
+${officialTemplateSection}
 PATIENT & STUDY DETAILS:
 - Patient Demographics: ${patientDesc || 'Not specified'}${patientName ? ` (${patientName})` : ''}
 - Study: ${studyDescription || modality}

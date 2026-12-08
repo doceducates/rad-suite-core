@@ -16,6 +16,7 @@ describe('MCP Imaging Tools & Multi-Brain Profiles', () => {
     expect(names).toContain('radsuite_dicom_segment_anatomy');
     expect(names).toContain('radsuite_dicom_segment_lesion');
     expect(names).toContain('radsuite_dicom_grade_spine');
+    expect(names).toContain('radsuite_dicom_run_monai');
     expect(names).toContain('radsuite_save_provisional_report');
   });
 

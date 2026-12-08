@@ -101,6 +101,16 @@ Agent API keys support granular scopes:
 - `knowledge:read`: Query eAnatomy structures and Radiopaedia cases.
 - `system:read`: Check server and database telemetry.
 
+### Imaging & Segmentation MCP Tools (`src/mcp/tools/imaging.tools.ts`)
+- `radsuite_dicom_extract_meta`: Fast DICOM/META header extraction (`python/dicom_harness_worker.py`).
+- `radsuite_dicom_render_montages`: Percentile-windowed multi-slice contact-sheet PNGs.
+- `radsuite_dicom_project_scout`: 3D IPP/IOP axial-to-sagittal scout-line projection.
+- `radsuite_dicom_segment_anatomy`: TotalSegmentator 3D vertebrae/organ masks (`python/segmentation_worker.py`).
+- `radsuite_dicom_segment_lesion`: MedSAM2 bounding-box 3D lesion/cyst segmentation.
+- `radsuite_dicom_grade_spine`: SpineNetV2 Pfirrmann, Modic, canal stenosis & disc herniation grading.
+- `radsuite_dicom_run_monai`: MONAI Model Zoo bundle inference with SimpleITK DICOM-to-NIfTI conversion (`python/monai_worker.py`).
+- `radsuite_save_provisional_report`: Clinical Safe-Agent Guard validation + `preliminary` report persistence.
+
 ### Read-Only Mode (`isReadOnly: true`)
 When an API key is marked `isReadOnly: true`, all mutating tools (`save_report_draft`, `claim_case`) are automatically excluded from the agent's visible tool list and blocked at execution time with a 403 Forbidden response.
 

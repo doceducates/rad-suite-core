@@ -5,11 +5,15 @@
  * Layer 2 (Domain/Services) - Under 250 lines invariant.
  */
 import { callAICompletion } from './ai-router.service';
-import { MASTER_TEMPLATE_CATALOG } from './templates/catalog.data';
+import {
+  resolveMatchingCatalogTemplate,
+  getOfficialTemplateBaselineBullets,
+} from './templates/template-matcher.service';
 
 export interface SuggestionContext {
   draftText: string;
   modality: string;
+  studyDescription?: string;
   clinicalHistory?: string;
   templateId?: string;
   patientAge?: number;
@@ -22,16 +26,6 @@ export interface SuggestionResult {
   category: 'completion' | 'structured_finding' | 'impression';
   matchedOrgan?: string;
   modelUsed: string;
-}
-
-function findMatchingTemplate(modality: string, templateId?: string) {
-  if (templateId) {
-    const found = MASTER_TEMPLATE_CATALOG.find((t) => t.id === templateId);
-    if (found) return found;
-  }
-  return MASTER_TEMPLATE_CATALOG.find(
-    (t) => t.modality.toUpperCase() === modality.toUpperCase()
-  );
 }
 
 export function heuristicSuggestionFallback(ctx: SuggestionContext): SuggestionResult {
@@ -93,15 +87,21 @@ export function heuristicSuggestionFallback(ctx: SuggestionContext): SuggestionR
 export async function generateReportSuggestion(
   ctx: SuggestionContext
 ): Promise<SuggestionResult> {
-  const { draftText, modality, clinicalHistory, templateId, patientAge, patientGender, activeSection } = ctx;
+  const { draftText, modality, studyDescription, clinicalHistory, templateId, patientAge, patientGender, activeSection } = ctx;
 
   if (!draftText.trim()) {
     return heuristicSuggestionFallback(ctx);
   }
 
-  const template = findMatchingTemplate(modality, templateId);
+  const template = resolveMatchingCatalogTemplate({
+    templateId,
+    modality,
+    studyDescription,
+    transcript: `${clinicalHistory || ''} ${draftText}`,
+  });
+  const baselineBullets = template ? getOfficialTemplateBaselineBullets(template) : [];
   const templateSnippet = template
-    ? `REGIONAL NORMAL TEMPLATE (${template.name}):\nFindings: ${template.normalFindings.slice(0, 3).join('\n')}\nDefault Impression: ${template.defaultImpression}`
+    ? `OFFICIAL HMIS TEMPLATE (${template.name}):\nTechnique: ${template.technique}\nFull Baseline Findings (retain all uninvolved lines):\n${baselineBullets.map((b, i) => `${i + 1}. ${b}`).join('\n')}\nDefault Impression: ${template.defaultImpression}`
     : '';
 
   const prompt = `You are an expert fellowship-trained radiologist.

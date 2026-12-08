@@ -21,6 +21,7 @@ import {
   dicomSegmentAnatomyTool,
   dicomSegmentLesionTool,
   dicomGradeSpineTool,
+  dicomRunMonaiTool,
   saveProvisionalReportTool,
 } from './imaging.tools';
 import { db } from '@/db';
@@ -56,6 +57,7 @@ export function initializeMcpRegistry(): void {
   McpToolRegistry.registerTool(dicomSegmentAnatomyTool);
   McpToolRegistry.registerTool(dicomSegmentLesionTool);
   McpToolRegistry.registerTool(dicomGradeSpineTool);
+  McpToolRegistry.registerTool(dicomRunMonaiTool);
   McpToolRegistry.registerTool(saveProvisionalReportTool);
 
   // 2. Register MCP Resources

@@ -189,15 +189,18 @@ def run_spinenet_v2(folder: str, series_number: int, scan_type: str) -> Dict[str
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Rad Suite 3D Segmentation & Spine Grading Worker")
-    parser.add_argument("command", choices=["segment_anatomy", "segment_lesion", "grade_spine"])
+    parser.add_argument("command", choices=["segment_anatomy", "segment_lesion", "grade_spine", "run_monai"])
     parser.add_argument("--input", required=True, help="DICOM folder or NIfTI file path")
     parser.add_argument("--task", default="vertebrae_mr")
     parser.add_argument("--scan-type", default="lumbar")
     parser.add_argument("--fast", action="store_true", default=True)
     parser.add_argument("--roi-subset", default="")
-    parser.add_argument("--series", type=int, default=0)
+    parser.add_argument("--series", type=str, default="0")
     parser.add_argument("--slice-index", type=int, default=1)
     parser.add_argument("--box", default="")
+    parser.add_argument("--bundle-name", default="brats_mri_segmentation")
+    parser.add_argument("--bundle-dir", default="")
+    parser.add_argument("--download-if-missing", action="store_true", default=False)
     parser.add_argument("--out-dir", default="")
     args = parser.parse_args()
 
@@ -206,10 +209,24 @@ def main() -> None:
         roi = [r.strip() for r in args.roi_subset.split(",") if r.strip()]
         res = run_totalsegmentator(args.input, out_dir, args.task, args.fast, roi)
     elif args.command == "grade_spine":
-        res = run_spinenet_v2(args.input, args.series, args.scan_type)
+        series_num = int(args.series.split(",")[0]) if args.series.strip().isdigit() else 0
+        res = run_spinenet_v2(args.input, series_num, args.scan_type)
+    elif args.command == "run_monai":
+        from monai_worker import run_monai_bundle
+
+        series_nums = [int(v.strip()) for v in args.series.split(",") if v.strip().isdigit() and int(v.strip()) > 0]
+        res = run_monai_bundle(
+            args.input,
+            args.bundle_name,
+            series_nums,
+            out_dir,
+            bundle_dir=args.bundle_dir or None,
+            download_if_missing=bool(args.download_if_missing),
+        )
     else:
+        series_num = int(args.series.split(",")[0]) if args.series.strip().isdigit() else 0
         box = [int(v.strip()) for v in args.box.split(",") if v.strip().isdigit()]
-        res = run_medsam2_box(args.input, args.series, args.slice_index, box, out_dir)
+        res = run_medsam2_box(args.input, series_num, args.slice_index, box, out_dir)
 
     print(json.dumps(res))
 

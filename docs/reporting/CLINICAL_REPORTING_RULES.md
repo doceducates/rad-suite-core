@@ -31,10 +31,11 @@ The official hospital reporting format is streamlined for rapid clinical review,
 2. **Absolute Ban on Internal Subheadings in Findings**:
    * Do NOT use category headers like `<h4>Alignment</h4>` or `<h3>Soft Tissues</h3>`.
    * Do NOT prefix bullets with category labels like `<li><p><strong>Spinal Curvature & Alignment:</strong> ...</p></li>` or `<li><p><strong>Paraspinal Soft Tissues:</strong> ...</p></li>`.
-3. **Pure Bulleted Narrative**:
+3. **Pure Bulleted Narrative & Full Official Template Completeness (Zero Omission)**:
    * Every anatomical level or region is described directly as a flat bullet item (`<li><p>...</p></li>`).
    * **Inline Bolding**: Bold important clinical findings, abnormal discs, tears, nerve root compressions, or acute lesions directly within the sentence.
    * **Level Identifiers**: Disc levels are identified cleanly (e.g. `<strong>L4–L5:</strong> Demonstrates a diffuse disc bulge...`).
+   * **Full Official Template Completeness Invariant**: When drafting or importing a report from dictation, **NEVER** save only the dictated positive sentences or collapse uninvolved template structures into a single generic catch-all sentence (e.g., *"Remaining structures, conus, posterior elements, and soft tissues are unremarkable"*). You MUST merge dictated abnormalities into the **complete official HMIS template** (`MASTER_TEMPLATE_CATALOG` / `hmis-radiology-reporting` `CT_Templates.md` & `MRI_Templates.md`) so that **every official pertinent negative line** (e.g., marrow lesion/fracture/listhesis, craniovertebral junction/predental interval/tonsillar herniation, spinal canal adequacy, syringomyelia/tethered cord/epidural collection, posterior elements, paraspinal soft tissues, bilateral SI joints; knee extensor mechanism/patellofemoral cartilage/marrow/musculature/neurovascular/skin; brain parenchyma/ventricles/posterior fossa/sella/orbits/sinuses/flow voids/calvarium) is explicitly preserved.
 
 ---
 
