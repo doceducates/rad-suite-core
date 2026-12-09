@@ -80,6 +80,27 @@ export const dicomProjectScoutTool: McpToolDefinition = {
   },
 };
 
+export const dicomCropMeasureTool: McpToolDefinition = {
+  name: 'radsuite_dicom_crop_measure',
+  description: 'Render a full-resolution percentile-windowed zoomed crop for a single DICOM slice and return physical width/height in mm.',
+  category: 'cases',
+  requiredScope: 'cases:read',
+  isMutating: false,
+  parameters: z.object({
+    folderPath: z.string().min(1),
+    seriesNumber: z.number().int(),
+    instanceNumber: z.number().int().min(1),
+    boxPx: z.array(z.number().int()).length(4).optional().describe('[x0, y0, x1, y1] crop box in pixels'),
+    outPath: z.string().optional(),
+  }),
+  handler: async (args) => {
+    const cliArgs = ['crop_measure', '--folder', args.folderPath, '--series', String(args.seriesNumber), '--instance', String(args.instanceNumber)];
+    if (args.boxPx?.length === 4) cliArgs.push('--box', args.boxPx.join(','));
+    if (args.outPath) cliArgs.push('--out', args.outPath);
+    return runPythonJson(DICOM_WORKER, cliArgs, 45000);
+  },
+};
+
 export const dicomSegmentAnatomyTool: McpToolDefinition = {
   name: 'radsuite_dicom_segment_anatomy',
   description: 'Run TotalSegmentator (vertebrae_mr, total_mr, total) on a DICOM folder to label vertebrae and organs in 3D.',

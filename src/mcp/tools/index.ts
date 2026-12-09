@@ -18,6 +18,7 @@ import {
   dicomExtractMetaTool,
   dicomRenderMontagesTool,
   dicomProjectScoutTool,
+  dicomCropMeasureTool,
   dicomSegmentAnatomyTool,
   dicomSegmentLesionTool,
   dicomGradeSpineTool,
@@ -54,6 +55,7 @@ export function initializeMcpRegistry(): void {
   McpToolRegistry.registerTool(dicomExtractMetaTool);
   McpToolRegistry.registerTool(dicomRenderMontagesTool);
   McpToolRegistry.registerTool(dicomProjectScoutTool);
+  McpToolRegistry.registerTool(dicomCropMeasureTool);
   McpToolRegistry.registerTool(dicomSegmentAnatomyTool);
   McpToolRegistry.registerTool(dicomSegmentLesionTool);
   McpToolRegistry.registerTool(dicomGradeSpineTool);

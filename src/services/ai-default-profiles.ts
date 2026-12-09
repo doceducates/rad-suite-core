@@ -15,6 +15,16 @@ export function getDefaultProfiles(): AIProviderProfile[] {
 
   return [
     {
+      id: 'ollama-medgemma2-e4b',
+      name: 'Local MedGemma 2 (E4B)',
+      providerType: 'ollama',
+      baseUrl: ollamaBase,
+      model: 'medgemma2:e4b',
+      isLocal: true,
+      enabled: true,
+      notes: 'Gemma 4-based multimodal medical model with native tool calling & 128K context via Ollama (fits 6GB VRAM).',
+    },
+    {
       id: 'ollama-medgemma',
       name: 'Local MedGemma 1.5 (4B)',
       providerType: 'ollama',

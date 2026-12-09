@@ -148,9 +148,52 @@ def project_scout(folder: str, sagittal_series: int, axial_series: int, out_path
             draw.text((int(rgb.width * 0.72), max(0, int(y_pix) - 10)), f"#{inst}", fill=(255, 255, 0))
             projected.append({"instanceNumber": inst, "zMm": round(z, 1), "sagittalRowPx": round(y_pix, 1)})
 
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    if os.path.isdir(out_path) or not os.path.splitext(out_path)[1]:
+        out_path = os.path.join(out_path, f"scout_{sagittal_series}_{axial_series}.png")
+    out_dir = os.path.dirname(out_path) or "."
+    os.makedirs(out_dir, exist_ok=True)
     rgb.save(out_path)
-    return {"ok": True, "scoutPath": out_path, "axialSlices": projected}
+
+    mid_sag_path = os.path.join(out_dir, f"midsag_{sagittal_series}.png")
+    sh, sw = mid_ds.pixel_array.shape[:2]
+    Image.fromarray(_window_u8(mid_ds.pixel_array[int(sh * 0.15):int(sh * 0.92), int(sw * 0.15):int(sw * 0.88)])).save(mid_sag_path)
+
+    # Cluster axial slices into anatomical disc-level stacks (>15mm z-gap starts new stack)
+    stacks: List[List[Dict[str, Any]]] = []
+    for item in projected:
+        if not stacks or abs(item["zMm"] - stacks[-1][-1]["zMm"]) > 15.0:
+            stacks.append([item])
+        else:
+            stacks[-1].append(item)
+
+    ax_by_inst = {inst: ds for inst, _, ds in ax_list}
+    axial_stacks: List[Dict[str, Any]] = []
+    for idx, grp in enumerate(stacks, 1):
+        mid_item = grp[len(grp) // 2]
+        ds = ax_by_inst.get(mid_item["instanceNumber"])
+        crop_path = ""
+        if ds is not None:
+            arr = ds.pixel_array
+            ah, aw = arr.shape[:2]
+            crop = Image.fromarray(_window_u8(arr[int(ah * 0.22):int(ah * 0.78), int(aw * 0.22):int(aw * 0.78)]))
+            crop_path = os.path.join(out_dir, f"stack_{idx}_ax_{axial_series}_inst_{mid_item['instanceNumber']}.png")
+            crop.save(crop_path)
+        axial_stacks.append({
+            "stackIndex": idx,
+            "instances": [g["instanceNumber"] for g in grp],
+            "centerInstance": mid_item["instanceNumber"],
+            "zMmRange": [grp[0]["zMm"], grp[-1]["zMm"]],
+            "sagittalRowPx": mid_item["sagittalRowPx"],
+            "cropPath": crop_path,
+        })
+
+    return {
+        "ok": True,
+        "scoutPath": out_path,
+        "midSagittalPath": mid_sag_path,
+        "axialStacks": axial_stacks,
+        "axialSlices": projected,
+    }
 
 
 def crop_measure(folder: str, series_number: int, instance_number: int, box: Optional[List[int]], out_path: str) -> Dict[str, Any]:
@@ -170,6 +213,8 @@ def crop_measure(folder: str, series_number: int, instance_number: int, box: Opt
     height_mm = round(abs(y1 - y0) * ps[0], 1)
 
     cropped = Image.fromarray(_window_u8(arr[y0:y1, x0:x1]))
+    if os.path.isdir(out_path) or not os.path.splitext(out_path)[1]:
+        out_path = os.path.join(out_path, f"crop_{series_number}_{instance_number}.png")
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     cropped.save(out_path)
     return {

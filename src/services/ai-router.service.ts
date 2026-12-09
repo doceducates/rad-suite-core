@@ -176,7 +176,12 @@ export async function callAIVision(options: {
     });
   }
 
-  if (profile.providerType === 'openrouter' || profile.providerType === 'openai' || profile.providerType === 'openai-compatible') {
+  if (
+    profile.providerType === 'ollama' ||
+    profile.providerType === 'openrouter' ||
+    profile.providerType === 'openai' ||
+    profile.providerType === 'openai-compatible'
+  ) {
     const extraHeaders = profile.providerType === 'openrouter'
       ? { 'HTTP-Referer': 'https://radsuite.local', 'X-Title': 'Rad Suite' }
       : undefined;
@@ -192,6 +197,7 @@ export async function callAIVision(options: {
       jsonMode: options.jsonMode,
       reasoning: disableReasoning ? { enabled: false } : undefined,
       headers: extraHeaders,
+      timeoutMs: profile.isLocal ? 120000 : 90000,
     });
   }
 
