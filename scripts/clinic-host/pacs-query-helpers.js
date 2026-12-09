@@ -276,6 +276,32 @@ async function countLocalSlicesForAccession(accession, port = 18042) {
   } catch { return null; }
 }
 
+async function hasActiveOrthancTransfer(accession, studyUid = '', port = 18042) {
+  try {
+    const jobs = await orthancHttp('GET', '/jobs?expand', null, port, 4000);
+    if (!Array.isArray(jobs)) return false;
+    const accUpper = String(accession || '').trim().toUpperCase();
+    return jobs.some((j) => {
+      if (!j || (j.State !== 'Running' && j.State !== 'Pending')) return false;
+      if (!/DicomGet|DicomMove|CGet|CMove/i.test(String(j.Type || ''))) return false;
+      const body = JSON.stringify(j.Content || {}).toUpperCase();
+      return (accUpper && body.includes(accUpper)) || (studyUid && body.includes(String(studyUid).toUpperCase())) || body === '{}';
+    });
+  } catch { return false; }
+}
+
+async function countOrthancStudyInstances(orthancStudyId, port = 18042) {
+  try {
+    const st = await orthancHttp('GET', `/studies/${orthancStudyId}`, null, port, 5000);
+    let count = 0;
+    for (const sId of st.Series || []) {
+      const ser = await orthancHttp('GET', `/series/${sId}`, null, port, 4000);
+      count += Array.isArray(ser.Instances) ? ser.Instances.length : 0;
+    }
+    return count;
+  } catch { return null; }
+}
+
 async function searchPacsOnDemand(filters = {}, port = 18042) {
   const { queryId, studies } = await queryPacsStudiesWithRetry(filters, port);
   let filtered = studies;
@@ -309,5 +335,7 @@ module.exports = {
   queryPacsStudiesWithRetry,
   retrievePacsStudy,
   countLocalSlicesForAccession,
+  hasActiveOrthancTransfer,
+  countOrthancStudyInstances,
   searchPacsOnDemand,
 };

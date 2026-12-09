@@ -128,4 +128,137 @@ describe('PACS Harvester Module & Edge Contracts', () => {
     expect(detectStudyModality('MR', 'STUDY', 'PATIENT')).toBe('MR');
     expect(detectStudyModality('MRI', 'DIAGNOSTIC SCAN', 'PATIENT')).toBe('MR');
   });
+
+  it('reloads local-inventory.json from disk when updated externally by another worker process', () => {
+    const invMod = require(path.resolve(process.cwd(), 'scripts/clinic-host/local-inventory.js'));
+    const invFile = invMod.INVENTORY_PATH || path.resolve(process.cwd(), 'scripts/clinic-host/data/local-inventory.json');
+    invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+
+    // Simulate pacs-worker writing downloading state to disk from a separate process
+    const externalInv = {
+      version: '2.0.0',
+      lastUpdated: new Date(Date.now() + 2000).toISOString(),
+      lastPoll: { polledAt: '2026-12-09T03:00:00.000Z', scope: 'today', totalFound: 1, newCount: 1 },
+      studies: {
+        'EXT_ACC_1_MR': {
+          id: 'EXT_ACC_1_MR',
+          accession: 'EXT_ACC_1',
+          modality: 'MR',
+          state: 'downloading',
+          totalPacsSlices: 80,
+          sandboxSlices: 12,
+        },
+      },
+    };
+    fs.writeFileSync(invFile, JSON.stringify(externalInv, null, 2), 'utf8');
+    // Bump mtime explicitly to avoid same-ms filesystem granularity
+    const future = new Date(Date.now() + 5000);
+    fs.utimesSync(invFile, future, future);
+
+    const reloaded = invMod.loadInventory();
+    expect(reloaded.studies['EXT_ACC_1_MR']?.state).toBe('downloading');
+    expect(reloaded.studies['EXT_ACC_1_MR']?.totalPacsSlices).toBe(80);
+    expect(reloaded.lastPoll?.polledAt).toBe('2026-12-09T03:00:00.000Z');
+  });
+
+  it('blocks syncLocalOrthancStudies from zipping/uploading studies that are downloading, incomplete vs PACS, or unstable', async () => {
+    const http = require('http');
+    const harvester = require(harvesterPath);
+    const invMod = require(path.resolve(process.cwd(), 'scripts/clinic-host/local-inventory.js'));
+    const todayDicom = require(path.resolve(process.cwd(), 'scripts/clinic-host/pacs-query-helpers.js')).formatDicomToday();
+
+    invMod.saveInventory({
+      version: '2.0.0',
+      lastUpdated: new Date().toISOString(),
+      studies: {
+        'DL_LOCK_1_MR': { id: 'DL_LOCK_1_MR', accession: 'DL_LOCK_1', modality: 'MR', state: 'downloading', totalPacsSlices: 40, sandboxSlices: 40 },
+        'INCOMPLETE_2_MR': { id: 'INCOMPLETE_2_MR', accession: 'INCOMPLETE_2', modality: 'MR', state: 'in_sandbox', totalPacsSlices: 80, sandboxSlices: 20 },
+        'UNSTABLE_3_MR': { id: 'UNSTABLE_3_MR', accession: 'UNSTABLE_3', modality: 'MR', state: 'in_sandbox', totalPacsSlices: 0, sandboxSlices: 10 },
+      },
+    });
+
+    let archiveCalls = 0;
+    const mockServer = http.createServer((req: any, res: any) => {
+      if (req.url?.includes('/archive')) {
+        archiveCalls++;
+        res.writeHead(500);
+        return res.end('Should not archive incomplete/downloading/unstable study');
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/studies?expand') {
+        return res.end(JSON.stringify([
+          { ID: 'st1', IsStable: true, MainDicomTags: { AccessionNumber: 'DL_LOCK_1', StudyDate: todayDicom, StudyDescription: 'MRI SPINE' }, PatientMainDicomTags: { PatientName: 'P1' }, Series: ['s1'] },
+          { ID: 'st2', IsStable: true, MainDicomTags: { AccessionNumber: 'INCOMPLETE_2', StudyDate: todayDicom, StudyDescription: 'MRI SPINE' }, PatientMainDicomTags: { PatientName: 'P2' }, Series: ['s2'] },
+          { ID: 'st3', IsStable: false, MainDicomTags: { AccessionNumber: 'UNSTABLE_3', StudyDate: todayDicom, StudyDescription: 'MRI SPINE' }, PatientMainDicomTags: { PatientName: 'P3' }, Series: ['s3'] },
+        ]));
+      }
+      if (req.url === '/jobs?expand') return res.end('[]');
+      if (req.url === '/series/s1') return res.end(JSON.stringify({ MainDicomTags: { Modality: 'MR', SeriesNumber: '1' }, Instances: Array(40).fill('inst') }));
+      if (req.url === '/series/s2') return res.end(JSON.stringify({ MainDicomTags: { Modality: 'MR', SeriesNumber: '1' }, Instances: Array(20).fill('inst') }));
+      if (req.url === '/series/s3') return res.end(JSON.stringify({ MainDicomTags: { Modality: 'MR', SeriesNumber: '1' }, Instances: Array(10).fill('inst') }));
+      res.end('{}');
+    });
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+    const port = (mockServer.address() as any).port;
+    let uploadCalls = 0;
+    try {
+      const res = await harvester.syncLocalOrthancStudies(async () => { uploadCalls++; return true; }, () => false, port, null);
+      expect(res.syncedStudies).toBe(0);
+      expect(res.uploadedSlices).toBe(0);
+      expect(uploadCalls).toBe(0);
+      expect(archiveCalls).toBe(0);
+    } finally {
+      mockServer.close();
+      invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+    }
+  });
+
+  it('refuses to mark incomplete PACS downloads as in_sandbox or trigger upload in harvestFromPacs', async () => {
+    const http = require('http');
+    const harvester = require(harvesterPath);
+    const invMod = require(path.resolve(process.cwd(), 'scripts/clinic-host/local-inventory.js'));
+    const todayDicom = require(path.resolve(process.cwd(), 'scripts/clinic-host/pacs-query-helpers.js')).formatDicomToday();
+    invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+
+    const mockServer = http.createServer((req: any, res: any) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/modalities/HMIS_PACS/query') return res.end(JSON.stringify({ ID: 'q1' }));
+      if (req.url === '/queries/q1/answers') return res.end(JSON.stringify([0]));
+      if (req.url === '/queries/q1/answers/0/content?simplify') {
+        return res.end(JSON.stringify({
+          AccessionNumber: 'INC_DL_99', PatientName: 'TEST^INCOMPLETE', PatientID: '123',
+          StudyDescription: 'MRI L/S Spine', ModalitiesInStudy: 'MR', StudyDate: todayDicom,
+          StudyTime: '120000', StudyInstanceUID: '1.2.3.4', NumberOfStudyRelatedInstances: '50', NumberOfStudyRelatedSeries: '5',
+        }));
+      }
+      if (req.url === '/queries/q1/answers/0/retrieve') return res.end('{}');
+      if (req.url === '/studies?expand') {
+        return res.end(JSON.stringify([{ ID: 'st_inc', MainDicomTags: { AccessionNumber: 'INC_DL_99' }, Series: ['s_inc'] }]));
+      }
+      if (req.url === '/series/s_inc') {
+        return res.end(JSON.stringify({ Instances: Array(12).fill('inst') })); // Only 12 of 50 arrived!
+      }
+      res.end('{}');
+    });
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+    const port = (mockServer.address() as any).port;
+    let downloadedTriggered = 0;
+    try {
+      const cfg = {
+        nodeId: 'test-node', orthancHttpPort: port, isPrimaryHarvester: true,
+        harvestSchedule: { modalities: ['MR'], scope: 'today', bypassKeywords: false, daytimeProtection: { enabled: false } },
+        syncRules: { allowedModalities: ['MR'], descriptionKeywords: ['spine'], bypassKeywords: false },
+      };
+      const res = await harvester.harvestFromPacs(cfg, { onStudyDownloaded: () => { downloadedTriggered++; } }, () => false);
+      expect(res.retrieved).toBe(0);
+      expect(downloadedTriggered).toBe(0);
+      expect(res.details.some((d: any) => d.accession === 'INC_DL_99' && d.status === 'incomplete_pacs_download')).toBe(true);
+      expect(invMod.getStudyState('INC_DL_99', 'MR')).toBe('failed');
+    } finally {
+      mockServer.close();
+      invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+    }
+  }, 15000);
 });

@@ -30,7 +30,7 @@ if (process.argv.includes('--handshake')) {
   return safeRequire('./clinic-handshake-client').runCli?.(CONFIG_PATH);
 }
 
-let lastCommandOutput = null, lastDiagnostics = null, currentScriptVersion = null, pacsWorker = null, uploaderWorker = null;
+let lastCommandOutput = null, lastDiagnostics = null, currentScriptVersion = null, pacsWorker = null, uploaderWorker = null, lastManifestCheckAt = 0;
 let sharedPacsStatus = { connected: false, message: 'Starting pacs-worker...' };
 let sharedActiveDownload = null, sharedDownloadQueue = [], sharedActiveUpload = null, sharedUploadQueue = [];
 let sharedDailyStats = { date: new Date().toISOString().slice(0, 10), casesCount: 0, instancesCount: 0 };
@@ -174,7 +174,7 @@ async function sendHeartbeat(skipActions = false) {
     syncedStudies: syncedList.slice(0, 50),
     studiesHash: crypto.createHash('md5').update(JSON.stringify([localStudies.slice(0, 150), syncedList.slice(0, 50), sharedActiveUpload, sharedActiveDownload])).digest('hex'),
     pacsStatus: sharedPacsStatus,
-    s3Status: { connected: true, endpoint: config.s3.endpoint, bucket: config.s3.bucket },
+    s3Status: { connected: true, mode: 'vps_managed', endpoint: config.s3.endpoint, bucket: config.s3.bucket },
     syncRules,
     syncPaused: Boolean(config.syncPaused),
     schedule: config.syncSchedule || null, harvestSchedule: config.harvestSchedule || null,
@@ -206,6 +206,10 @@ async function sendHeartbeat(skipActions = false) {
           if (!skipActions && resp.scriptVersion && resp.scriptVersion !== '1.0.0') {
             if (!currentScriptVersion) {
               currentScriptVersion = resp.scriptVersion;
+              if (Date.now() - lastManifestCheckAt > 300000) {
+                lastManifestCheckAt = Date.now();
+                verifyScriptsMatchServer(config).catch(() => {});
+              }
             } else if (resp.scriptVersion !== currentScriptVersion) {
               currentScriptVersion = resp.scriptVersion;
               await onAdminAction('update-script');
@@ -221,61 +225,66 @@ async function sendHeartbeat(skipActions = false) {
   });
 }
 
+async function verifyScriptsMatchServer(config) {
+  const baseUrl = (config.radSuiteUrl || 'https://radiology.sehatai.org').replace(/\/+$/, '');
+  const u = new URL(`${baseUrl}/api/clinic-node/agent-script?manifest=true`);
+  const client = u.protocol === 'https:' ? https : http;
+  const manifest = await new Promise((res, rej) => {
+    const r = client.get(u, { headers: { 'x-clinic-token': config.clinicNodeToken || 'clinic-secret-token' }, timeout: 8000 }, (resp) => {
+      let b = ''; resp.on('data', (c) => (b += c)).on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } });
+    });
+    r.on('error', rej).on('timeout', () => { r.destroy(); rej(new Error('timeout')); });
+  });
+  const files = manifest?.files || {};
+  const core = ['clinic-agent.js', 'pacs-worker.js', 'uploader-worker.js', 'admin-actions.js', 'pacs-harvester.js', 's3-uploader.js'];
+  const mismatch = core.find((f) => {
+    const p = path.join(__dirname, f);
+    if (!files[f] || !fs.existsSync(p)) return false;
+    return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 16) !== files[f];
+  });
+  if (mismatch) { console.log(`[SUPERVISOR] Script mismatch (${mismatch}); triggering OTA update...`); await onAdminAction('update-script'); }
+}
+
 async function onAdminAction(actionPayload) {
   if (!actionPayload || typeof actionPayload !== 'string' || isExecutingAction) return;
   isExecutingAction = true;
   try {
     const config = loadConfig();
-
-    // 1. INLINE ZERO-DEPENDENCY LIFELINE (AGENTS.md Rule 11)
     if (actionPayload.startsWith('exec:')) {
       let cmd = actionPayload.slice(5), to = 180000;
-      try { const p = JSON.parse(cmd); if (p && p.command) cmd = p.command; if (p && p.timeout) to = Number(p.timeout); } catch {}
+      try { const p = JSON.parse(cmd); if (p?.command) cmd = p.command; if (p?.timeout) to = Number(p.timeout); } catch {}
       if (/172\.29\.43\.250/i.test(cmd) && /(del|delete|rmdir|remove|-X\s*DELETE|format|drop)/i.test(cmd)) {
-        lastCommandOutput = { command: cmd, stdout: '', stderr: 'SAFETY VIOLATION: Hospital PACS (172.29.43.250) is strictly read-only. Destructive commands rejected.', exitCode: 1, timestamp: new Date().toISOString() };
-        await sendHeartbeat(true).catch(() => {});
-        return;
+        lastCommandOutput = { command: cmd, stdout: '', stderr: 'SAFETY VIOLATION: Hospital PACS (172.29.43.250) is read-only.', exitCode: 1, timestamp: new Date().toISOString() };
+        await sendHeartbeat(true).catch(() => {}); return;
       }
       await new Promise((res) => exec(cmd, { timeout: to, windowsHide: true }, async (err, so, se) => {
         lastCommandOutput = { command: cmd, stdout: (so || '').toString().trim().slice(0, 4000), stderr: (se || '').toString().trim().slice(0, 1000), exitCode: err ? (err.code || 1) : 0, timestamp: new Date().toISOString() };
-        await sendHeartbeat(true).catch(() => {});
-        res();
+        await sendHeartbeat(true).catch(() => {}); res();
       }));
       return;
     }
     if (actionPayload === 'reboot' || actionPayload === 'reboot-pc') {
-      lastCommandOutput = { command: 'reboot', stdout: 'Clinic PC reboot sequence initiated...', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
+      lastCommandOutput = { command: 'reboot', stdout: 'Clinic PC reboot initiated...', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
       await sendHeartbeat(true).catch(() => {});
       setTimeout(() => exec('shutdown.exe /r /t 2 /f'), 1000);
       return;
     }
     if (actionPayload === 'uninstall-agent' || actionPayload === 'uninstall') {
-      lastCommandOutput = { command: 'uninstall-agent', stdout: 'Teardown initiated: scheduled task deleted, services stopping, agent uninstalling.', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
+      lastCommandOutput = { command: 'uninstall-agent', stdout: 'Teardown initiated.', stderr: '', exitCode: 0, timestamp: new Date().toISOString() };
       await sendHeartbeat(true).catch(() => {});
       if (pacsWorker?.connected) try { pacsWorker.kill(); } catch {}
       if (uploaderWorker?.connected) try { uploaderWorker.kill(); } catch {}
-      const rec = safeRequire('./clinic-agent-recovery');
-      if (rec.executeTeardown) rec.executeTeardown();
+      safeRequire('./clinic-agent-recovery').executeTeardown?.();
       return;
     }
-
-    // 2. Delegate to admin-actions.js or dedicated workers
     try {
       const dispatcher = safeRequire('./admin-actions');
       if (typeof dispatcher.handleAdminAction !== 'function') throw new Error('handleAdminAction unavailable');
       await dispatcher.handleAdminAction(actionPayload, {
         config,
-        saveConfig: (cfg) => {
-          saveConfig(cfg);
-          if (pacsWorker?.connected) pacsWorker.send({ cmd: 'reload-config' });
-          if (uploaderWorker?.connected) uploaderWorker.send({ cmd: 'reload-config' });
-        },
-        sendHeartbeat: () => sendHeartbeat(true),
-        pacsWorker,
-        uploaderWorker,
-        callWorker,
-        setLastCommandOutput: (val) => { lastCommandOutput = val; },
-        setLastDiagnostics: (val) => { lastDiagnostics = val; },
+        saveConfig: (cfg) => { saveConfig(cfg); pacsWorker?.connected && pacsWorker.send({ cmd: 'reload-config' }); uploaderWorker?.connected && uploaderWorker.send({ cmd: 'reload-config' }); },
+        sendHeartbeat: () => sendHeartbeat(true), pacsWorker, uploaderWorker, callWorker,
+        setLastCommandOutput: (val) => { lastCommandOutput = val; }, setLastDiagnostics: (val) => { lastDiagnostics = val; },
       });
     } catch (err) {
       console.error('[SUPERVISOR_ACTION_ERR]', err.message);
@@ -284,17 +293,20 @@ async function onAdminAction(actionPayload) {
       lastCommandOutput = { command: actionPayload.slice(0, 80), stdout: healed.length > 0 ? `Auto-healed ${healed.length} files` : '', stderr: err.message, exitCode: 1, timestamp: new Date().toISOString() };
       await sendHeartbeat(true).catch(() => {});
     }
-  } finally {
-    isExecutingAction = false;
-  }
+  } finally { isExecutingAction = false; }
 }
 
-// Webhook listener for Orthanc Lua instance notifications
+// Webhook listener for Orthanc Lua instance notifications (debounced to prevent mid-download zipping)
+let instanceStoredDebounce = null;
 const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/internal/instance-stored') {
-    if (uploaderWorker && uploaderWorker.connected) {
-      uploaderWorker.send({ cmd: 'sync-now' });
-    }
+    if (instanceStoredDebounce) clearTimeout(instanceStoredDebounce);
+    instanceStoredDebounce = setTimeout(() => {
+      instanceStoredDebounce = null;
+      if (uploaderWorker && uploaderWorker.connected) {
+        uploaderWorker.send({ cmd: 'sync-now' });
+      }
+    }, 15000);
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end('{"success":true}');
   }

@@ -1,129 +1,66 @@
-import http from 'http';
-import https from 'https';
 import crypto from 'crypto';
-import dns from 'dns';
 import type { UnifiedStorageSettings } from '@/types/pacs';
 import { getInternalStorageCredentials } from './storage-config.service';
-
-if (typeof (dns as any)?.setDefaultResultOrder === 'function') {
-  (dns as any).setDefaultResultOrder('ipv4first');
-}
-
-function s3DnsLookup(
-  hostname: string,
-  options: any,
-  callback: (err: NodeJS.ErrnoException | null, address: any, family?: number) => void
-) {
-  if (typeof options === 'function') {
-    callback = options;
-    options = {};
-  }
-  const resolvedIp = process.env.S3_RESOLVED_IP;
-  if (resolvedIp && (hostname === 's3.sehatai.org' || hostname === process.env.S3_CUSTOM_HOST)) {
-    if (options && options.all) {
-      return callback(null, [{ address: resolvedIp, family: 4 }]);
-    }
-    return callback(null, resolvedIp, 4);
-  }
-  return dns.lookup(hostname, options, callback);
-}
-
-const httpsKeepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10, lookup: s3DnsLookup });
-const httpKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 10 });
 
 export interface S3HttpResponse {
   ok: boolean;
   status: number;
+  headers?: Record<string, string | string[] | undefined>;
   text: () => Promise<string>;
   arrayBuffer: () => Promise<Buffer>;
 }
 
-export function s3HttpGet(
+export async function s3HttpRequest(
+  method: 'GET' | 'PUT' | 'POST' | 'DELETE',
   urlStr: string,
   headers: Record<string, string>,
-  timeoutMs = 8000
-): Promise<S3HttpResponse> {
-  return new Promise((resolve, reject) => {
-    const isHttps = urlStr.startsWith('https:');
-    const client = isHttps ? https : http;
-    const agent = isHttps ? httpsKeepAliveAgent : httpKeepAliveAgent;
-
-    const req = client.get(urlStr, { headers, agent, timeout: timeoutMs }, (res) => {
-      res.on('error', reject);
-      const chunks: Buffer[] = [];
-      res.on('data', (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
-      res.on('end', () => {
-        const fullBuf = Buffer.concat(chunks);
-        resolve({
-          ok: (res.statusCode || 0) >= 200 && (res.statusCode || 0) < 300,
-          status: res.statusCode || 0,
-          text: async () => fullBuf.toString('utf8'),
-          arrayBuffer: async () => fullBuf,
-        });
-      });
-    });
-
-    req.on('timeout', () => {
-      req.destroy(new Error('ETIMEDOUT'));
-    });
-    req.on('error', reject);
-  });
-}
-
-export function s3HttpPut(
-  urlStr: string,
-  headers: Record<string, string>,
-  body: Buffer,
+  body?: Buffer | string,
   timeoutMs = 25000
 ): Promise<S3HttpResponse> {
-  return new Promise((resolve, reject) => {
-    const isHttps = urlStr.startsWith('https:');
-    const client = isHttps ? https : http;
-    const agent = isHttps ? httpsKeepAliveAgent : httpKeepAliveAgent;
+  const reqHeaders: Record<string, string> = { ...headers };
+  const bodyBuf = body === undefined ? undefined : (Buffer.isBuffer(body) ? body : Buffer.from(body, 'utf8'));
+  if (bodyBuf) {
+    reqHeaders['content-length'] = bodyBuf.length.toString();
+  }
 
-    const req = client.request(
-      urlStr,
-      {
-        method: 'PUT',
-        headers: {
-          ...headers,
-          'content-length': body.length.toString(),
-        },
-        agent,
-        timeout: timeoutMs,
-      },
-      (res) => {
-        res.on('error', reject);
-        const chunks: Buffer[] = [];
-        res.on('data', (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
-        res.on('end', () => {
-          const fullBuf = Buffer.concat(chunks);
-          resolve({
-            ok: (res.statusCode || 0) >= 200 && (res.statusCode || 0) < 300,
-            status: res.statusCode || 0,
-            text: async () => fullBuf.toString('utf8'),
-            arrayBuffer: async () => fullBuf,
-          });
-        });
-      }
-    );
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    req.on('timeout', () => {
-      req.destroy(new Error('ETIMEDOUT'));
+  try {
+    const res = await fetch(urlStr, {
+      method,
+      headers: reqHeaders,
+      body: bodyBuf,
+      signal: controller.signal,
     });
-    req.on('error', reject);
-    req.write(body);
-    req.end();
-  });
+    const fullBuf = Buffer.from(await res.arrayBuffer());
+    const resHeaders: Record<string, string | string[]> = {};
+    res.headers.forEach((v, k) => {
+      resHeaders[k] = v;
+    });
+
+    return {
+      ok: res.ok,
+      status: res.status,
+      headers: resHeaders,
+      text: async () => fullBuf.toString('utf8'),
+      arrayBuffer: async () => fullBuf,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-function hmac(key: string | Buffer, string: string): Buffer {
-  return crypto.createHmac('sha256', key).update(string).digest();
+export function s3HttpGet(urlStr: string, headers: Record<string, string>, timeoutMs = 8000): Promise<S3HttpResponse> {
+  return s3HttpRequest('GET', urlStr, headers, undefined, timeoutMs);
 }
 
-function hash(content: string | Buffer): string {
-  return crypto.createHash('sha256').update(content).digest('hex');
+export function s3HttpPut(urlStr: string, headers: Record<string, string>, body: Buffer, timeoutMs = 25000): Promise<S3HttpResponse> {
+  return s3HttpRequest('PUT', urlStr, headers, body, timeoutMs);
 }
+
+const hmac = (key: string | Buffer, str: string): Buffer => crypto.createHmac('sha256', key).update(str).digest();
+const hash = (content: string | Buffer): string => crypto.createHash('sha256').update(content).digest('hex');
 
 export interface S3Credentials {
   enabled: boolean;
@@ -155,16 +92,17 @@ export function getSigV4Headers(
   accessKey: string,
   secretKey: string,
   payload: Buffer | string = '',
-  extraHeaders: Record<string, string> = {}
+  extraHeaders: Record<string, string> = {},
+  unsignedPayload: boolean = false
 ): Record<string, string> {
   const url = new URL(urlStr);
   const now = new Date();
   const dateStamp = now.toISOString().replace(/[:-]|\.\d{3}/g, '').slice(0, 8);
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
 
-  const payloadHash = hash(payload);
+  const isUnsigned = unsignedPayload || extraHeaders['x-amz-content-sha256'] === 'UNSIGNED-PAYLOAD';
+  const payloadHash = isUnsigned ? 'UNSIGNED-PAYLOAD' : hash(payload);
 
-  // Canonical query string must be sorted alphabetically by key
   const canonicalQuery = Array.from(url.searchParams.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
@@ -259,23 +197,17 @@ export async function testS3Connection(
 
     if (!res.ok) {
       const errText = await res.text();
-      let codeMatch = errText.match(/<Code>([^<]+)<\/Code>/);
-      let msgMatch = errText.match(/<Message>([^<]+)<\/Message>/);
-      const code = codeMatch ? codeMatch[1] : `HTTP ${res.status}`;
-      const msg = msgMatch ? msgMatch[1] : 'S3 Request Failed';
+      const code = errText.match(/<Code>([^<]+)<\/Code>/)?.[1] || `HTTP ${res.status}`;
+      const msg = errText.match(/<Message>([^<]+)<\/Message>/)?.[1] || 'S3 Request Failed';
       return { success: false, latencyMs, message: `${code}: ${msg}` };
     }
 
-    // 2. Discover all available buckets
     let availableBuckets: string[] = [];
     try {
       const rootUrl = buildS3Url({ ...creds, bucket: '' }, '', {});
-      const rootHeaders = getSigV4Headers('GET', rootUrl, creds.region, creds.accessKeyId, creds.secretAccessKey);
-      const rootRes = await s3HttpGet(rootUrl, rootHeaders, 4000);
+      const rootRes = await s3HttpGet(rootUrl, getSigV4Headers('GET', rootUrl, creds.region, creds.accessKeyId, creds.secretAccessKey), 4000);
       if (rootRes.ok) {
-        const rootXml = await rootRes.text();
-        const matches = [...rootXml.matchAll(/<Name>([^<]+)<\/Name>/g)];
-        availableBuckets = matches.map((m) => m[1]);
+        availableBuckets = [...(await rootRes.text()).matchAll(/<Name>([^<]+)<\/Name>/g)].map((m) => m[1]);
       }
     } catch {}
 

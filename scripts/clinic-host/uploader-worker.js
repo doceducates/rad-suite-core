@@ -67,31 +67,54 @@ async function runPeerMeshSync() {
     if (!Array.isArray(studies)) return;
 
     for (const st of studies) {
+      if (st.IsStable === false) continue;
       const tags = st.MainDicomTags || {};
       const pTags = st.PatientMainDicomTags || {};
       const acc = (tags.AccessionNumber || '').trim().toUpperCase();
       const mod = (tags.Modality || 'MR').toUpperCase();
       if (!acc) continue;
 
-      if (isAlreadySynced(acc, mod)) continue;
       if (uq.isClaimedByPeer && uq.isClaimedByPeer(acc, mod, cfg.nodeId)) continue;
 
       const seriesIds = st.Series || [];
       if (seriesIds.length === 0) continue;
 
+      const seriesDetails = [];
+      let totalStudyInstances = 0;
+      for (const sId of seriesIds) {
+        try {
+          const sBuf = await new Promise((resolve, reject) => {
+            const req = http.request({ hostname: peerHost, port: peerPort, path: `/series/${sId}`, method: 'GET', timeout: 5000 }, (res) => {
+              if (res.statusCode !== 200) return reject(new Error(`Peer series meta HTTP ${res.statusCode}`));
+              const chunks = [];
+              res.on('data', (c) => chunks.push(c)).on('end', () => resolve(Buffer.concat(chunks)));
+            });
+            req.on('error', reject).on('timeout', () => req.destroy(new Error('Peer meta timeout')));
+            req.end();
+          });
+          const ser = JSON.parse(sBuf.toString('utf8'));
+          const cnt = Array.isArray(ser.Instances) ? ser.Instances.length : 0;
+          if (cnt > 0) {
+            totalStudyInstances += cnt;
+            seriesDetails.push({ sId, sNum: String(ser.MainDicomTags?.SeriesNumber || '1'), sDesc: ser.MainDicomTags?.SeriesDescription || 'Series', cnt });
+          }
+        } catch {}
+      }
+      if (totalStudyInstances === 0 || isAlreadySynced(acc, mod, totalStudyInstances)) continue;
+
       if (uq.startSlice) {
         uq.startSlice({
           accessionNumber: acc, patientName: pTags.PatientName || 'PATIENT', modality: mod,
           studyDescription: tags.StudyDescription || '', studyUid: tags.StudyInstanceUID || st.ID,
-          totalSlices: seriesIds.length * 15,
+          totalSlices: totalStudyInstances,
         });
       }
 
       let uploadedSlices = 0;
-      for (const sId of seriesIds) {
+      for (const item of seriesDetails) {
         try {
           const zipBuf = await new Promise((resolve, reject) => {
-            const req = http.request({ hostname: peerHost, port: peerPort, path: `/series/${sId}/archive`, method: 'GET', timeout: 90000 }, (res) => {
+            const req = http.request({ hostname: peerHost, port: peerPort, path: `/series/${item.sId}/archive`, method: 'GET', timeout: 90000 }, (res) => {
               if (res.statusCode !== 200) return reject(new Error(`Peer series HTTP ${res.statusCode}`));
               const chunks = [];
               res.on('data', (c) => chunks.push(c)).on('end', () => resolve(Buffer.concat(chunks)));
@@ -105,19 +128,19 @@ async function runPeerMeshSync() {
               accessionNumber: acc, patientName: (pTags.PatientName || 'PATIENT').replace(/[^a-zA-Z0-9_-]/g, '_'),
               patientId: pTags.PatientID || '', modality: mod, studyDate: tags.StudyDate || '',
               studyTime: tags.StudyTime || '', studyDescription: tags.StudyDescription || '',
-              studyUid: tags.StudyInstanceUID || st.ID, seriesNumber: '1',
-              seriesDescription: 'Series', seriesSliceCount: 15, totalStudySlices: seriesIds.length * 15,
+              studyUid: tags.StudyInstanceUID || st.ID, seriesNumber: item.sNum,
+              seriesDescription: item.sDesc, seriesSliceCount: item.cnt, totalStudySlices: totalStudyInstances,
             }, zipBuf);
-            if (zRes && zRes.success) uploadedSlices += 15;
+            if (zRes && zRes.success) uploadedSlices += item.cnt;
           }
         } catch {}
       }
 
-      if (uploadedSlices > 0 && uq.completeStudyUpload) {
+      if (uploadedSlices >= totalStudyInstances && uq.completeStudyUpload) {
         uq.completeStudyUpload(`${acc}_${mod}`, {
           accessionNumber: acc, patientName: pTags.PatientName, modality: mod,
           studyDescription: tags.StudyDescription, studyDate: tags.StudyDate,
-          studyUid: tags.StudyInstanceUID, sliceCount: uploadedSlices,
+          studyUid: tags.StudyInstanceUID, sliceCount: uploadedSlices, totalSlices: totalStudyInstances,
         });
       }
       break;
@@ -147,6 +170,7 @@ function handleInstanceUpload(instanceData) {
   return new Promise((resolve) => {
     const config = loadConfig();
     if (!instanceData.forceSync && !isSyncAllowedNow(config)) return resolve(false);
+    if (config.disableStaging === true) return resolve(false);
 
     const instanceId = instanceData.instanceId;
     if (!instanceId) return resolve(false);
@@ -154,6 +178,7 @@ function handleInstanceUpload(instanceData) {
     const orthancPort = config.orthancHttpPort || 18042;
     const uq = safeRequire('./upload-queue');
     const uploader = safeRequire('./s3-uploader');
+    if (typeof uploader.uploadToStaging !== 'function') return resolve(false);
     if (uq.startSlice) uq.startSlice(instanceData);
 
     const req = http.get(`http://127.0.0.1:${orthancPort}/instances/${instanceId}/file`, { timeout: 15000 }, (res) => {
@@ -162,24 +187,19 @@ function handleInstanceUpload(instanceData) {
       res.on('data', (c) => chunks.push(c));
       res.on('end', async () => {
         const dicomBuf = Buffer.concat(chunks);
-        const year = (instanceData.studyDate || '2026').slice(0, 4);
-        const month = (instanceData.studyDate || '202610').slice(4, 6);
         const mod = (instanceData.modality || 'MR').toUpperCase();
         const acc = instanceData.accessionNumber || 'NO_ACC';
-        const pat = (instanceData.patientName || 'PATIENT').replace(/[^a-zA-Z0-9_-]/g, '_');
-        const studyUid = instanceData.studyUid || 'STUDY';
-        const sopUid = instanceData.sopUid || instanceId;
-        const seriesNum = instanceData.seriesNumber || '1';
-        const seriesDesc = (instanceData.seriesDescription || `Series_${seriesNum}`).replace(/[^a-zA-Z0-9_-]/g, '_');
-        const instPrefix = instanceData.instanceNumber ? `${String(instanceData.instanceNumber).padStart(4, '0')}_` : '';
-        const s3Key = `dicom/${year}/${month}/${mod}/${acc}_${pat}_${studyUid}/series-${seriesNum}_${seriesDesc}/${instPrefix}${sopUid}.dcm`;
         try {
-          if (uploader.s3Upload) await uploader.s3Upload(config, s3Key, dicomBuf, 'application/dicom', 3, instanceData);
+          // Stage slice strictly to VPS Hot Staging (VPS packages Study ZIPs for S3)
+          const staged = await uploader.uploadToStaging(config, instanceData, dicomBuf);
+          if (!staged || staged.success === false) {
+            return resolve(false);
+          }
           dailyStats.instancesCount++;
           if (uq.finishSlice) uq.finishSlice(acc, mod);
           resolve(true);
         } catch (err) {
-          console.error(`[S3_UPLOAD_ERR] ${acc}:`, err.message);
+          console.error(`[VPS_STAGE_SLICE_ERR] ${acc}:`, err.message);
           resolve(false);
         }
       });
@@ -214,6 +234,7 @@ async function runSandboxSync(filterAccession = null) {
       filterAccession,
       ...res,
     };
+    if (res.syncedStudies) dailyStats.casesCount += res.syncedStudies;
 
     const activeUpload = uq.getActiveUpload ? uq.getActiveUpload() : null;
     const uploadQueue = uq.getUploadQueue ? uq.getUploadQueue() : [];

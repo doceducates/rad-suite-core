@@ -99,10 +99,8 @@ function isAlreadySynced(accessionOrUid, modality = null, minSlices = 0) {
   const effectiveMin = minSlices > 0 ? minSlices : 5;
   return list.some((s) => {
     const matchAcc = s.accession === accessionOrUid || s.studyUid === accessionOrUid;
-    if (!matchAcc) return false;
-    if (modality && s.modality) {
-      if (s.modality.toUpperCase() !== String(modality).toUpperCase()) return false;
-    }
+    if (!matchAcc || s.status !== 'synced') return false;
+    if (modality && s.modality && s.modality.toUpperCase() !== String(modality).toUpperCase()) return false;
     const currentSlices = Number(s.sliceCount || 0);
     const expected = Number(s.totalSlices || s.totalPacsSlices || minSlices || 0);
     if (expected > 0 && currentSlices < expected) return false;
@@ -230,11 +228,14 @@ function completeStudyUpload(accOrKey, fallbackMeta = null) {
       studyDescription: fallbackMeta.studyDescription || '',
       studyDate: fallbackMeta.studyDate || '',
       studyTime: fallbackMeta.studyTime || '',
-      completed: fallbackMeta.totalSlices || fallbackMeta.sliceCount || 1,
+      completed: Number(fallbackMeta.sliceCount || fallbackMeta.totalSlices || 1),
+      total: Number(fallbackMeta.totalSlices || fallbackMeta.sliceCount || 1),
     };
   }
   if (!tr) return;
+  if (tr.total > 0 && tr.completed < tr.total) return;
   if (tr.timer) clearTimeout(tr.timer);
+  const totalSlices = Math.max(Number(tr.total || 0), Number(tr.completed || 0));
   recordSyncedStudy({
     accession: tr.accession,
     patientName: tr.patientName,
@@ -248,6 +249,7 @@ function completeStudyUpload(accOrKey, fallbackMeta = null) {
     studyDate: tr.studyDate,
     studyTime: tr.studyTime || '',
     sliceCount: tr.completed,
+    totalSlices,
   });
   const inventory = getInventory();
   if (inventory && typeof inventory.markSynced === 'function') {
@@ -264,6 +266,7 @@ function completeStudyUpload(accOrKey, fallbackMeta = null) {
         studyDate: tr.studyDate,
         studyTime: tr.studyTime || '',
         sliceCount: tr.completed,
+        totalSlices,
       });
     } catch {}
   }

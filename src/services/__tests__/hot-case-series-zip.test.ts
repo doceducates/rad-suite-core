@@ -130,4 +130,30 @@ describe('hot-case-series-zip.service', () => {
     expect(manifest?.series[1].seriesNumber).toBe('2001');
     expect(manifest?.series[1].sliceCount).toBe(3);
   });
+
+  it('3. avoids double-counting re-uploaded series and resets isSyncedToS3 when missing slices arrive later', async () => {
+    const partialZip = await createZipBuffer([
+      { name: '0001_a.dcm', content: Buffer.from('S1_A') },
+      { name: '0002_b.dcm', content: Buffer.from('S1_B') },
+    ]);
+    await saveStagedSeriesZip({ accessionNumber: testAcc, seriesNumber: '1001', seriesDescription: 'Loc SG', totalStudySlices: 2 }, partialZip);
+
+    // Simulate premature S3 archival of the 2-slice fragment
+    await db.update(hotStagedStudies).set({ isSyncedToS3: true, s3SyncedSliceCount: 2 }).where(eq(hotStagedStudies.accessionNumber, testAcc));
+
+    // Re-upload complete series (3 slices) + another series (2 slices)
+    const fullZip1 = await createZipBuffer([
+      { name: '0001_a.dcm', content: Buffer.from('S1_A') },
+      { name: '0002_b.dcm', content: Buffer.from('S1_B') },
+      { name: '0003_c.dcm', content: Buffer.from('S1_C') },
+    ]);
+    const res = await saveStagedSeriesZip({ accessionNumber: testAcc, seriesNumber: '1001', seriesDescription: 'Loc SG', totalStudySlices: 5 }, fullZip1);
+
+    // Disk count must be 3 (not 2 + 3 = 5), and isSyncedToS3 must reset to false for complete re-archival
+    expect(res.stagedSlices).toBe(3);
+    const [row] = await db.select().from(hotStagedStudies).where(eq(hotStagedStudies.accessionNumber, testAcc)).limit(1);
+    expect(row.sliceCount).toBe(3);
+    expect(row.totalSlices).toBe(5);
+    expect(Boolean(row.isSyncedToS3)).toBe(false);
+  });
 });

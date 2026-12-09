@@ -238,13 +238,21 @@ async function syncCase(targetAccession, filterModality = '', filterSeries = '')
     console.log(`Study: ${cleanAcc} | Patient: ${patientName} (${patientId}) | ${studyDesc} (${modality})`);
     console.log(`========================================`);
 
+    const loadedSeries = [];
+    let totalStudyInstances = 0;
     for (const sId of st.Series || []) {
       const ser = await orthancHttp('GET', `/series/${sId}`, null, port);
       const sTags = ser.MainDicomTags || {};
       const sNum = String(sTags.SeriesNumber || '1');
-      if (targetSer && sNum !== targetSer) continue;
-      const sDesc = sTags.SeriesDescription || `Series ${sNum}`;
       const instances = ser.Instances || [];
+      totalStudyInstances += instances.length;
+      if (!targetSer || sNum === targetSer) {
+        loadedSeries.push({ sId, sTags, sNum, sDesc: sTags.SeriesDescription || `Series ${sNum}`, instances });
+      }
+    }
+
+    for (const item of loadedSeries) {
+      const { sId, sNum, sDesc, instances } = item;
 
       console.log(`\n-> Series ${sNum}: ${sDesc} (${instances.length} slices)`);
 
@@ -257,7 +265,7 @@ async function syncCase(targetAccession, filterModality = '', filterSeries = '')
             accessionNumber: cleanAcc, patientName, patientId, modality,
             studyDescription: studyDesc, studyDate, studyTime, studyUid,
             seriesNumber: sNum, seriesDescription: sDesc,
-            totalStudySlices: st.Instances?.length || instances.length,
+            totalStudySlices: totalStudyInstances || instances.length,
             seriesSliceCount: instances.length,
           }, zipBuf);
           seriesZipDone = true;
@@ -299,7 +307,7 @@ async function syncCase(targetAccession, filterModality = '', filterSeries = '')
               seriesNumber: sNum,
               seriesDescription: sDesc,
               instanceNumber: instNum,
-              totalSlices: instances.length,
+              totalSlices: totalStudyInstances || instances.length,
             }, buf);
             staged = true;
             uploadedInSeries++;

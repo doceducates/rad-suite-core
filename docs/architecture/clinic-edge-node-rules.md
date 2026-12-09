@@ -103,9 +103,16 @@ This document defines the strict operational rules, data invariants, and failure
   - Network errors (`ECONNREFUSED`, `ETIMEDOUT`, `ENOTFOUND`) during handshake or heartbeat are caught silently without unhandled rejections or process crashes.
   - Heartbeat retries continuously on a 5–15s schedule.
   - The moment the cloud VPS or network connectivity returns, the next heartbeat immediately restores the node to `online: true` with zero manual intervention.
+- **Pre-Upload Completeness & Cross-Process Inventory Invariant**:
+  - `local-inventory.js` tracks `mtimeMs` and merges `dirtyKeys` on save so `pacs-worker.js`, `uploader-worker.js`, and `clinic-agent.js` never overwrite each other or read stale `downloading` / `totalPacsSlices` state across processes.
+  - `pacs-harvester.js` (`harvestFromPacs`, `fetchSingleAccession`) verifies `finalLocal.sliceCount >= expectedPacsCount` (with retry) before marking `in_sandbox` or triggering `uploader-worker.js`.
+  - `syncLocalOrthancStudies()` refuses to zip or upload any study if `state === 'downloading'`, `totalStudyInstances < totalPacsSlices`, an active Orthanc `DicomGetScu`/`DicomMoveScu` job exists, or `IsStable === false` (without `pacsVerifiedComplete`), and skips `completeStudyUpload()` if Orthanc instance count grew mid-upload.
+  - `hot-case-series-zip.service.ts` counts actual unique `.dcm` slices on disk across series folders (preventing double-counting) and resets `isSyncedToS3 = false` if additional slices arrive after a prior archival; `hot-case-archiver.service.ts` cross-checks `hospital_pacs_studies.num_instances` and enforces a 45s complete settle window.
 - **Authoritative Test Battery**:
-  - `src/services/__tests__/clinic-bundle-integrity.test.ts` (11 tests)
-  - `src/services/__tests__/clinic-lifecycle-and-resilience.test.ts` (9 tests)
+  - `src/services/__tests__/clinic-bundle-integrity.test.ts` (12 tests)
+  - `src/services/__tests__/clinic-lifecycle-and-resilience.test.ts` (12 tests)
+  - `src/services/__tests__/pacs-harvester-module.test.ts` (9 tests)
+  - `src/services/__tests__/hot-case-series-zip.test.ts` (3 tests)
   - `src/services/__tests__/edge-ota-rollback.test.ts` (2 tests)
   - `src/services/__tests__/clinic-node.service.test.ts` (11 tests)
   - `src/services/__tests__/clinic-agent-heartbeat.test.ts` (7 tests)

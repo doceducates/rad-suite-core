@@ -81,6 +81,25 @@ async function flattenAndNormalizeDcmFiles(dir: string): Promise<{ count: number
   return { count, totalBytes };
 }
 
+async function countCaseDiskSlicesAndBytes(caseFolder: string): Promise<{ count: number; totalBytes: number }> {
+  let count = 0;
+  let totalBytes = 0;
+  if (!fs.existsSync(caseFolder)) return { count, totalBytes };
+  const dirs = (await fs.promises.readdir(caseFolder)).filter((d) => d.startsWith('series-'));
+  for (const dirName of dirs) {
+    const sPath = path.join(caseFolder, dirName);
+    const files = (await fs.promises.readdir(sPath)).filter((f) => f.endsWith('.dcm'));
+    for (const f of files) {
+      try {
+        const stat = await fs.promises.stat(path.join(sPath, f));
+        totalBytes += stat.size;
+        count++;
+      } catch {}
+    }
+  }
+  return { count, totalBytes };
+}
+
 export async function saveStagedSeriesZip(
   meta: StagedSeriesZipMeta,
   zipBuffer: Buffer
@@ -107,7 +126,8 @@ export async function saveStagedSeriesZip(
   const cleanSeriesNum = sanitize(meta.seriesNumber || '1');
   const cleanSeriesDesc = sanitize(meta.seriesDescription || `Series_${cleanSeriesNum}`);
 
-  const seriesFolder = path.join(HOT_CASES_DIR, cleanAcc, `series-${cleanSeriesNum}_${cleanSeriesDesc}`);
+  const caseFolder = path.join(HOT_CASES_DIR, cleanAcc);
+  const seriesFolder = path.join(caseFolder, `series-${cleanSeriesNum}_${cleanSeriesDesc}`);
   ensureDir(seriesFolder);
 
   // 1. Temporary buffer file for zero-latency streaming extraction
@@ -115,14 +135,12 @@ export async function saveStagedSeriesZip(
   const tmpZipPath = path.join(os.tmpdir(), `stage_${cleanAcc}_${cleanSeriesNum}_${tmpId}.zip`);
 
   let extractedCount = 0;
-  let extractedBytes = 0;
 
   try {
     await fs.promises.writeFile(tmpZipPath, zipBuffer);
     await extractZip(tmpZipPath, seriesFolder);
     const normalized = await flattenAndNormalizeDcmFiles(seriesFolder);
     extractedCount = normalized.count;
-    extractedBytes = normalized.totalBytes;
   } finally {
     // ZERO DOUBLE STORAGE: Unlink temporary zip immediately!
     try {
@@ -131,6 +149,11 @@ export async function saveStagedSeriesZip(
       }
     } catch {}
   }
+
+  // Count actual unique .dcm slices on disk across all series (prevents double-counting on re-uploads)
+  const diskTotals = await countCaseDiskSlicesAndBytes(caseFolder);
+  const actualStudySlices = diskTotals.count || extractedCount;
+  const actualStudyBytes = diskTotals.totalBytes;
 
   // 2. Commit atomic metadata update to SQLite
   const nowIso = new Date().toISOString();
@@ -142,40 +165,49 @@ export async function saveStagedSeriesZip(
     .where(eq(hotStagedStudies.accessionNumber, cleanAcc))
     .limit(1);
 
-  let updatedStaged = extractedCount;
-  const targetTotal = Math.max(meta.totalStudySlices || 0, existing?.totalSlices || 0, updatedStaged);
+  let storageTargetUserId: string | null = existing?.storageTargetUserId || null;
+  let isEphemeralVps = Boolean(existing?.isEphemeralVps);
+  let pacsNumInstances = 0;
+  try {
+    const { hospitalPacsStudies } = await import('@/db/schema');
+    const [pacs] = await db
+      .select({
+        storageTargetUserId: hospitalPacsStudies.storageTargetUserId,
+        isEphemeralVps: hospitalPacsStudies.isEphemeralVps,
+        numInstances: hospitalPacsStudies.numInstances,
+      })
+      .from(hospitalPacsStudies)
+      .where(eq(hospitalPacsStudies.accessionNumber, cleanAcc))
+      .limit(1);
+    if (pacs) {
+      if (!storageTargetUserId && pacs.storageTargetUserId) {
+        storageTargetUserId = pacs.storageTargetUserId;
+        isEphemeralVps = Boolean(pacs.isEphemeralVps);
+      }
+      if ((pacs.numInstances || 0) > 1) pacsNumInstances = Number(pacs.numInstances);
+    }
+  } catch {}
+
+  const updatedStaged = actualStudySlices;
+  const targetTotal = Math.max(meta.totalStudySlices || 0, existing?.totalSlices || 0, pacsNumInstances, updatedStaged);
 
   if (existing) {
-    updatedStaged = existing.sliceCount + extractedCount;
+    const needsResyncToS3 = existing.isSyncedToS3 && (
+      updatedStaged > (existing.s3SyncedSliceCount || 0) ||
+      targetTotal > (existing.s3SyncedSliceCount || 0)
+    );
     await db
       .update(hotStagedStudies)
       .set({
         sliceCount: updatedStaged,
         totalSlices: targetTotal,
-        sizeBytes: existing.sizeBytes + extractedBytes,
+        sizeBytes: actualStudyBytes,
+        ...(needsResyncToS3 ? { isSyncedToS3: false } : {}),
         lastSliceStagedAt: nowIso,
         updatedAt: nowIso,
       })
       .where(eq(hotStagedStudies.accessionNumber, cleanAcc));
   } else {
-    let storageTargetUserId: string | null = null;
-    let isEphemeralVps = false;
-    try {
-      const { hospitalPacsStudies } = await import('@/db/schema');
-      const [pacs] = await db
-        .select({
-          storageTargetUserId: hospitalPacsStudies.storageTargetUserId,
-          isEphemeralVps: hospitalPacsStudies.isEphemeralVps,
-        })
-        .from(hospitalPacsStudies)
-        .where(eq(hospitalPacsStudies.accessionNumber, cleanAcc))
-        .limit(1);
-      if (pacs?.storageTargetUserId) {
-        storageTargetUserId = pacs.storageTargetUserId;
-        isEphemeralVps = Boolean(pacs.isEphemeralVps);
-      }
-    } catch {}
-
     await db.insert(hotStagedStudies).values({
       accessionNumber: cleanAcc,
       patientName: meta.patientName || 'PATIENT',
@@ -185,9 +217,9 @@ export async function saveStagedSeriesZip(
       studyDate: todayDicom,
       studyTime: meta.studyTime || '',
       studyInstanceUid: meta.studyInstanceUid || '',
-      sliceCount: extractedCount,
+      sliceCount: updatedStaged,
       totalSlices: targetTotal,
-      sizeBytes: extractedBytes,
+      sizeBytes: actualStudyBytes,
       isSyncedToS3: false,
       s3SyncedSliceCount: 0,
       storageTargetUserId,
@@ -198,7 +230,7 @@ export async function saveStagedSeriesZip(
     });
   }
 
-  if (targetTotal > 0 && updatedStaged >= targetTotal) {
+  if (targetTotal > 0 && updatedStaged >= targetTotal && (updatedStaged >= 5 || (pacsNumInstances > 0 && updatedStaged >= pacsNumInstances))) {
     try {
       const { updateStudyS3Status } = await import('./hospital-pacs-index.service');
       await updateStudyS3Status(cleanAcc, 'synced', { numInstances: targetTotal, modality: meta.modality });
