@@ -17,9 +17,9 @@ On active clinical days, hospital PACS (`HMIS_PACS` at `172.29.43.250:8040`) occ
 
 To protect the clinical hospital PACS from starvation or collapse, all AI agents and developers MUST enforce these invariants across edge agents and harvest schedulers:
 
-### Invariant 1: Daytime Keyword Bypass Strict Prohibition
-- **PROHIBITED**: `harvestSchedule.bypassKeywords = true` is **STRICTLY FORBIDDEN** during daytime clinical scanning hours (**08:00 to 17:00**).
-- **Mandatory Focused Filtering**: During clinical scanning hours, `harvestSchedule.bypassKeywords` MUST remain `false`. Harvesters MUST strictly filter by modality (`MR`) and targeted clinical keywords:
+### Invariant 1: Daytime Keyword Bypass & Slice Guard Window
+- **PROHIBITED**: `harvestSchedule.bypassKeywords = true` is **STRICTLY FORBIDDEN** during daytime clinical scanning hours (**08:00 to 18:00**).
+- **Mandatory Focused Filtering**: During clinical scanning hours (`startHour: 8`, `endHour: 18`), `harvestSchedule.bypassKeywords` MUST remain `false`. Harvesters MUST strictly filter by modality (`MR`) and targeted clinical keywords:
   ```json
   "keywords": ["spine", "cervical", "dorsal", "thoracic", "lumbar", "lumbosacral", "ls", "lss", "cs", "css", "ds", "dss", "dl"]
   ```
@@ -29,12 +29,10 @@ To protect the clinical hospital PACS from starvation or collapse, all AI agents
 - In `pacs-harvester.js`, any study discovered during daytime scanning with `NumberOfStudyRelatedInstances > 400` MUST NOT be auto-harvested in an unthrottled loop.
 - Giant multi-thousand slice contrast studies must either be scheduled for off-peak hours (after 20:00) or requested on-demand via single-accession pull (`fetch-accession`).
 
-### Invariant 3: Rapid Association Teardown & Polite Backoff
-- Harvester associations must not remain open indefinitely. Every study retrieval must close its association immediately upon completion.
-- If a C-GET query receives an `ECONNREFUSED` or network timeout from `172.29.43.250:8040`, the edge node MUST immediately:
-  1. Abort the current in-flight transfer.
-  2. Enter a mandatory **60-second cool-down period**.
-  3. Probe TCP port availability (`ping-pacs`) before issuing any new DIMSE commands.
+### Invariant 3: Rapid Association Teardown, No Immediate Retry & Polite Backoff
+- Harvester associations must not remain open indefinitely. Every study retrieval must close its association immediately upon completion, and Orthanc `C-FIND` HTTP timeouts (`65000ms`) stay above `DicomScuTimeout` (`30s`) so Orthanc tears down DIMSE cleanly instead of Node aborting mid-flight.
+- Orthanc `ConcurrentJobs` is capped at `2` to avoid job-worker pileups against `HMIS_PACS`.
+- If a `C-GET` or `C-FIND` receives an `ECONNREFUSED`, `0xC000`, `DIMSE`, or timeout error from `172.29.43.250:8040`, `harvestFromPacs` MUST abort the remaining study queue immediately (without firing immediate `fetchSingleAccession` retries) and enter a **15-minute circuit-breaker cooldown**; if `VITREA` (`192.168.0.151:3003`, AET `QRSCP`) is reachable, `pacs-worker.js` falls back to querying `VITREA`.
 
 ---
 

@@ -55,9 +55,7 @@ function sendToSupervisor(type, data) {
   }
 }
 
-async function probePacsConnection(config) {
-  const host = config.pacs?.host || '172.29.43.250';
-  const port = Number(config.pacs?.port || 8040);
+function probeTcpEndpoint(host, port, label = 'HMIS_PACS', timeoutMs = 4000) {
   const net = require('net');
   const start = Date.now();
 
@@ -65,50 +63,92 @@ async function probePacsConnection(config) {
     const socket = new net.Socket();
     let settled = false;
 
-    socket.setTimeout(5000);
+    socket.setTimeout(timeoutMs);
     socket.connect(port, host, () => {
       if (settled) return;
       settled = true;
       const latencyMs = Date.now() - start;
-      socket.destroy();
-      lastPacsProbe = { connected: true, latencyMs, targetHost: host, targetPort: port, message: 'HMIS_PACS Reachable', lastChecked: new Date().toISOString() };
-      resolve(lastPacsProbe);
+      socket.end();
+      setTimeout(() => { try { socket.destroy(); } catch {} }, 50);
+      resolve({ connected: true, latencyMs, targetHost: host, targetPort: port, message: `${label} Reachable`, lastChecked: new Date().toISOString() });
     });
 
     socket.on('error', (err) => {
       if (settled) return;
       settled = true;
       socket.destroy();
-      lastPacsProbe = { connected: false, latencyMs: 0, targetHost: host, targetPort: port, message: err.message, lastChecked: new Date().toISOString() };
-      resolve(lastPacsProbe);
+      resolve({ connected: false, latencyMs: 0, targetHost: host, targetPort: port, message: err.message, lastChecked: new Date().toISOString() });
     });
 
     socket.on('timeout', () => {
       if (settled) return;
       settled = true;
       socket.destroy();
-      lastPacsProbe = { connected: false, latencyMs: 0, targetHost: host, targetPort: port, message: 'Connection timed out', lastChecked: new Date().toISOString() };
-      resolve(lastPacsProbe);
+      resolve({ connected: false, latencyMs: 0, targetHost: host, targetPort: port, message: 'Connection timed out', lastChecked: new Date().toISOString() });
     });
   });
 }
 
+async function probePacsConnection(config) {
+  const host = config.pacs?.host || '172.29.43.250';
+  const port = Number(config.pacs?.port || 8040);
+  lastPacsProbe = await probeTcpEndpoint(host, port, 'HMIS_PACS', 5000);
+  return lastPacsProbe;
+}
+
+async function ensureVitreaModality(config) {
+  const host = config.vitrea?.host || '192.168.0.151';
+  const port = Number(config.vitrea?.port || 3003);
+  const aet = config.vitrea?.aet || 'QRSCP';
+  const orthancPort = config.orthancHttpPort || 18042;
+  const helpers = safeRequire('./pacs-query-helpers');
+  if (typeof helpers.orthancHttp !== 'function') return;
+  try {
+    const mods = await helpers.orthancHttp('GET', '/modalities', null, orthancPort, 3000);
+    if (!Array.isArray(mods) || !mods.includes('VITREA')) {
+      await helpers.orthancHttp('PUT', '/modalities/VITREA', { AET: aet, Host: host, Port: port, Manufacturer: 'ClearCanvas', AllowGet: true, AllowFind: true, AllowEcho: true }, orthancPort, 3000);
+    }
+  } catch {}
+}
+
+async function probeVitreaFallback(config) {
+  if (config.vitrea?.enabled === false) return { connected: false };
+  const host = config.vitrea?.host || '192.168.0.151';
+  const port = Number(config.vitrea?.port || 3003);
+  return probeTcpEndpoint(host, port, 'VITREA', 1500);
+}
+
 async function executeHarvest(opts = {}) {
   if (isHarvesting) return { status: 'already_running' };
-  if (!opts.force && Date.now() < harvestCooldownUntil) {
-    const remainingMins = Math.ceil((harvestCooldownUntil - Date.now()) / 60000);
-    console.log(`[PACS_WORKER] Circuit breaker active. Skipping harvest (${remainingMins}m remaining).`);
-    return { status: 'circuit_breaker_active', remainingMins };
-  }
-  isHarvesting = true;
   const cfg = loadConfig();
+  const inCooldown = !opts.force && Date.now() < harvestCooldownUntil;
+  isHarvesting = true;
 
   try {
     await probePacsConnection(cfg);
     sendToSupervisor('pacs-status', { pacsStatus: lastPacsProbe });
-    if (!lastPacsProbe.connected) {
-      console.warn(`[PACS_WORKER] HMIS_PACS unreachable (${lastPacsProbe.message}). Aborting harvest.`);
-      return { status: 'pacs_unreachable', error: lastPacsProbe.message };
+
+    let sourceModality = opts.sourceModality || null;
+    if (!sourceModality) {
+      if (lastPacsProbe.connected && !inCooldown) {
+        sourceModality = 'HMIS_PACS';
+      } else {
+        const vitreaProbe = await probeVitreaFallback(cfg);
+        if (vitreaProbe.connected) {
+          sourceModality = 'VITREA';
+          await ensureVitreaModality(cfg);
+          console.log(`[PACS_WORKER] HMIS_PACS ${inCooldown ? 'in cooldown' : 'unreachable'}; using VITREA fallback (192.168.0.151:3003).`);
+        } else if (inCooldown) {
+          const remainingMins = Math.ceil((harvestCooldownUntil - Date.now()) / 60000);
+          console.log(`[PACS_WORKER] Circuit breaker active. Skipping harvest (${remainingMins}m remaining).`);
+          return { status: 'circuit_breaker_active', remainingMins };
+        } else {
+          console.warn(`[PACS_WORKER] HMIS_PACS unreachable (${lastPacsProbe.message}). Aborting harvest.`);
+          return { status: 'pacs_unreachable', error: lastPacsProbe.message };
+        }
+      }
+    } else if (sourceModality === 'VITREA') {
+      await ensureVitreaModality(cfg);
     }
 
     const harvester = safeRequire('./pacs-harvester');
@@ -127,12 +167,13 @@ async function executeHarvest(opts = {}) {
       const doHarvest = () => harvester.harvestFromPacs(cfg, {
         modalities,
         scope,
+        sourceModality,
         date: opts.date || cfg.harvestSchedule?.customDate,
         bypassKeywords: opts.bypassKeywords !== undefined ? opts.bypassKeywords : cfg.harvestSchedule?.bypassKeywords,
         onStudyDownloaded: (acc) => sendToSupervisor('new-studies-retrieved', { accession: acc }),
       }, isAlreadySynced);
 
-      if (typeof wifiHopper.withWifiHopper === 'function') {
+      if (sourceModality === 'HMIS_PACS' && typeof wifiHopper.withWifiHopper === 'function') {
         res = (await wifiHopper.withWifiHopper(cfg, doHarvest)) || res;
       } else {
         res = await doHarvest();
@@ -143,6 +184,7 @@ async function executeHarvest(opts = {}) {
       timestamp: new Date().toISOString(),
       scope,
       modalities,
+      sourceModality,
       ...res,
     };
 
@@ -159,7 +201,7 @@ async function executeHarvest(opts = {}) {
     return lastHarvestResult;
   } catch (err) {
     console.error('[PACS_WORKER] Harvest error:', err.message);
-    if (/timeout|connection|protocol|500/i.test(err.message)) {
+    if (/0xC000|DIMSE|DicomAssociation|timeout|connection|protocol|500|socket/i.test(err.message)) {
       harvestCooldownUntil = Date.now() + 15 * 60 * 1000;
       console.warn(`[PACS_WORKER] Circuit breaker tripped by PACS error. Cooldown 15m.`);
     }
@@ -180,7 +222,23 @@ async function fetchSingle(accession, force = true, date = null) {
     throw new Error('fetchSingleAccession unavailable in pacs-harvester');
   }
 
-  const res = await harvester.fetchSingleAccession(accession, orthancPort, force, { date });
+  let res;
+  const primary = await probePacsConnection(cfg);
+  if (primary.connected) {
+    try {
+      res = await harvester.fetchSingleAccession(accession, orthancPort, force, { date, sourceModality: 'HMIS_PACS' });
+    } catch (primaryErr) {
+      const vitrea = await probeVitreaFallback(cfg);
+      if (!vitrea.connected) throw primaryErr;
+      await ensureVitreaModality(cfg);
+      res = await harvester.fetchSingleAccession(accession, orthancPort, force, { date, sourceModality: 'VITREA' });
+    }
+  } else {
+    const vitrea = await probeVitreaFallback(cfg);
+    if (!vitrea.connected) throw new Error(`HMIS_PACS unreachable (${primary.message}) and VITREA offline`);
+    await ensureVitreaModality(cfg);
+    res = await harvester.fetchSingleAccession(accession, orthancPort, force, { date, sourceModality: 'VITREA' });
+  }
   if (res.success && res.sliceCount > 0) {
     sendToSupervisor('new-studies-retrieved', { accession, sliceCount: res.sliceCount });
   }

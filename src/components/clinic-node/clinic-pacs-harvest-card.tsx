@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Database, DownloadCloud, Clock, CheckCircle2, Save, Filter, RefreshCw } from 'lucide-react';
+import { Database, DownloadCloud, Clock, CheckCircle2, Save, Filter, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ClinicHarvestSchedule, HarvestDateScope } from '@/services/clinic-node.types';
 
@@ -43,32 +43,40 @@ export function ClinicPacsHarvestCard({
   const [bypassKeywords, setBypassKeywords] = useState<boolean>(
     initialSchedule?.bypassKeywords !== undefined ? initialSchedule.bypassKeywords : false
   );
+  const [dpEnabled, setDpEnabled] = useState<boolean>(
+    initialSchedule?.daytimeProtection?.enabled !== undefined ? initialSchedule.daytimeProtection.enabled : true
+  );
+  const [dpStartHour, setDpStartHour] = useState<number>(
+    initialSchedule?.daytimeProtection?.startHour ?? 8
+  );
+  const [dpEndHour, setDpEndHour] = useState<number>(
+    initialSchedule?.daytimeProtection?.endHour ?? 18
+  );
+  const [dpMaxSlices, setDpMaxSlices] = useState<number>(
+    initialSchedule?.daytimeProtection?.maxSlicesDuringDaytime ?? 400
+  );
   const [saving, setSaving] = useState(false);
   const [harvesting, setHarvesting] = useState(false);
-
   useEffect(() => {
-    if (initialSchedule) {
-      if (initialSchedule.modalities && initialSchedule.modalities.length > 0) {
-        setModalities(initialSchedule.modalities);
-      }
-      if (initialSchedule.intervalMinutes !== undefined) {
-        setIntervalMinutes(initialSchedule.intervalMinutes);
-      }
-      if (initialSchedule.scope) {
-        setScope(initialSchedule.scope);
-      }
-      if (initialSchedule.bypassKeywords !== undefined) {
-        setBypassKeywords(initialSchedule.bypassKeywords);
-      }
+    if (!initialSchedule) return;
+    if (initialSchedule.modalities?.length) setModalities(initialSchedule.modalities);
+    if (initialSchedule.intervalMinutes !== undefined) setIntervalMinutes(initialSchedule.intervalMinutes);
+    if (initialSchedule.scope) setScope(initialSchedule.scope);
+    if (initialSchedule.bypassKeywords !== undefined) setBypassKeywords(initialSchedule.bypassKeywords);
+    if (initialSchedule.daytimeProtection) {
+      setDpEnabled(initialSchedule.daytimeProtection.enabled !== false);
+      if (initialSchedule.daytimeProtection.startHour !== undefined) setDpStartHour(initialSchedule.daytimeProtection.startHour);
+      if (initialSchedule.daytimeProtection.endHour !== undefined) setDpEndHour(initialSchedule.daytimeProtection.endHour);
+      if (initialSchedule.daytimeProtection.maxSlicesDuringDaytime !== undefined) setDpMaxSlices(initialSchedule.daytimeProtection.maxSlicesDuringDaytime);
     }
   }, [initialSchedule]);
-
   // Notify parent of state changes
   const notifyChange = (
     nextModalities: string[],
     nextInterval: number,
     nextScope: HarvestDateScope,
-    nextBypass: boolean
+    nextBypass: boolean,
+    nextDp = { enabled: dpEnabled, startHour: dpStartHour, endHour: dpEndHour, maxSlicesDuringDaytime: dpMaxSlices }
   ) => {
     if (onChange) {
       onChange({
@@ -77,6 +85,7 @@ export function ClinicPacsHarvestCard({
         modalities: nextModalities,
         scope: nextScope,
         bypassKeywords: nextBypass,
+        daytimeProtection: nextDp,
       });
     }
   };
@@ -117,6 +126,7 @@ export function ClinicPacsHarvestCard({
         modalities,
         scope,
         bypassKeywords,
+        daytimeProtection: { enabled: dpEnabled, startHour: dpStartHour, endHour: dpEndHour, maxSlicesDuringDaytime: dpMaxSlices },
       });
     } finally {
       setSaving(false);
@@ -248,6 +258,76 @@ export function ClinicPacsHarvestCard({
             </select>
           </div>
         </div>
+      </div>
+
+      {/* Daytime Reporting Protection (Index-Only / Light Mode) */}
+      <div className="p-3 rounded-xl bg-muted/30 border border-border/50 space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-foreground">
+            <input
+              type="checkbox"
+              checked={dpEnabled}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setDpEnabled(v);
+                notifyChange(modalities, intervalMinutes, scope, bypassKeywords, { enabled: v, startHour: dpStartHour, endHour: dpEndHour, maxSlicesDuringDaytime: dpMaxSlices });
+              }}
+              className="rounded border-border text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer"
+            />
+            <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <span>Protect Morning Reporting (Heavy Downloads Deferred)</span>
+          </label>
+          {dpEnabled && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+              <select
+                value={dpStartHour}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setDpStartHour(v);
+                  notifyChange(modalities, intervalMinutes, scope, bypassKeywords, { enabled: dpEnabled, startHour: v, endHour: dpEndHour, maxSlicesDuringDaytime: dpMaxSlices });
+                }}
+                className="px-2 py-1 rounded border border-border bg-background text-xs font-semibold text-foreground cursor-pointer"
+              >
+                {[6, 7, 8, 9, 10, 11].map((h) => (
+                  <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>
+                ))}
+              </select>
+              <span className="text-muted-foreground">to</span>
+              <select
+                value={dpEndHour}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setDpEndHour(v);
+                  notifyChange(modalities, intervalMinutes, scope, bypassKeywords, { enabled: dpEnabled, startHour: dpStartHour, endHour: v, maxSlicesDuringDaytime: dpMaxSlices });
+                }}
+                className="px-2 py-1 rounded border border-border bg-background text-xs font-semibold text-foreground cursor-pointer"
+              >
+                {[12, 13, 14, 15, 16, 17, 18].map((h) => (
+                  <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>
+                ))}
+              </select>
+              <select
+                value={dpMaxSlices}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setDpMaxSlices(v);
+                  notifyChange(modalities, intervalMinutes, scope, bypassKeywords, { enabled: dpEnabled, startHour: dpStartHour, endHour: dpEndHour, maxSlicesDuringDaytime: v });
+                }}
+                className="px-2 py-1 rounded border border-border bg-background text-xs font-semibold text-foreground cursor-pointer"
+              >
+                <option value={200}>Max 200 slices</option>
+                <option value={400}>Max 400 slices</option>
+                <option value={600}>Max 600 slices</option>
+              </select>
+            </div>
+          )}
+        </div>
+        <p className="text-[10px] text-muted-foreground leading-tight">
+          {dpEnabled
+            ? `From ${String(dpStartHour).padStart(2, '0')}:00 to ${String(dpEndHour).padStart(2, '0')}:00, PACS indexing continues for all cases, but only keyword-matched studies <= ${dpMaxSlices} slices auto-download. After ${String(dpEndHour).padStart(2, '0')}:00, remaining cases download 1-by-1 with polite pacing.`
+            : 'Daytime protection disabled: selected ingestion filter runs 24/7.'}
+        </p>
       </div>
 
       {/* Save Button (Optional when master save bar active) */}

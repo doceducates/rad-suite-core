@@ -261,4 +261,111 @@ describe('PACS Harvester Module & Edge Contracts', () => {
       invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
     }
   }, 15000);
+
+  it('aborts remaining harvestFromPacs queue immediately on fatal 0xC000 PACS error without immediate retries', async () => {
+    const http = require('http');
+    const harvester = require(harvesterPath);
+    const invMod = require(path.resolve(process.cwd(), 'scripts/clinic-host/local-inventory.js'));
+    const todayDicom = require(path.resolve(process.cwd(), 'scripts/clinic-host/pacs-query-helpers.js')).formatDicomToday();
+    invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+
+    let retrieveCalls = 0;
+    let queryCalls = 0;
+    const mockServer = http.createServer((req: any, res: any) => {
+      if (req.url === '/modalities/HMIS_PACS/query') {
+        queryCalls++;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ ID: 'q_fatal' }));
+      }
+      if (req.url === '/queries/q_fatal/answers') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify([0, 1]));
+      }
+      if (req.url === '/queries/q_fatal/answers/0/content?simplify') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({
+          AccessionNumber: 'FATAL_1', PatientName: 'P_ONE', StudyDescription: 'MRI L/S Spine',
+          ModalitiesInStudy: 'MR', StudyDate: todayDicom, StudyTime: '120000',
+          StudyInstanceUID: '1.2.3.100', NumberOfStudyRelatedInstances: '80', NumberOfStudyRelatedSeries: '4',
+        }));
+      }
+      if (req.url === '/queries/q_fatal/answers/1/content?simplify') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({
+          AccessionNumber: 'FATAL_2', PatientName: 'P_TWO', StudyDescription: 'MRI Cervical Spine',
+          ModalitiesInStudy: 'MR', StudyDate: todayDicom, StudyTime: '120500',
+          StudyInstanceUID: '1.2.3.101', NumberOfStudyRelatedInstances: '80', NumberOfStudyRelatedSeries: '4',
+        }));
+      }
+      if (req.url?.includes('/retrieve')) {
+        retrieveCalls++;
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ Details: 'C-GET SCU to AET "HMIS_PACS" has failed with DIMSE status 0xC000' }));
+      }
+      if (req.url === '/jobs?expand') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end('[]');
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{}');
+    });
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+    const port = (mockServer.address() as any).port;
+    try {
+      const cfg = {
+        nodeId: 'test-node', orthancHttpPort: port, isPrimaryHarvester: true,
+        harvestSchedule: { modalities: ['MR'], scope: 'today', bypassKeywords: false, daytimeProtection: { enabled: false } },
+        syncRules: { allowedModalities: ['MR'], descriptionKeywords: ['spine'], bypassKeywords: false },
+      };
+      await expect(harvester.harvestFromPacs(cfg, {}, () => false)).rejects.toThrow(/0xC000|500/);
+      expect(queryCalls).toBe(1);
+      expect(retrieveCalls).toBe(1); // Must NOT retry via fetchSingleAccession or hit the second study!
+      const s1 = invMod.getStudyState('FATAL_1', 'MR');
+      const s2 = invMod.getStudyState('FATAL_2', 'MR');
+      expect([s1, s2].sort()).toEqual(['failed', 'on_pacs']);
+    } finally {
+      mockServer.close();
+      invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+    }
+  });
+
+  it('supports VITREA fallback modality queries and safe daytime/concurrency defaults', async () => {
+    const http = require('http');
+    const harvester = require(harvesterPath);
+    const invMod = require(path.resolve(process.cwd(), 'scripts/clinic-host/local-inventory.js'));
+    invMod.saveInventory({ version: '2.0.0', lastUpdated: new Date().toISOString(), studies: {} });
+
+    const agentCfg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'scripts/clinic-host/agent-config.json'), 'utf8'));
+    const orthancCfg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'scripts/clinic-host/orthanc.json'), 'utf8'));
+    expect(agentCfg.harvestSchedule.daytimeProtection.endHour).toBeGreaterThanOrEqual(18);
+    expect(orthancCfg.DicomModalities.VITREA).toMatchObject({ AET: 'QRSCP', Host: '192.168.0.151', Port: 3003 });
+    expect(orthancCfg.ConcurrentJobs).toBeLessThanOrEqual(2);
+
+    let vitreaQueried = false;
+    const mockServer = http.createServer((req: any, res: any) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/modalities/VITREA/query') {
+        vitreaQueried = true;
+        return res.end(JSON.stringify({ ID: 'qv1' }));
+      }
+      if (req.url === '/queries/qv1/answers') return res.end('[]');
+      res.end('{}');
+    });
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+    const port = (mockServer.address() as any).port;
+    try {
+      const res = await harvester.harvestFromPacs(
+        { nodeId: 'test-node', orthancHttpPort: port, isPrimaryHarvester: true, harvestSchedule: { modalities: ['MR'], scope: 'today', bypassKeywords: false } },
+        { sourceModality: 'VITREA' },
+        () => false
+      );
+      expect(vitreaQueried).toBe(true);
+      expect(res.sourceModality).toBe('VITREA');
+      expect(res.totalFound).toBe(0);
+    } finally {
+      mockServer.close();
+    }
+  });
 });

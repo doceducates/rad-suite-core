@@ -15,7 +15,8 @@ function probeTcp(host, port, timeoutMs = 2500) {
     socket.setTimeout(timeoutMs);
     socket.once('connect', () => {
       responded = true;
-      socket.destroy();
+      socket.end();
+      setTimeout(() => { try { socket.destroy(); } catch {} }, 50);
       resolve({ success: true, latencyMs: Date.now() - start });
     });
     socket.once('timeout', () => {

@@ -32,13 +32,16 @@ function fetchOrthancBuffer(endpointPath, port = 18042, timeoutMs = 60000) {
   });
 }
 
+const FATAL_PACS_ERR_RX = /0xC000|DIMSE|DicomAssociation|ECONNREFUSED|EHOSTUNREACH|Timeout|timeout|protocol|500|socket|network|failed to receive/i;
+const isFatalPacsError = (err) => FATAL_PACS_ERR_RX.test(String(err?.message || err || ''));
+
 async function verifyRetrieveComplete(accession, expectedCount, queryId, answerIndex, port) {
   let cur = await countLocalSlicesForAccession(accession, port);
   if (expectedCount > 0 && (!cur || cur.sliceCount < expectedCount)) {
     await new Promise((r) => setTimeout(r, 3000));
     cur = await countLocalSlicesForAccession(accession, port);
     if (!cur || cur.sliceCount < expectedCount) {
-      try { await retrievePacsStudy(queryId, answerIndex, port); } catch {}
+      try { await retrievePacsStudy(queryId, answerIndex, port); } catch (e) { if (isFatalPacsError(e)) throw e; }
       await new Promise((r) => setTimeout(r, 3000));
       cur = await countLocalSlicesForAccession(accession, port);
     }
@@ -60,16 +63,17 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
   const schedKws = config.harvestSchedule?.keywords?.length ? config.harvestSchedule.keywords : (config.syncRules?.descriptionKeywords || null);
   const harvestKws = (schedKws || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
   const curHour = new Date().getHours(), dp = config.harvestSchedule?.daytimeProtection || {};
-  const dpEnabled = dp.enabled !== false, dpStart = Number(dp.startHour ?? 8), dpEnd = Number(dp.endHour ?? 14), dpMaxSlices = Number(dp.maxSlicesDuringDaytime ?? 400);
+  const dpEnabled = dp.enabled !== false, dpStart = Number(dp.startHour ?? 8), dpEnd = Number(dp.endHour ?? 18), dpMaxSlices = Number(dp.maxSlicesDuringDaytime ?? 400);
   const isDaytime = dpEnabled && (dpStart < dpEnd ? (curHour >= dpStart && curHour < dpEnd) : (curHour >= dpStart || curHour < dpEnd));
   const rawBypass = options.bypassKeywords !== undefined ? Boolean(options.bypassKeywords) : Boolean(config.harvestSchedule?.bypassKeywords);
   const bypassKeywords = isDaytime && options.bypassKeywords !== true ? false : rawBypass;
-  const results = { totalFound: 0, newFound: 0, matched: 0, retrieved: 0, skipped: 0, datesQueried: dates, modalitiesQueried: modalities, details: [] };
+  const sourceModality = String(options.sourceModality || 'HMIS_PACS').trim() || 'HMIS_PACS';
+  const results = { totalFound: 0, newFound: 0, matched: 0, retrieved: 0, skipped: 0, sourceModality, datesQueried: dates, modalitiesQueried: modalities, details: [] };
   const allDiscovered = [], toDownload = [];
 
   for (const dateStr of dates) {
     for (const modality of modalities) {
-      const { studies } = await queryPacsStudiesWithRetry({ modality, date: dateStr }, port);
+      const { studies } = await queryPacsStudiesWithRetry({ modality, date: dateStr, modalityName: sourceModality }, port);
       const matching = studies.filter((st) => targetMods.includes((st.modality || '').toUpperCase() === 'MRI' ? 'MR' : (st.modality || '').toUpperCase()));
       results.totalFound += matching.length;
       allDiscovered.push(...matching);
@@ -129,13 +133,15 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
     }
     let pollTimer = null;
     try {
+      if (typeof hasActiveOrthancTransfer === 'function' && await hasActiveOrthancTransfer('', '', port)) {
+        throw new Error(`Orthanc already has an active DicomGet transfer; aborting ${sourceModality} harvest to avoid association collision`);
+      }
       if (inv?.startPacsDownload) inv.startPacsDownload(st);
       pollTimer = setInterval(async () => {
         const cur = await countLocalSlicesForAccession(st.accession, port);
         if (cur && inv?.updatePacsDownloadProgress) inv.updatePacsDownloadProgress(st.accession, cur.sliceCount, st.numInstances, st.modality);
       }, 2000);
-      try { await retrievePacsStudy(st.queryId, st.answerIndex, port); }
-      catch { await fetchSingleAccession(st.accession, port, true, { date: st.studyDate }); }
+      await retrievePacsStudy(st.queryId, st.answerIndex, port);
       if (pollTimer) clearInterval(pollTimer);
       const finalLocal = await verifyRetrieveComplete(st.accession, st.numInstances, st.queryId, st.answerIndex, port);
       const finalSlices = finalLocal?.sliceCount || 0;
@@ -154,6 +160,7 @@ async function harvestFromPacs(config, options = {}, isAlreadySyncedFn = () => f
       if (pollTimer) clearInterval(pollTimer);
       if (inv?.markFailed) inv.markFailed(st.accession, err.message, st.modality);
       results.details.push({ accession: st.accession, status: 'error', error: err.message });
+      if (isFatalPacsError(err)) throw err; // Abort loop immediately so pacs-worker trips 15m cooldown instead of hammering PACS
     }
   }
   return results;
@@ -169,9 +176,10 @@ async function fetchSingleAccession(accession, port = 18042, force = false, opti
     const cur = await countLocalSlicesForAccession(accession, port);
     if (cur?.sliceCount > 0) return { success: true, accession, status: 'already_present', sliceCount: cur.sliceCount };
   }
-  const queryRes = await queryPacsStudiesWithRetry({ accession }, port);
+  const sourceModality = String(options.sourceModality || 'HMIS_PACS').trim() || 'HMIS_PACS';
+  const queryRes = await queryPacsStudiesWithRetry({ accession, modalityName: sourceModality }, port);
   const { queryId, studies } = queryRes;
-  if (!studies || studies.length === 0) throw new Error(`Study ${accession} not found on HMIS_PACS`);
+  if (!studies || studies.length === 0) throw new Error(`Study ${accession} not found on ${sourceModality}`);
   const target = studies.find((s) => (s.modality || '').toUpperCase() === 'MR') || studies.find((s) => allowedMods.includes((s.modality || '').toUpperCase())) || studies[0];
   const targetMod = (target.modality || '').toUpperCase();
 

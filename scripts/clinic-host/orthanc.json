@@ -28,7 +28,20 @@
       "AllowCMove": false,
       "AllowCStore": true,
       "AllowCFind": true,
-      "RetrieveMethod": "C-GET"
+      "RetrieveMethod": "C-GET",
+      "Timeout": 30
+    },
+    "VITREA": {
+      "AET": "QRSCP",
+      "Host": "192.168.0.151",
+      "Port": 3003,
+      "Manufacturer": "ClearCanvas",
+      "AllowCGet": true,
+      "AllowCMove": false,
+      "AllowCStore": true,
+      "AllowCFind": true,
+      "RetrieveMethod": "C-GET",
+      "Timeout": 30
     }
   },
 
@@ -37,7 +50,8 @@
     "C:\\MedicalSandbox\\Scripts\\orthanc_sync.lua"
   ],
 
-  "ConcurrentJobs": 4,
+  "ConcurrentJobs": 2,
   "DicomScpTimeout": 60,
+  "DicomScuTimeout": 30,
   "StrictStoreScp": false
 }

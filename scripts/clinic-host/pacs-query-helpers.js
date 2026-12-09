@@ -206,6 +206,8 @@ async function queryPacsStudies(filters = {}, port = 18042) {
   const isAllMod = !filters.modality || String(filters.modality).trim().toUpperCase() === 'ALL' || String(filters.modality).trim() === '*';
   const modFilter = isAccQuery || isAllMod ? '' : resolveDiscreteModality(filters.modality);
   const patIdFilter = formatPatientIdFilter(filters.patientId);
+  const modName = String(filters.modalityName || 'HMIS_PACS').trim() || 'HMIS_PACS';
+  const queryPath = modName === 'HMIS_PACS' ? '/modalities/HMIS_PACS/query' : `/modalities/${modName}/query`;
 
   const queryPayload = {
     Level: 'Study',
@@ -218,7 +220,8 @@ async function queryPacsStudies(filters = {}, port = 18042) {
     },
   };
 
-  const queryRes = await orthancHttp('POST', '/modalities/HMIS_PACS/query', queryPayload, port);
+  // Use 65s (> Orthanc 30s DicomScuTimeout) so Orthanc closes slow associations cleanly before HTTP aborts
+  const queryRes = await orthancHttp('POST', queryPath, queryPayload, port, 65000);
   const queryId = queryRes.ID;
   if (!queryId) throw new Error('Failed to obtain Query ID from Orthanc');
 

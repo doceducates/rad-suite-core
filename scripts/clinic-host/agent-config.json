@@ -24,6 +24,8 @@
       "MR"
     ],
     "descriptionKeywords": [
+      "brain",
+      "head",
       "spine",
       "cervical",
       "dorsal",
@@ -36,11 +38,14 @@
       "css",
       "ds",
       "dss",
-      "dl"
+      "dl",
+      "pelvis",
+      "knee",
+      "mri",
+      "mr"
     ],
     "bypassKeywords": false,
-    "syncMode": "auto_filtered",
-    "todayOnly": true
+    "syncMode": "auto_filtered"
   },
   "harvestSchedule": {
     "enabled": true,
@@ -50,7 +55,13 @@
       "MR"
     ],
     "scope": "today",
-    "bypassKeywords": false
+    "bypassKeywords": false,
+    "daytimeProtection": {
+      "enabled": true,
+      "startHour": 8,
+      "endHour": 18,
+      "maxSlicesDuringDaytime": 400
+    }
   },
   "syncPaused": false,
   "syncSchedule": {
@@ -78,12 +89,6 @@
   "autoRetention": {
     "enabled": false,
     "ageDays": 3
-  },
-  "wifiHopping": {
-    "enabled": true,
-    "internetSsid": "Radiology Reporting Rooms",
-    "hmisSsid": "HMIS (SHC&ME)",
-    "maxDwellSeconds": 180
   },
   "heartbeatIntervalMs": 5000
 }
