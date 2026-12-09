@@ -176,7 +176,19 @@ def run_spinenet_v2(folder: str, series_number: int, scan_type: str) -> Dict[str
         ivd_dicts = spnt.get_ivds_from_vert_dicts(vert_dicts, scan["volume"], pixel_spacing=scan["pixel_spacing"])
         ivd_gradings = spnt.grade_ivds(ivd_dicts)
 
-    levels = ivd_gradings.to_dict(orient="records") if hasattr(ivd_gradings, "to_dict") else ivd_gradings
+    if hasattr(ivd_gradings, "to_dict"):
+        raw_rows = ivd_gradings.to_dict(orient="records")
+        # spinenet 2.1.5 format_gradings() flips the DataFrame index order relative to ivd_dicts;
+        # bind the true level_name and sagittal row_y directly from ivd_dicts[i].
+        levels = []
+        for idx, row in enumerate(raw_rows):
+            ivd_meta = ivd_dicts[idx] if idx < len(ivd_dicts) else {}
+            true_level = ivd_meta.get("level_name", f"IVD_{idx}")
+            v2s = ivd_meta.get("voxel_to_scan")
+            sag_row = round(float(v2s[0, 3]), 1) if v2s is not None else None
+            levels.append({"level": true_level, "sagittalRowPx": sag_row, **row})
+    else:
+        levels = ivd_gradings
     return {
         "ok": True,
         "engine": "SpineNetV2",
@@ -184,6 +196,7 @@ def run_spinenet_v2(folder: str, series_number: int, scan_type: str) -> Dict[str
         "scanType": scan_type,
         "vertebraeDetected": len(vert_dicts),
         "ivdGradings": levels,
+        "caveat": "SpineNetV2 grades Pfirrmann degeneration and disc narrowing reliably, but frequently under-calls focal herniations, annular tears, and subtle Grade 1 spondylolisthesis — always verify visually on sagittal and axial T2 images.",
     }
 
 

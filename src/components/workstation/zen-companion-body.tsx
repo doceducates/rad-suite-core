@@ -177,9 +177,11 @@ export function ZenCompanionBody({
           studyId={studyId}
           reportId={reportId}
           accessionNumber={accessionNumber}
+          localCaseId={localCaseId}
           initialContentJson={initialContentJson}
           patientClinicalNotes={patientClinicalNotes}
           onInsertImpression={onInsertImpression}
+          onApplyDraft={setReport ? (d) => setReport((prev) => ({ ...prev, findings: d.findings, impression: d.impression })) : undefined}
           onUpdateContentJson={onUpdateContentJson}
           ddxResult={ddxResult}
           isLoadingDdx={isLoadingDdx}

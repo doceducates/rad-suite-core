@@ -78,6 +78,13 @@ def extract_meta(folder: str) -> Dict[str, Any]:
         except Exception:
             continue
 
+    field_str = str(getattr(ds, "MagneticFieldStrength", "")).strip()
+    scanner_parts = [
+        str(getattr(ds, "Manufacturer", "")).strip(),
+        str(getattr(ds, "ManufacturerModelName", "")).strip(),
+    ]
+    scanner_model = " ".join(p for p in scanner_parts if p)
+
     return {
         "ok": True,
         "patientName": str(getattr(ds, "PatientName", "")).strip(),
@@ -87,6 +94,8 @@ def extract_meta(folder: str) -> Dict[str, Any]:
         "age": age,
         "gender": gender,
         "modality": str(getattr(ds, "Modality", "MR")).strip(),
+        "magneticFieldStrength": f"{field_str}T" if field_str and not field_str.endswith("T") else field_str,
+        "scannerModel": scanner_model,
         "studyDescription": str(getattr(ds, "StudyDescription", "")).strip(),
         "studyDate": str(getattr(ds, "StudyDate", "")).strip(),
         "studyTime": str(getattr(ds, "StudyTime", "")).strip(),

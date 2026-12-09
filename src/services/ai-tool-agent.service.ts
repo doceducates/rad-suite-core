@@ -10,6 +10,14 @@ import type { McpRequestContext, McpToolDefinition } from '@/mcp/types';
 import { initializeMcpRegistry, McpToolRegistry } from '@/mcp/tools';
 import { zodObjectToJsonSchema } from '@/mcp/schema-utils';
 import { resolveProfileForTask } from './ai-router.service';
+import {
+  buildUserMessage,
+  callModelTurn,
+  collectToolImagePaths,
+  unloadOllamaModel,
+} from './ai-tool-transport';
+
+export { unloadOllamaModel };
 
 const HEAVY_CUDA_TOOLS = new Set([
   'radsuite_dicom_run_monai',
@@ -25,6 +33,7 @@ export interface ToolTraceEntry {
   durationMs: number;
   ok: boolean;
   resultPreview: string;
+  parsedResult?: any;
 }
 
 export interface ClinicalToolAgentOptions {
@@ -65,120 +74,80 @@ function toToolSpec(tool: McpToolDefinition) {
   };
 }
 
-/** Unload Ollama model from VRAM so 6GB GPUs can run MONAI / SpineNet / TotalSegmentator cleanly. */
-export async function unloadOllamaModel(baseUrl: string, model: string): Promise<void> {
-  const root = baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '');
-  try {
-    await fetch(`${root}/api/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, keep_alive: 0 }),
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
-    // Non-fatal
-  }
-}
-
-function collectToolImagePaths(parsed: any): string[] {
-  const paths: string[] = [];
-  if (!parsed || typeof parsed !== 'object') return paths;
-  if (typeof parsed.midSagittalPath === 'string') paths.push(parsed.midSagittalPath);
-  if (typeof parsed.cropPath === 'string') paths.push(parsed.cropPath);
-  if (Array.isArray(parsed.axialStacks)) {
-    // Prioritize lower-level stacks (most common lumbar pathology) while keeping order
-    for (const s of [...parsed.axialStacks].reverse()) {
-      if (typeof s?.cropPath === 'string') paths.push(s.cropPath);
-    }
-  }
-  if (typeof parsed.scoutPath === 'string') paths.push(parsed.scoutPath);
-  if (Array.isArray(parsed.montages)) {
-    for (const m of parsed.montages) {
-      if (typeof m?.imagePath === 'string') paths.push(m.imagePath);
-    }
-  }
-  return paths.filter((p) => fs.existsSync(p));
-}
-
-function stripDataUri(b64: string): string {
-  return b64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
-}
-
-function buildUserMessage(isOllama: boolean, text: string, imagesBase64?: string[]) {
-  if (!imagesBase64?.length) return { role: 'user', content: text };
-  if (isOllama) return { role: 'user', content: text, images: imagesBase64.map(stripDataUri) };
-  return {
-    role: 'user',
-    content: [
-      { type: 'text', text },
-      ...imagesBase64.map((img) => ({
-        type: 'image_url',
-        image_url: { url: img.startsWith('data:') ? img : `data:image/png;base64,${img}` },
-      })),
-    ],
-  };
-}
-
-async function callModelTurn(
+async function runVisualSynthesisPhase(
   profile: AIProviderProfile,
-  messages: any[],
-  tools: any[],
+  isOllama: boolean,
   options: ClinicalToolAgentOptions,
-  thinkOverride?: boolean
-): Promise<{ message: any; doneReason?: string; error?: string }> {
-  const isOllama = profile.providerType === 'ollama';
-  const root = profile.baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '');
-  const compatBase = profile.baseUrl.replace(/\/+$/, '');
-  const url = isOllama
-    ? `${root}/api/chat`
-    : (compatBase.endsWith('/v1') ? `${compatBase}/chat/completions` : `${compatBase}/v1/chat/completions`);
+  factBlock: string,
+  imagePaths: string[],
+  toolTrace: ToolTraceEntry[],
+  turn: number,
+  startedAt: number
+): Promise<ClinicalToolAgentResult> {
+  const b64List = imagePaths.map((p) => fs.readFileSync(p).toString('base64'));
+  const imgNames = imagePaths.map((p, i) => `(${i + 1}) ${p.split(/[\\/]/).pop()}`).join(', ');
 
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (!isOllama && profile.apiKey && profile.apiKey !== 'none' && profile.apiKey !== 'local') {
-    headers.Authorization = `Bearer ${profile.apiKey}`;
+  if (options.visualThink && options.jsonMode) {
+    const visPrompt = `${options.userPrompt}\n\nVERIFIED TOOL RESULTS:\n${factBlock}\n\nAttached DICOM images in order: ${imgNames}.\nExamine the images carefully (no HTML/JSON formatting needed yet) and state concise clinical Findings (mapped to exact disc levels) and Impression.`;
+    const visRes = await callModelTurn(
+      profile,
+      [
+        { role: 'system', content: 'You are an expert musculoskeletal & neuroradiologist. Describe exact imaging findings concisely and accurately.' },
+        buildUserMessage(isOllama, visPrompt, b64List),
+      ],
+      [],
+      { ...options, jsonMode: false, maxTokens: 2048 },
+      true
+    );
+    if (visRes.error) {
+      return { ok: false, model: profile.model, content: '', toolTrace, turns: turn + 1, totalMs: Date.now() - startedAt, error: visRes.error };
+    }
+    const clinicalNotes = String(visRes.message?.content || '').trim();
+    const fmtPrompt = `Format these verified clinical findings and tool metadata into the required LGH JSON schema.\n\nTOOL METADATA:\n${factBlock.slice(0, 3500)}\n\nRADIOLOGIST VISUAL FINDINGS:\n${clinicalNotes}`;
+    const fmtRes = await callModelTurn(
+      profile,
+      [{ role: 'system', content: options.systemPrompt }, { role: 'user', content: fmtPrompt }],
+      [],
+      { ...options, jsonMode: true, maxTokens: 1800 },
+      false
+    );
+    if (fmtRes.error) {
+      return { ok: false, model: profile.model, content: clinicalNotes, toolTrace, turns: turn + 2, totalMs: Date.now() - startedAt, error: fmtRes.error };
+    }
+    const fmtContent = String(fmtRes.message?.content || '').trim();
+    return {
+      ok: Boolean(fmtContent),
+      model: profile.model,
+      content: fmtContent,
+      thinking: typeof visRes.message?.thinking === 'string' ? visRes.message.thinking : undefined,
+      toolTrace,
+      turns: turn + 2,
+      totalMs: Date.now() - startedAt,
+      ...(!fmtContent ? { error: `Empty formatted JSON (done_reason=${fmtRes.doneReason || 'unknown'})` } : {}),
+    };
   }
 
-  const effectiveThink = thinkOverride !== undefined ? thinkOverride : options.think;
-  const useJsonFormat = tools.length === 0 && options.jsonMode;
-  const body = isOllama
-    ? {
-        model: profile.model,
-        messages,
-        ...(tools.length ? { tools } : {}),
-        ...(effectiveThink !== undefined ? { think: effectiveThink } : {}),
-        ...(useJsonFormat ? { format: 'json' } : {}),
-        stream: false,
-        options: {
-          num_ctx: options.numCtx ?? 12288,
-          temperature: options.temperature ?? 0.1,
-          num_predict: options.maxTokens ?? 2500,
-        },
-      }
-    : {
-        model: profile.model,
-        messages,
-        ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
-        ...(useJsonFormat ? { response_format: { type: 'json_object' } } : {}),
-        temperature: options.temperature ?? 0.1,
-        max_tokens: options.maxTokens ?? 2500,
-      };
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(profile.isLocal ? 240000 : 90000),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    return { message: null, error: `HTTP ${res.status}: ${errText.slice(0, 300)}` };
+  const synthPrompt = `${options.userPrompt}\n\nVERIFIED TOOL RESULTS:\n${factBlock}\n\nAttached DICOM images in order: ${imgNames}.\nInspect them carefully and return ONLY the final JSON report.`;
+  const synthRes = await callModelTurn(
+    profile,
+    [{ role: 'system', content: options.systemPrompt }, buildUserMessage(isOllama, synthPrompt, b64List)],
+    [],
+    options,
+    options.visualThink ?? false
+  );
+  if (synthRes.error) {
+    return { ok: false, model: profile.model, content: '', toolTrace, turns: turn + 1, totalMs: Date.now() - startedAt, error: synthRes.error };
   }
-
-  const data = await res.json();
+  const synthContent = String(synthRes.message?.content || '').trim();
   return {
-    message: isOllama ? data.message : data.choices?.[0]?.message,
-    doneReason: data.done_reason || data.choices?.[0]?.finish_reason,
+    ok: Boolean(synthContent),
+    model: profile.model,
+    content: synthContent,
+    thinking: typeof synthRes.message?.thinking === 'string' ? synthRes.message.thinking : undefined,
+    toolTrace,
+    turns: turn + 1,
+    totalMs: Date.now() - startedAt,
+    ...(!synthContent ? { error: `Empty visual synthesis (done_reason=${synthRes.doneReason || 'unknown'})` } : {}),
   };
 }
 
@@ -213,33 +182,10 @@ export async function runClinicalToolAgent(options: ClinicalToolAgentOptions): P
 
     const toolCalls = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
     if (toolCalls.length === 0) {
-      // Phase 2 Visual Synthesis when tools produced images (avoids tool->user Gemma4 template stall)
       if (options.attachToolImages && collectedImages.length > 0) {
         const uniqImgs = Array.from(new Set(collectedImages)).slice(0, maxToolImages);
-        const b64List = uniqImgs.map((p) => fs.readFileSync(p).toString('base64'));
-        const imgNames = uniqImgs.map((p, i) => `(${i + 1}) ${p.split(/[\\/]/).pop()}`).join(', ');
-        const synthPrompt = `${options.userPrompt}\n\nVERIFIED TOOL RESULTS:\n${collectedOutputs.join('\n\n')}\n\nAttached DICOM images in order: ${imgNames}.\nInspect them carefully and return ONLY the final JSON report.`;
-        const synthMsgs = [
-          { role: 'system', content: options.systemPrompt },
-          buildUserMessage(isOllama, synthPrompt, b64List),
-        ];
-        const synthRes = await callModelTurn(profile, synthMsgs, [], options, options.visualThink ?? true);
-        if (synthRes.error) {
-          return { ok: false, model: profile.model, content: '', toolTrace, turns: turn + 1, totalMs: Date.now() - startedAt, error: synthRes.error };
-        }
-        const synthContent = String(synthRes.message?.content || '').trim();
-        return {
-          ok: Boolean(synthContent),
-          model: profile.model,
-          content: synthContent,
-          thinking: typeof synthRes.message?.thinking === 'string' ? synthRes.message.thinking : undefined,
-          toolTrace,
-          turns: turn + 1,
-          totalMs: Date.now() - startedAt,
-          ...(!synthContent ? { error: `Empty visual synthesis (done_reason=${synthRes.doneReason || 'unknown'})` } : {}),
-        };
+        return runVisualSynthesisPhase(profile, isOllama, options, collectedOutputs.join('\n\n'), uniqImgs, toolTrace, turn, startedAt);
       }
-
       const content = String(msg?.content || '').trim();
       return {
         ok: Boolean(content),
@@ -254,7 +200,6 @@ export async function runClinicalToolAgent(options: ClinicalToolAgentOptions): P
     }
 
     messages.push(msg);
-
     const needsVramFree = (options.unloadBeforeCudaTools ?? true) && profile.isLocal &&
       toolCalls.some((tc: any) => HEAVY_CUDA_TOOLS.has(tc?.function?.name));
     if (needsVramFree) await unloadOllamaModel(profile.baseUrl, profile.model);
@@ -272,15 +217,20 @@ export async function runClinicalToolAgent(options: ClinicalToolAgentOptions): P
       const t0 = Date.now();
       const execResult = await McpToolRegistry.executeTool(name, parsedArgs, options.mcpContext);
       const rawText = execResult.content?.map((c) => c.text || '').join('\n') || '';
-      collectedOutputs.push(`[${name}] ${rawText.slice(0, 4000)}`);
-
-      if (options.attachToolImages) {
-        try {
-          collectedImages.push(...collectToolImagePaths(JSON.parse(rawText)));
-        } catch {
-          // Non-JSON tool output
+      let compactText = rawText;
+      let parsedJson: any = undefined;
+      try {
+        const parsed = JSON.parse(rawText);
+        parsedJson = parsed;
+        if (options.attachToolImages) collectedImages.push(...collectToolImagePaths(parsed));
+        if (parsed && Array.isArray(parsed.axialStacks) && Array.isArray(parsed.axialSlices)) {
+          const { axialSlices: _omit, ...rest } = parsed;
+          compactText = JSON.stringify(rest);
         }
+      } catch {
+        // Non-JSON tool output
       }
+      collectedOutputs.push(`[${name}] ${compactText.slice(0, 4000)}`);
 
       toolTrace.push({
         turn,
@@ -289,8 +239,8 @@ export async function runClinicalToolAgent(options: ClinicalToolAgentOptions): P
         durationMs: Date.now() - t0,
         ok: !execResult.isError,
         resultPreview: rawText.slice(0, 500),
+        ...(parsedJson ? { parsedResult: parsedJson } : {}),
       });
-
       messages.push(
         isOllama
           ? { role: 'tool', tool_name: name, content: rawText.slice(0, 8000) }
@@ -299,13 +249,5 @@ export async function runClinicalToolAgent(options: ClinicalToolAgentOptions): P
     }
   }
 
-  return {
-    ok: false,
-    model: profile.model,
-    content: '',
-    toolTrace,
-    turns: maxTurns,
-    totalMs: Date.now() - startedAt,
-    error: `Reached maxTurns (${maxTurns}) without final response.`,
-  };
+  return { ok: false, model: profile.model, content: '', toolTrace, turns: maxTurns, totalMs: Date.now() - startedAt, error: `Reached maxTurns (${maxTurns}) without final response.` };
 }

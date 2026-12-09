@@ -66,6 +66,7 @@ export const getCaseTool: McpToolDefinition = {
   isMutating: false,
   parameters: z.object({
     accessionNumber: z.string().min(1).describe('The unique DICOM / RIS accession number'),
+    includeReport: z.boolean().default(true).describe('Set false during blind provisional drafting to omit existing report text'),
   }),
   handler: async (args, ctx: McpRequestContext) => {
     const rows = await db
@@ -104,7 +105,7 @@ export const getCaseTool: McpToolDefinition = {
         age: patient.age,
         gender: patient.gender,
       },
-      report: report
+      report: args.includeReport !== false && report
         ? {
             id: report.id,
             status: report.status,

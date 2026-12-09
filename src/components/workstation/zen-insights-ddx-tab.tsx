@@ -3,8 +3,9 @@
 import React, { useState } from 'react';
 import { CaseInsightsView } from './insights/case-insights-view';
 import { CopilotGuidanceTab } from './copilot-guidance-tab';
+import { ScanAiAnalysisView } from './insights/scan-ai-analysis-view';
 import type { DifferentialDiagnosisResult } from '@/services/ai-differential.service';
-import { Stethoscope, BookOpen } from 'lucide-react';
+import { Stethoscope, BookOpen, Cpu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface ZenInsightsDdxTabProps {
@@ -18,9 +19,11 @@ export interface ZenInsightsDdxTabProps {
   studyId?: string;
   reportId?: string;
   accessionNumber?: string;
+  localCaseId?: string;
   initialContentJson?: any;
   patientClinicalNotes?: string;
   onInsertImpression: (text: string) => void;
+  onApplyDraft?: (draft: { findings: string; impression: string }) => void;
   onUpdateContentJson?: (json: any) => void;
   ddxResult?: DifferentialDiagnosisResult | null;
   isLoadingDdx?: boolean;
@@ -38,15 +41,17 @@ export function ZenInsightsDdxTab({
   studyId,
   reportId,
   accessionNumber,
+  localCaseId,
   initialContentJson,
   patientClinicalNotes,
   onInsertImpression,
+  onApplyDraft,
   onUpdateContentJson,
   ddxResult,
   isLoadingDdx,
   onRefreshDdx,
 }: ZenInsightsDdxTabProps) {
-  const [subView, setSubView] = useState<'insights' | 'guidance'>('insights');
+  const [subView, setSubView] = useState<'insights' | 'guidance' | 'scan_ai'>('insights');
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
@@ -65,7 +70,22 @@ export function ZenInsightsDdxTab({
             title="Ranked differentials, similar cases, and viva briefing"
           >
             <Stethoscope className="w-3 h-3 text-amber-500" />
-            <span>Differentials & Insights</span>
+            <span>Insights</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubView('scan_ai')}
+            className={cn(
+              'px-2 py-0.5 rounded text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer',
+              subView === 'scan_ai'
+                ? 'bg-primary/15 text-primary font-semibold'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+            title="Run MedGemma 2 + Scout Projection + SpineNetV2/MONAI on local DICOM slices"
+          >
+            <Cpu className="w-3 h-3 text-emerald-500" />
+            <span>Scan AI</span>
           </button>
 
           <button
@@ -80,7 +100,7 @@ export function ZenInsightsDdxTab({
             title="Evidence-based classification criteria (Fleischner, Bosniak, LI-RADS)"
           >
             <BookOpen className="w-3 h-3 text-primary" />
-            <span>Reference Pearls</span>
+            <span>Pearls</span>
           </button>
         </div>
 
@@ -107,6 +127,16 @@ export function ZenInsightsDdxTab({
             patientClinicalNotes={patientClinicalNotes}
             onInsertImpression={onInsertImpression}
             onUpdateContentJson={onUpdateContentJson}
+          />
+        ) : subView === 'scan_ai' ? (
+          <ScanAiAnalysisView
+            accessionNumber={accessionNumber}
+            localCaseId={localCaseId}
+            modality={modality}
+            studyDescription={studyDescription}
+            patientAge={patientAge}
+            clinicalHistory={clinicalHistory}
+            onApplyDraft={onApplyDraft}
           />
         ) : (
           <CopilotGuidanceTab

@@ -13,7 +13,7 @@ import {
   CheckSquare,
 } from 'lucide-react';
 import { RightColTab } from '@/hooks/use-three-column-layout';
-import { CaseInsightsView } from './insights/case-insights-view';
+import { ZenInsightsDdxTab } from './zen-insights-ddx-tab';
 import { ZenRadiopaediaPane } from './zen-radiopaedia-pane';
 import { ZenPositiveFindingsRail } from './zen-positive-findings-rail';
 import { ReportEditorState } from '@/hooks/use-report-editor-actions';
@@ -242,7 +242,7 @@ export function ZenSimilarCasesColumn({
             initialFindings={findings}
           />
         ) : currentTab === 'insights_ddx' ? (
-          <CaseInsightsView
+          <ZenInsightsDdxTab
             findings={findings}
             impression={impression}
             clinicalHistory={clinicalHistory}
@@ -256,6 +256,7 @@ export function ZenSimilarCasesColumn({
             initialContentJson={contentJson}
             patientClinicalNotes={patientClinicalNotes}
             onInsertImpression={(html) => onInsertText?.(html, 'impression')}
+            onApplyDraft={setReport ? (d) => setReport((prev) => ({ ...prev, findings: d.findings, impression: d.impression })) : undefined}
             onUpdateContentJson={onUpdateContentJson}
           />
         ) : (
